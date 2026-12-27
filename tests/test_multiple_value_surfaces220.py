@@ -2,6 +2,7 @@
 import json,os,socket,subprocess,sys,tempfile,threading,unittest
 from pathlib import Path
 from unittest.mock import patch
+from tests.catalog_snapshot import GLOBAL_NATIVE_COUNT
 from chaos import Client,Final,Framework,Registry,Settings,ToolCall,compile_artifact,compile_program,load_artifact
 from chaos.language import Evaluator,Native
 from chaos.ide_language import analyze
@@ -40,7 +41,7 @@ class MultipleValueSurfaces220(unittest.TestCase):
             report=analyze(fixture.SOURCE);pretty=format_source(fixture.SOURCE);plan=compile_program(fixture.SOURCE)
         self.assertFalse([d for d in report['diagnostics']if d['severity']=='error']);self.assertTrue(plan)
         self.assertEqual(parse_program(pretty)['semanticHash'],parse_program(fixture.SOURCE)['semanticHash'])
-        self.assertEqual(sum(type(value)is Native for value in Evaluator().env.values.values()),335)
+        self.assertEqual(sum(type(value)is Native for value in Evaluator().env.values.values()), GLOBAL_NATIVE_COUNT)
         for name in ('return_values','values_list','multiple_value_list','nth_value','multiple_value_call','multiple_value_bind','multiple_value_prog1'):
             self.assertIsNotNone(analyze(name+'(')['signatureHelp'])
     def test_AgentTool_Team_and_Bot_use_explicit_full_values_and_once_effects(self):

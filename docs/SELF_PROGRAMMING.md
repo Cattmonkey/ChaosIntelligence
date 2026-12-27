@@ -4,6 +4,8 @@
 
 函数式编程提供高阶函数、组合和不可变值，但不自动带来自修改。这里增加的是明确的反射、程序表示、隔离执行和版本提交语义。修改产生新 Program；旧值、已导入的函数和正在执行的调用栈保持原状。
 
+若要在编程中反复提出修改、运行固定用例并拒绝回退，先运行[反馈与宏改进示例](FEEDBACK.md)。其中 `std/feedback.refine` 组合本页已有的 Program 操作，候选通过后仍由调用方选择是否采用。
+
 ## 程序值与真实反射
 
 ```chaos example=program-definition
@@ -45,6 +47,8 @@ let revised=program_edit(old,"main.chaos",[{op:"set",id:node.id,field:"value",va
 结果 `[40,42]`。结构修改会把被编辑模块规范为方言 2，未改模块保留原版本；旧字段索引渲染为 `.[]`，避免改变方言 1 的既有含义。也可用普通记录/列表运算生成新定义，再 `program_from`，不需要自然语言关键词提取规则。
 
 `program_source(value,name="saved_program")` 导出普通模块 `let saved_program=program_from(...);export {saved_program};`，支持保存、导入及再次验证。JSON 标记仅描述 Program，不会自动恢复可执行对象。跨解释器必须显式传定义；Function、Task、实例和环境不能进入 Program 输入输出。
+
+若提议者直接生成完整源码，使用 `program_edit(base, file, [{op:"replace_source", source:text}])`。这项操作必须单独出现，只能指向包内已有文件。它保留该模块的原方言、原样保存传入的源码并重新验证整个程序包。它适合宏与带注释的模块，避免把整个大型程序包当作普通记录复制。结构化节点编辑仍按上文规范渲染到方言 2。
 
 ## 候选执行、测试和采用
 

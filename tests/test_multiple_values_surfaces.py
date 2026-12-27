@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from tests.catalog_snapshot import GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT
 from chaos import Framework, compile_program
 from chaos.code_presentation import render_code
 from chaos.documentation import Documentation
@@ -48,8 +49,8 @@ class MultipleValueSurfaces(unittest.TestCase):
                 self.assertEqual(list(inspect.signature(native.call).parameters),expected[name])
                 self.assertEqual([p.name for p in spec_for(name).parameters],expected[name])
                 self.assertEqual([p['name'] for p in analyze(name+'(')['signatureHelp']['parameters']],expected[name])
-        self.assertEqual(len([v for v in env.values() if type(v)is Native]),335)
-        self.assertEqual(len(all_specs()),381)
+        self.assertEqual(len([v for v in env.values() if type(v)is Native]), GLOBAL_NATIVE_COUNT)
+        self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT)
         self.assertEqual([p.name for p in spec_for('values').parameters],['obj'])
         self.assertEqual(Framework.evaluate('values({answer:42})'),[42])
 

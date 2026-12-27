@@ -9,6 +9,7 @@ import tempfile
 import threading
 import unittest
 from unittest.mock import patch
+from tests.catalog_snapshot import GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT, STDLIB_MODULE_COUNT
 from chaos import Client, Final, Framework, Registry, Settings, ToolCall, compile_program
 from chaos.documentation import Documentation
 from chaos.execution_access import ACCESS_FRAMES
@@ -276,8 +277,8 @@ let worker=bot("native access",fn(state){state.input},execute,verify);(await wor
         self.assertEqual(report['diagnostics'], []); self.assertTrue(compiled)
         self.assertEqual(format_source(formatted), formatted)
         self.assertEqual(parse_program(formatted)['semanticHash'],parse_program(DOCUMENTED)['semanticHash'])
-        self.assertEqual(len([value for value in Evaluator().env.values.values() if type(value) is Native]), 335)
-        self.assertEqual(len(all_specs()), 381); self.assertEqual(len(STDLIB), 21)
+        self.assertEqual(len([value for value in Evaluator().env.values.values() if type(value) is Native]), GLOBAL_NATIVE_COUNT)
+        self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT); self.assertEqual(len(STDLIB), STDLIB_MODULE_COUNT)
         self.assertIn(DOCUMENTED.strip(), Documentation().page('attribute-protocol')['markdown'])
         self.assertEqual(analyze('default_setattr(')['signatureHelp']['activeParameter'], 0)
         self.assertEqual(analyze('index(')['signatureHelp']['parameters'][0]['name'], 'value')

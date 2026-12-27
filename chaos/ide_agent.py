@@ -26,6 +26,9 @@ its selection and analysis do not describe later draft tool edits. Analysis may 
 Changes are reviewed against that input and applying them saves the complete proposed bundle.
 Use language.reference for the installed language syntax and semantics before using unfamiliar features.
 Use real tool calls for edits: prose and fenced code never modify the project.
+For a testable change to one existing non-entry module, prefer draft.refine.
+Keep the tests fixed across proposals and report the failing case indices.
+Its evidence applies only to that draft hash. Never label later edits as tested.
 Edits remain a proposal until the user applies them. Validate the final package and
 use bounded pure evaluation when useful. Explain changed files and test results in
 the user's language. Do not claim that an unapplied proposal is saved or deployed.
@@ -63,6 +66,14 @@ TOOLS = [
      _schema({'path': STRING, 'position': {'type':'integer','minimum':0}, 'newName': STRING}, ('path','position','newName'))),
     ('draft.compile', 'Compile the complete proposal and inspect module identities, incremental work and conservative effect barriers; no program execution or project commit.', _schema()),
     ('draft.validate', 'Parse all modules and check imports/exports without execution.', _schema()),
+    ('draft.refine', 'Use std/feedback.refine to compare complete sources for one non-entry module. '
+     'Only a fully passing proposal changes the draft. No commit or real effects.',
+     _schema({'path': STRING,
+              'proposals': {'type': 'array', 'minItems': 1, 'maxItems': 4, 'items': STRING},
+              'cases': {'type': 'array', 'minItems': 1, 'maxItems': 16,
+                        'items': _schema({'input': {}, 'expect': {}, 'entry': STRING,
+                                          'fixtures': fixture_schema()}, ('input', 'expect'))}},
+             ('path', 'proposals', 'cases'))),
     ('draft.evaluate', 'Evaluate the draft as bounded Chaos with optional explicit Agent/tool fixtures; no real external effects.',
      _schema({'input': {}, 'fixtures': fixture_schema(), 'steps': {'type': 'integer'}, 'timeout': {'type': 'number'}})),
 ]
@@ -217,7 +228,7 @@ class IDEAgentService:
             checkpoint()
             if time.monotonic() > deadline: raise TimeoutError('IDE turn budget exhausted')
         emit = lambda kind, payload: event(kind, clean(payload))
-        files = json.loads(row['files']); entry = [row['entry']]; checks = []
+        files = json.loads(row['files']); entry = [row['entry']]; checks = []; refinements = []
         base={'files':json.loads(row['base_files']),'program':{'languageVersion':1,'sourceVersions':task.get('languageVersions',{})}}
         dialects=dict(task.get('languageVersions') or updated_language_versions(base,files))
         def draft_bundle():
@@ -240,6 +251,27 @@ class IDEAgentService:
                 return {'topic':topic,'version':page['version'],'markdown':page['markdown']}
             if name == 'draft.list': return {'files': sorted(files), 'entry': entry[0]}
             if name == 'draft.validate': return validate()
+            if name == 'draft.refine':
+                from .draft_refinement import refine_draft
+                try:
+                    report, replacement = refine_draft(
+                        files, entry[0], dialects, value, check=check, clean=clean,
+                        capabilities=self.app.get_project(row['project_id'])['capabilities'],
+                        tool_descriptors=self.app._engine.tools)
+                    result = {'ok': report['passed'], 'output': clean(report)}
+                except (LanguageError, ValueError) as exc:
+                    replacement = None
+                    result = {'ok': False, 'error': clean(str(exc))[:2000],
+                              'code': getattr(exc, 'code', 'argument_error')}
+                check()
+                if 'output' in result:
+                    refinements.append({'path': value['path'], **result['output']})
+                    del refinements[:-20]
+                if replacement is not None:
+                    files[value['path']] = replacement
+                checks.append(result)
+                del checks[:-20]
+                return result
             if name == 'draft.compile':
                 from .compiler import compile_program
                 self._limits(files)
@@ -326,6 +358,16 @@ class IDEAgentService:
                 tools=[{'name': n, 'description': d, 'parameters': s, 'category': 'code'} for n, d, s in TOOLS],
                 call_tool=call, checkpoint=check, event=emit)
             check(); validation = validate()
+            if refinements:
+                # Only evidence from draft.refine qualifies. A later edit,
+                # move, dialect or entry change invalidates an earlier result.
+                from .program_values import canonical_hash
+                final_hash = canonical_hash({'kind': 'program', 'files': files, 'entry': entry[0],
+                                             'languageVersions': dialects})
+                validation['refinements'] = [
+                    {**item, 'current': validation['ok'] and item['definitionHash'] == final_hash}
+                    for item in refinements
+                ]
             with self._lock:
                 check()
                 self._db.execute('UPDATE ide_turns SET files=?,entry=?,reply=?,validation=?,checks=? WHERE id=?',

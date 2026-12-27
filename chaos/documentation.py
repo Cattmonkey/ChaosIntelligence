@@ -207,8 +207,15 @@ class Documentation:
     def check(self):
         snapshot = self.snapshot()
         included = {row['path'] for row in snapshot['pages']}
-        missing = sorted(str(path.relative_to(self.root)) for path in self.root.rglob('*.md') if str(path.relative_to(self.root)) not in included)
-        if missing: raise DocumentationError('Markdown pages missing from catalog: ' + ', '.join(missing))
+        missing = []
+        for path in self.root.rglob('*.md'):
+            relative = path.relative_to(self.root)
+            # Asset bundles keep their production notes alongside the media.
+            if len(relative.parts) == 3 and relative.parts[0] == 'assets' and relative.name == 'README.md':
+                continue
+            if relative.as_posix() not in included:
+                missing.append(relative.as_posix())
+        if missing: raise DocumentationError('Markdown pages missing from catalog: ' + ', '.join(sorted(missing)))
         cases = json.loads(_contained_file(self.root, 'examples.json').read_text(encoding='utf-8'))
         if not isinstance(cases, list): raise DocumentationError('Example registry must be a list')
         registry = {}

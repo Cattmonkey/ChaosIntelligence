@@ -41,8 +41,7 @@ fn machine_validate(program:List) {
 }
 // steps counts executed inc/decjz instructions; halt itself costs no fuel.
 // Fuel exhaustion is an ordinary result. Host ResourceLimit still propagates.
-fn run(program:List, a:Int=0, b:Int=0, pc:Int=0, fuel:Int=10000) -> Record {
-  machine_validate(program);
+fn machine_execute(program:List, a:Int, b:Int, pc:Int, fuel:Int) -> Record {
   if a<0 || b<0 || fuel<0 { machine_invalid("invalid_state",pc) } else { null };
   machine_target(pc,length(program),pc);
   var left=a;var right=b;var at=pc;var used=0;
@@ -64,6 +63,15 @@ fn run(program:List, a:Int=0, b:Int=0, pc:Int=0, fuel:Int=10000) -> Record {
   }
 }
 
+// Validate the table once. The resulting function runs any segment of it,
+// including the single-instruction segments used by feedback-machine.chaos.
+fn executor(program:List) -> Function {
+  partial(machine_execute, machine_validate(program))
+}
+fn run(program:List, a:Int=0, b:Int=0, pc:Int=0, fuel:Int=10000) -> Record {
+  executor(program)(a,b,pc,fuel)
+}
+
 // Two-register machine: transfer a to b; expected {a: 0, b: 42}.
 fn machine(pc: Int, a: Int, b: Int) -> Record {
   if pc == 0 {
@@ -74,5 +82,5 @@ fn machine(pc: Int, a: Int, b: Int) -> Record {
     else { {a: a, b: b} }
   }
 }
-export {machine,run};
+export {machine,run,executor};
 machine(0, 37, 5)

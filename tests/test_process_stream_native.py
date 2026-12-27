@@ -5,6 +5,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
+from tests.catalog_snapshot import GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT, STDLIB_MODULE_COUNT
 from chaos import Framework, Settings, Workflow
 from chaos.ide_language import analyze
 from chaos.language import Evaluator, LanguageError, Native
@@ -89,9 +90,9 @@ class ProcessStreamNative(unittest.TestCase):
         self.assertEqual([p.default_display for p in spec.parameters[1:]],['0','100'])
         self.assertEqual((spec.result_type,spec.awaited_type,spec.awaited_shape),('Task','Record','ProcessEventPage'))
         self.assertEqual({field.name for field in SHAPES['ProcessEventPage']},set(PAGE))
-        self.assertEqual(len([value for value in env.values() if type(value) is Native]),335)
-        self.assertEqual(len(all_specs()),381)
-        self.assertEqual(len(STDLIB),21)
+        self.assertEqual(len([value for value in env.values() if type(value) is Native]), GLOBAL_NATIVE_COUNT)
+        self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT)
+        self.assertEqual(len(STDLIB), STDLIB_MODULE_COUNT)
         self.assertEqual(Framework.evaluate('import "std/bot" as B;[B.process_events==process_events,type_of(B.process_events("alpha"))]'),[True,'Task'])
         sources = ['type_of(process_events("alpha",after=42,limit=3))',
             'let f=process_events;type_of(apply(partial(f,"alpha"),[42,3]))',

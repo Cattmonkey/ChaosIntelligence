@@ -6,6 +6,7 @@ import unittest
 import urllib.request
 from chaos.documentation import Documentation, DocumentationError
 from chaos.version import __version__
+from tests.catalog_snapshot import DOC_PAGE_COUNT, DOC_EXAMPLE_COUNT
 
 
 def fixture(root):
@@ -27,8 +28,30 @@ class DocumentationContract(unittest.TestCase):
     def test_actual_registered_docs_and_executable_examples(self):
         result=Documentation().check()
         self.assertEqual(result['status'],'passed')
-        self.assertGreaterEqual(result['pages'],18)
-        self.assertGreaterEqual(result['examples'],15)
+        self.assertEqual(result['pages'], DOC_PAGE_COUNT)
+        self.assertEqual(result['examples'], DOC_EXAMPLE_COUNT)
+
+    def test_only_asset_bundle_readmes_can_be_outside_the_catalog(self):
+        with tempfile.TemporaryDirectory() as temp:
+            docs = fixture(Path(temp))
+            bundle = docs.root / 'assets' / 'film'
+            bundle.mkdir(parents=True)
+            (bundle / 'README.md').write_text('# Production notes')
+            self.assertEqual(docs.check()['pages'], 2)
+            for name in ('assets/film/NOTES.md', 'assets/README.md', 'guide/README.md',
+                         'guide/assets/film/README.md', 'assets/film/sub/README.md'):
+                with self.subTest(name=name):
+                    path = docs.root / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text('# Unregistered page')
+                    with self.assertRaises(DocumentationError) as error:
+                        docs.check()
+                    self.assertEqual(str(error.exception), 'Markdown pages missing from catalog: ' + name)
+                    path.unlink()
+            with (docs.root / 'README.md').open('a') as main:
+                main.write('\n[Notes](assets/film/README.md)\n')
+            with self.assertRaisesRegex(DocumentationError, 'Unregistered documentation link'):
+                docs.check()
 
     def test_snapshot_navigation_anchors_tables_and_case_results(self):
         with tempfile.TemporaryDirectory() as temp:

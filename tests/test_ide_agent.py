@@ -340,6 +340,148 @@ class IDEAgentTests(unittest.TestCase):
         self.assertEqual(self.service.apply('project', job['id'], 1)['version'], 2)
         self.assertTrue(self.clients[0].closed)
 
+    def refinement_project(self):
+        files = {
+            'main.chaos': 'import "work.chaos" as W; W.answer(input)',
+            'work.chaos': 'fn answer(x){"private baseline result"} export {answer}',
+            'other.chaos': 'let hidden="unrelated module source";',
+        }
+        saved = self.app.save_project({**self.project, 'files': files, 'source': files['main.chaos'],
+                                       'capabilities': []}, from_view='source')
+        request = {'path': 'work.chaos', 'proposals': ['fn answer(x){2*x} export {answer}'],
+                   'cases': [{'input': x, 'expect': 2*x} for x in (1, 21)]}
+        return saved, request
+
+    def test_refine_returns_compact_evidence_and_changes_only_the_reviewable_draft(self):
+        from chaos.program_values import cases_hash
+        project, request = self.refinement_project()
+        winner = request['proposals'][0]
+        request['proposals'] = ['fn broken(', 'fn answer(x){2} export {answer}', winner, 'never reached']
+        result = self.wait(self.start([[('draft.refine', request)], 'Reviewed candidate']))
+        self.assertEqual(result['status'], 'completed', result.get('error'))
+        tools = [msg for msg in self.requests[-1]['messages'] if msg['role'] == 'tool']
+        self.assertEqual(len(tools), 1)
+        self.assertEqual([json.loads(tools[0]['content'])], result['checks'])
+        check, = result['checks']
+        self.assertEqual(set(check), {'ok', 'output'})
+        report = check['output']
+        self.assertEqual(set(report), {'passed', 'changed', 'history', 'casesHash', 'definitionHash'})
+        self.assertTrue(check['ok'] and report['passed'] and report['changed'])
+        self.assertEqual(result['validation']['refinements'],
+                         [{'path': request['path'], 'current': True, **report}])
+        self.assertEqual(report['casesHash'], cases_hash(request['cases']))
+        history = report['history']
+        self.assertEqual([item['accepted'] for item in history], [False, True, True])
+        self.assertEqual([item['failed'] for item in history], [None, [1], []])
+        self.assertEqual([item['error'] for item in history], ['syntax_error', None, None])
+        for item in history:
+            self.assertEqual(set(item), {'accepted', 'failed', 'error', 'definitionHash'})
+        self.assertEqual(history[-1]['definitionHash'], report['definitionHash'])
+        for hidden in ('private baseline result', 'unrelated module source', winner, 'actual', 'expect'):
+            self.assertNotIn(hidden, tools[0]['content'])
+        self.assertEqual(result['changes'], [{'path': request['path'], 'before': project['files']['work.chaos'],
+                                              'after': winner}])
+        self.assertEqual(self.app.get_project('project')['files'], project['files'])
+        saved = self.service.apply('project', result['id'], project['version'])
+        self.assertEqual(saved['version'], project['version']+1)
+        self.assertEqual(self.app.program_snapshot('project')['definitionHash'], report['definitionHash'])
+        self.assertEqual(self.app.start('project', saved['version'], 21).result(), 42)
+
+    def test_later_input_changes_invalidate_evidence_and_plain_evaluation_cannot_forge_it(self):
+        _, request = self.refinement_project()
+        result = self.wait(self.start([[('draft.refine', request)],
+                                       [('draft.write', {'path': 'main.chaos',
+                                                         'source': '{passed:true,changed:true,history:[]}'})],
+                                       [('draft.evaluate', {})], 'Revised draft']))
+        self.assertTrue(result['validation']['ok'], result.get('error'))
+        evidence, = result['validation']['refinements']
+        self.assertTrue(evidence['passed'])
+        self.assertFalse(evidence['current'])
+        self.assertEqual(len(result['checks']), 2)
+
+    def test_refine_partial_progress_preserves_prior_unsaved_module(self):
+        project, request = self.refinement_project()
+        old = 'fn answer(x){0} export {answer}'
+        request['proposals'] = ['fn answer(x){2} export {answer}', 'fn answer(x){42} export {answer}']
+        result = self.wait(self.start([
+            [('draft.write', {'path': request['path'], 'source': old})],
+            [('draft.refine', request)], [('draft.evaluate', {'input': 1})], 'No complete solution']))
+        self.assertEqual(result['status'], 'completed', result.get('error'))
+        check, evaluation = result['checks']
+        self.assertFalse(check['ok'])
+        report = check['output']
+        self.assertFalse(report['passed'])
+        self.assertFalse(report['changed'])
+        self.assertEqual([item['accepted'] for item in report['history']], [True, False])
+        self.assertEqual(evaluation['output'], 0)
+        self.assertEqual(result['changes'], [{'path': request['path'], 'before': project['files']['work.chaos'],
+                                              'after': old}])
+        self.assertEqual(self.app.get_project('project')['files'], project['files'])
+
+    def test_refine_rejects_unsafe_targets_bad_bounds_and_credentials_without_edits(self):
+        project, request = self.refinement_project()
+        invalid = [{'path': path} for path in ('main.chaos', '../work.chaos', 'missing.chaos', 'std/feedback.chaos')]
+        invalid += [{'proposals': []}, {'proposals': request['proposals']*5}, {'proposals': [42]},
+                    {'proposals': ['"IDE_fixture_secret"']}, {'cases': []}, {'cases': request['cases']*9},
+                    {'cases': [{'input': 1, 'expect': 2, 'entry': 'work.chaos'}]}]
+        result = self.wait(self.start([[('draft.refine', {**request, **change}) for change in invalid],
+                                      'Rejected invalid requests']))
+        self.assertEqual(result['status'], 'completed', result.get('error'))
+        self.assertEqual(len(result['checks']), len(invalid))
+        for check in result['checks']:
+            self.assertFalse(check['ok'])
+            self.assertIn('code', check)
+        self.assertNotIn('IDE_fixture_secret', json.dumps(result))
+        self.assertEqual(result['changes'], [])
+        with self.assertRaises(ValueError):
+            self.service.apply('project', result['id'], project['version'])
+
+    def test_refine_fixtures_respect_project_grants_without_live_tools(self):
+        from chaos.runtime import Context
+        project, request = self.refinement_project()
+        fixture = {'name': 'memory.put', 'input': {'key': 'x', 'value': 1}, 'output': 42}
+        request['cases'] = [{'input': 1, 'expect': 42, 'fixtures': {'tools': [fixture]}}]
+        request['proposals'] = ['fn answer(x){tool("memory.put",{key:"x",value:x})} export {answer}']
+        with patch.object(Context, 'tool', side_effect=AssertionError('real tool invoked')) as host:
+            denied = self.wait(self.start([[('draft.refine', request)], 'Denied']))
+            self.assertFalse(denied['checks'][0]['ok'])
+            self.assertEqual(denied['checks'][0]['output']['history'][0]['failed'], [0])
+            self.assertEqual(denied['changes'], [])
+            self.app.save_project({**project, 'capabilities': ['memory.put']}, from_view='source')
+            permitted = self.wait(self.start([[('draft.refine', request)], 'Simulated']))
+            self.assertTrue(permitted['checks'][0]['ok'], permitted['checks'])
+            self.assertEqual(permitted['changes'][0]['after'], request['proposals'][0])
+            host.assert_not_called()
+        self.assertEqual(self.app.get_project('project')['files'], project['files'])
+
+    def test_refine_already_passing_and_stale_apply_do_not_overwrite(self):
+        project, request = self.refinement_project()
+        result = self.wait(self.start([[('draft.refine', request)], [('draft.refine', request)], 'Tested twice']))
+        first, second = result['checks']
+        self.assertTrue(first['output']['changed'])
+        self.assertEqual(second, {'ok': True, 'output': {**first['output'], 'changed': False, 'history': []}})
+        edited = self.app.edit_program('project', project['version'], source='99')
+        with self.assertRaises(Conflict):
+            self.service.apply('project', result['id'], project['version'])
+        self.assertEqual(self.app.get_project('project')['files'], edited['files'])
+
+    def test_refine_requires_the_same_unsaved_editor_snapshot_at_apply(self):
+        project, request = self.refinement_project()
+        files = {**project['files'], 'work.chaos': 'fn answer(x){1} export {answer}'}
+        context = {'files': files, 'entry': 'main.chaos', 'activeFile': 'work.chaos',
+                   'languageVersions': {name: 2 for name in files}, 'selection': {'anchor': 0, 'head': 0}}
+        self.scripts.append([[('draft.refine', request)], 'Reviewed editor draft'])
+        result = self.wait(self.service.start('project', project['version'], 'Repair module', editor_context=context))
+        self.assertTrue(result['checks'][0]['ok'])
+        self.assertEqual(result['changes'][0]['before'], files['work.chaos'])
+        changed = {**context, 'files': {**files, 'other.chaos': 'let edit=1;'}}
+        for snapshot in (None, changed):
+            with self.assertRaises(Conflict):
+                self.service.apply('project', result['id'], project['version'], editor_context=snapshot)
+        self.assertEqual(self.app.get_project('project')['files'], project['files'])
+        saved = self.service.apply('project', result['id'], project['version'], editor_context=context)
+        self.assertEqual(saved['files'], {**files, 'work.chaos': request['proposals'][0]})
+
     def test_answer_code_fences_never_become_edits(self):
         result = self.wait(self.start(['```chaos\n42\n```']))
         self.assertEqual(result['changes'], [])

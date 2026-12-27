@@ -97,7 +97,8 @@ def validate_fixtures(value):
     return value
 
 
-class _Budget:
+class EvaluationBudget:
+    """Shared computation and time limit for a bounded evaluation or draft probe."""
     def __init__(self,limit,timeout,cancelled,checkpoint):
         self.limit,self.deadline=limit,time.monotonic()+timeout
         self.cancelled,self.checkpoint=cancelled,checkpoint
@@ -281,7 +282,7 @@ def evaluate(source_or_bundle,input=None,*,fixtures=None,capabilities=(),tool_de
             def tick():checkpoint();base()
             evaluator.tick=tick
     else:
-        budget=_Budget(step_limit,timeout,cancelled,checkpoint)
+        budget=EvaluationBudget(step_limit,timeout,cancelled,checkpoint)
         host=FixtureHost(fixtures,capabilities,tool_descriptors,budget)
         def allowed():
             from .agent_tools import current_caps
@@ -313,3 +314,46 @@ def evaluate(source_or_bundle,input=None,*,fixtures=None,capabilities=(),tool_de
     else:evidence=None
     if failure is not None:raise failure
     return {'value':value,'steps':evaluator.steps,'fixtures':evidence}
+
+
+def probe_cases(compiled, cases, *, budget, capabilities, tool_descriptors, cancelled, describe_error):
+    """Test inert syntax with a new evaluator and fixture host per case.
+
+    Only the original bundle and the last alternate entry can be retained.
+    Each entry keeps its own link order. No cache crosses a probe or adoption.
+    """
+    from .language import ExecutionControl
+    from .modules import ProgramBundle
+    from .program_values import canonical_hash, cases_hash, definition_from_bundle, validate_cases
+
+    definition = definition_from_bundle(compiled)
+    cases = validate_cases(cases, definition)
+    checks = []
+    bundle = compiled
+    for index, case in enumerate(cases):
+        entry = case.get('entry', compiled.entry)
+        try:
+            budget.tick()
+            if entry == compiled.entry:
+                bundle = compiled
+            elif entry != bundle.entry:
+                bundle = ProgramBundle(compiled.files[entry], compiled.files, entry,
+                                       language_versions=compiled.language_versions, checkpoint=budget.tick)
+            result = evaluate(bundle, case['input'], fixtures=case.get('fixtures'),
+                              capabilities=capabilities, tool_descriptors=tool_descriptors,
+                              cancelled=cancelled, timeout=max(.01, budget.deadline - time.monotonic()),
+                              checkpoint=budget.tick)
+            actual = json_copy(result['value'])
+            check = {'index': index, 'entry': entry, 'passed': equal(actual, case['expect'], budget.tick),
+                     'actual': actual}
+            if result['fixtures'] is not None:
+                check['fixtures'] = result['fixtures']
+        except (ResourceLimit, ExecutionControl):
+            raise
+        except (LanguageError, ValueError) as error:
+            check = {'index': index, 'entry': entry, 'passed': False, 'error': describe_error(error)}
+            if hasattr(error, 'fixture_evidence'):
+                check['fixtures'] = error.fixture_evidence
+        checks.append(check)
+    return {'definitionHash': canonical_hash(definition), 'casesHash': cases_hash(cases),
+            'passed': all(check['passed'] for check in checks), 'checks': checks}

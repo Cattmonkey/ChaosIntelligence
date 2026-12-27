@@ -359,7 +359,7 @@ _CORE_GLOBAL_SPECS = (
     NativeSpec('partial',(P('fn',mode='positional_only'),P('bound',mode='varargs'),P('keywords',mode='varkw'),),'Function'),
     NativeSpec('pow',(P('base'),P('exponent'),),'Any'),
     NativeSpec('program_adopt',(P('base'),P('candidate'),P('cases'),P('reason',optional=True,default_display='""'),),'Task',awaited_type='Record',summary='冷 Task；采用需 program.adopt 能力、纯测试和版本 CAS'),
-    NativeSpec('program_edit',(P('value'),P('file'),P('operations'),),'Program',summary='纯程序反射/校验，不运行候选或授予能力'),
+    NativeSpec('program_edit',(P('value'),P('file'),P('operations'),),'Program',summary='编辑语法树或用单项 replace_source 替换模块原文，校验整个程序包'),
     NativeSpec('program_from',(P('definition'),),'Program',summary='纯程序反射/校验，不运行候选或授予能力'),
     NativeSpec('program_history',(P('after',optional=True,default_display='0'),P('limit',optional=True,default_display='50'),),'Task',awaited_type='Record',awaited_shape='ProgramHistoryInfo',summary='冷 Task；读取不可变历史，不改变当前运行、候选或采用权限'),
     NativeSpec('program_info',(P('value'),),'Record',result_shape='ProgramDefinitionInfo',summary='纯程序反射/校验，不运行候选或授予能力'),

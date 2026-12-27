@@ -125,9 +125,12 @@ Prefer the terminal? Use `./chaos -c '40 + 2'` or `./chaos repl --empty`. An ins
 
 ## Compose more than a chat
 
+**Can a program improve its own macros?** Run `./bin/chaos run examples/learning-language/main.chaos`. Tests reject a proposal that reads the input twice. The next macro reads it once and turns 14 into 42. The active version still returns 14 until the reviewed change is adopted and run again. [See the example](examples/learning-language/main.chaos) · [Read the protocol](docs/FEEDBACK.md)
+
 | Capability | Explore |
 | --- | --- |
 | Functions, closures, modules, macros, generators, and async tasks | [Language reference](docs/LANGUAGE.md) · [Language contract](docs/LANGUAGE_CONTRACT.md) |
+| Resumable feedback, a simulated Bell circuit with OpenQASM 3 export, and online numerical readout training | [Counter machine](examples/feedback-machine.chaos) · [Experiments](examples/feedback/README.md) |
 | Goals, persistent work, and user guidance at receiving checkpoints | [Native Bots](docs/NATIVE_BOTS.md) · [Real-time interaction](docs/REALTIME.md) |
 | Model configuration and reusable agent workflows | [Model setup](docs/MODEL_CONFIGURATION.md) · [Five model examples](docs/MODEL_EXAMPLES.md) |
 | Tools, computers, mobile devices, robots, and HID adapters | [Function tools](docs/FUNCTION_TOOLS.md) · [Devices](docs/ROBOT_DEVICES.md) |

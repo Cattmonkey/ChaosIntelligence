@@ -179,9 +179,12 @@ ui_artifact("page", "系统实时网络",
 
 ## 从小程序到更复杂的系统
 
+**程序能改进自己的语法吗？** 运行 `./bin/chaos run examples/learning-language/main.chaos`。第一次尝试重复读取输入，测试把它淘汰。第二次生成的宏只读一次，把 14 变成 42。原程序仍返回 14，方便对照和审阅。[打开示例](examples/learning-language/main.chaos) · [了解验证与采用](docs/FEEDBACK.md)
+
 | 能力 | 组合方向 | 参考 |
 | --- | --- | --- |
 | 语言核心 | 函数、闭包、模块、模式、宏、生成器与异步任务 | [语言参考](docs/LANGUAGE.md) · [标准库](docs/STDLIB.md) |
+| 反馈计算 | 用同一转移函数推进状态，模拟测量反馈、导出示例电路、训练数值读出层 | [两计数器机](examples/feedback-machine.chaos) · [OpenQASM 3 与储备池实验](examples/feedback/README.md) |
 | 长期目标 | Bot 组合计划、执行与验收；Session／Process 持久化工作状态 | [原生 Bot](docs/NATIVE_BOTS.md) · [持久示例](examples/durable-bot/main.chaos) |
 | 交互与引导 | 订阅公开事件、在接收点追加指导、显式停止 | [实时交互](docs/REALTIME.md) |
 | 工具与设备 | 函数工具、电脑、手机与机器人能力 | [函数工具](docs/FUNCTION_TOOLS.md) · [电脑](docs/COMPUTERS.md) · [手机](docs/MOBILE_COMPUTERS.md) · [HID](docs/ROBOT_DEVICES.md) |

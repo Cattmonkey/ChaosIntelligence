@@ -38,7 +38,8 @@ def configuration_schema():
                                     'propertyNames':dict(path), 'additionalProperties':{'type':'integer','enum':[1,2]}}}}
 
 
-def validate_definition(definition, *, checkpoint=None):
+def compile_definition(definition, *, checkpoint=None):
+    """Validate a source definition and keep the linked bundle for this operation."""
     from .modules import ProgramBundle
     definition = _data(definition, limit=DEFINITION_CHARS, checkpoint=checkpoint)
     if type(definition) is not dict or set(definition) != {'kind','entry','files','languageVersions'} or definition['kind'] != 'program':
@@ -47,8 +48,11 @@ def validate_definition(definition, *, checkpoint=None):
     if (type(files) is not dict or type(versions) is not dict or type(entry) is not str
             or entry not in files or set(versions) != set(files)):
         _error('Program 入口与语言版本必须精确对应 files')
-    bundle = ProgramBundle(files[entry], files, entry, language_versions=versions, checkpoint=checkpoint)
-    return definition_from_bundle(bundle)
+    return ProgramBundle(files[entry], files, entry, language_versions=versions, checkpoint=checkpoint)
+
+
+def validate_definition(definition, *, checkpoint=None):
+    return definition_from_bundle(compile_definition(definition, checkpoint=checkpoint))
 
 
 def definition_from_bundle(bundle):
@@ -289,8 +293,20 @@ def builtins(evaluator):
     def program_edit(value, file, operations):
         from .program import patch_program, format_program
         owned(value,evaluator)
-        ir = program_ir(value,file).value
         operations = _data(operations,limit=DEFINITION_CHARS,checkpoint=evaluator.tick)
+        # Whole-source edits keep the original dialect and exact text. Keep
+        # the package inside the Program boundary, including for large projects.
+        if (type(operations) is list and len(operations) == 1 and type(operations[0]) is dict
+                and operations[0].get('op') == 'replace_source'):
+            operation = operations[0]
+            if set(operation) != {'op', 'source'} or type(operation['source']) is not str:
+                _error('replace_source requires exactly op and a source string')
+            definition = value.definition
+            if type(file) is not str or file not in definition['files']:
+                _error('replace_source requires an existing file')
+            definition['files'][file] = operation['source']
+            return make(definition, value.origin)
+        ir = program_ir(value,file).value
         edited = patch_program(ir,operations)
         # The canonical renderer writes legacy access as .[], so upgrading this
         # edited module preserves old access and permits newly inserted [] nodes.

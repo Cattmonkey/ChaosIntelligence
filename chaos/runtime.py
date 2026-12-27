@@ -560,7 +560,7 @@ class Context:
                 'definitionHash':canonical_hash(definition)}
 
     def program_operation(self, operation, payload, allowed=None, *, allow_agents=True):
-        from .program_values import validate_definition, canonical_hash, validate_cases, cases_hash
+        from .program_values import compile_definition, definition_from_bundle, canonical_hash
         self.budget.tick()
         if operation == 'adopt' and self.program_origin() is None:
             raise LanguageError('Executable runs have no source Program adoption origin', code='program_error')
@@ -591,7 +591,8 @@ class Context:
             count = self.services.get('programCalls',0) + 1
             if count > 64:raise ResourceLimit('Program invocation budget exceeds 64 calls')
             self.services['programCalls'] = count
-        definition = validate_definition(payload['definition'],checkpoint=self.budget.tick)
+        compiled = compile_definition(payload['definition'], checkpoint=self.budget.tick)
+        definition = definition_from_bundle(compiled)
         definition_hash = canonical_hash(definition)
         call_id = uuid.uuid4().hex
         evidence = {'callId':call_id,'parentCallId':self.program_call_id,'definitionHash':definition_hash,'operation':operation}
@@ -608,9 +609,7 @@ class Context:
                 child.effect_task_key=self.effect_task_key;child.bot_guard=copy.deepcopy(self.bot_guard)
                 failure = None
                 try:
-                    bundle=ProgramBundle(definition['files'][definition['entry']],definition['files'],definition['entry'],
-                                         language_versions=definition['languageVersions'],checkpoint=self.budget.tick)
-                    result=json_copy(child.evaluator(allowed=allowed,allow_agents=allow_agents).run(bundle,{'input':payload['input']}))
+                    result=json_copy(child.evaluator(allowed=allowed,allow_agents=allow_agents).run(compiled,{'input':payload['input']}))
                 except BaseException as error:
                     failure=error;raise
                 finally:
@@ -622,28 +621,11 @@ class Context:
                     child.tool_environments.clear()
                     if cleanup is not None and failure is None:raise cleanup
             else:
-                cases=validate_cases(payload['cases'],definition)
-                checks=[]
-                for index,case in enumerate(cases):
-                    entry=case.get('entry',definition['entry'])
-                    from .evaluation import evaluate as evaluate_fixture, equal as fixture_equal
-                    try:
-                        bundle=ProgramBundle(definition['files'][entry],definition['files'],entry,
-                                             language_versions=definition['languageVersions'],checkpoint=self.budget.tick)
-                        evaluated=evaluate_fixture(bundle,case['input'],fixtures=case.get('fixtures'),capabilities=allowed,
-                            tool_descriptors=self.engine.tools,cancelled=self.cancel.is_set,
-                            timeout=max(.01,self.budget.deadline-time.monotonic()),checkpoint=self.budget.tick)
-                        actual=json_copy(evaluated['value'])
-                        check={'index':index,'entry':entry,'passed':fixture_equal(actual,case['expect'],self.budget.tick),'actual':actual}
-                        if evaluated['fixtures'] is not None:check['fixtures']=evaluated['fixtures']
-                    except (ResourceLimit,ExecutionControl):raise
-                    except (LanguageError,ValueError) as error:
-                        check={'index':index,'entry':entry,'passed':False,'error':self.engine._run_error(error)}
-                        if hasattr(error,'fixture_evidence'):check['fixtures']=error.fixture_evidence
-                    checks.append(check)
-                result={'definitionHash':definition_hash,'casesHash':cases_hash(cases),
-                        'passed':all(c['passed'] for c in checks),'checks':checks}
-                self.event('program.probe.completed',{**evidence,'passed':result['passed'],'testCount':len(checks),'casesHash':result['casesHash']})
+                from .evaluation import probe_cases
+                result = probe_cases(compiled, payload['cases'], budget=self.budget, capabilities=allowed,
+                                     tool_descriptors=self.engine.tools, cancelled=self.cancel.is_set,
+                                     describe_error=self.engine._run_error)
+                self.event('program.probe.completed',{**evidence,'passed':result['passed'],'testCount':len(result['checks']),'casesHash':result['casesHash']})
                 if operation == 'adopt':
                     base=payload['base'];reason=payload['reason']
                     if (type(base) is not dict or set(base)!={'projectId','version','definitionHash'} or

@@ -145,24 +145,12 @@ class InvocationDispatchFrame:
     def dispatch(self, cursor):
         e = cursor.owner; state = self.state
         from .language import (Native, Function, Agent, Bot, Robot, EscapeContinuation, Continuation,
-            LanguageError, ExecutionControl, MISSING, ResourceLimit, check_type,
-            serializable, Env, TailCall, SetRequest, set_resolve)
+            LanguageError, ExecutionControl, MISSING, ResourceLimit, serializable, Env)
         from .execution_frames import DispatchAgain, DispatchResult, BodyEvaluation, External
         from .suspension import Effect
-        from .team_bindings import RoleRequest, call as bound_team_call
-        from .objects import AccessRequest
-        from .modes import ModeRequest, resolve as mode_resolve
-        from .team_values import TeamRequest, resolve as team_resolve
-        from .program_values import ProgramRequest, ProgramResult, resolve as program_resolve
-        from .process_values import ProcessRequest, resolve as process_resolve
-        from .session_values import SessionRequest, resolve as session_resolve
-        from .device_values import DeviceRequest, resolve as device_resolve
-        from .computer_values import ComputerRequest, resolve as computer_resolve
         from .agent_tools import BoundAgent, call as bound_agent_call
-        from .team_bindings import BoundTeam, RoleRequest, call as bound_team_call
-        from .objects import ChaosClass, ChaosInstance, BoundMethod, StaticMethod, AccessRequest, special_method, declaration, owned
-        from .capture_frames import enter as capture_enter, leave as capture_leave, reset as capture_reset, retain as capture_retain, Edge as CaptureEdge
-        from .execution_frames import DispatchAgain, DispatchResult, BodyEvaluation
+        from .team_bindings import BoundTeam, call as bound_team_call
+        from .objects import ChaosClass, ChaosInstance, BoundMethod, StaticMethod, special_method, owned
         from .capture_frames import reset as capture_reset, retain as capture_retain, Edge as CaptureEdge
         capture_reset(state.capture, state.fn, state.args, state.kwargs, state.bound_parameters, *state.required, *(CaptureEdge(e, item[3], (item[0], *item[2], item[4], item[5], item[6])) for item in state.pending))
         e.current_span = state.call_span
@@ -191,14 +179,14 @@ class InvocationDispatchFrame:
             return self.leaf(e._s_access_result(special_method(state.fn, '__call__', e)))
         if isinstance(state.fn, (Native, Function, Agent)) and state.fn.owner is not None and (state.fn.owner is not e):
             raise LanguageError('可调用值不能跨执行上下文传递；请传递源代码或数据')
-        from .modes import ModeValue, Plan, Goal, Skill, ModeRequest, owned as mode_owned, resolve as mode_resolve
+        from .modes import ModeValue, Plan, Skill, ModeRequest, owned as mode_owned, resolve as mode_resolve
         from .team_values import Team, TeamRequest, owned as team_owned, resolve as team_resolve
-        from .program_values import Program, ProgramRequest, ProgramResult, run_request as program_run, resolve as program_resolve
-        from .process_values import Process, ProcessRequest, start_request as process_start, resolve as process_resolve
+        from .program_values import Program, run_request as program_run, resolve as program_resolve
+        from .process_values import Process, start_request as process_start, resolve as process_resolve
         from .session_tools import BoundSession, call as bound_session_call
-        from .session_values import AgentSession, SessionRequest, turn_request as session_turn, resolve as session_resolve
-        from .device_values import Device, DeviceRequest, request as device_request, resolve as device_resolve
-        from .computer_values import Computer, ComputerRequest, ObservedInput, act_request as computer_act, resolve as computer_resolve, observed_payload, location as computer_location
+        from .session_values import AgentSession, turn_request as session_turn, resolve as session_resolve
+        from .device_values import Device, request as device_request, resolve as device_resolve
+        from .computer_values import Computer, ObservedInput, act_request as computer_act, resolve as computer_resolve, observed_payload, location as computer_location
         if type(state.fn) is Bot:
             from .bot_values import call as bot_call
             bound = e.bind_arguments('Bot', [('input', 'Any', 'positional', None)], state.args, state.kwargs)
@@ -320,17 +308,7 @@ class InvocationDispatchFrame:
                 iterator = e._s_invoke(state.fn, state.args, state.kwargs, span=state.call_span, force=True, bound_parameters=state.bindings, all_results=True)
                 state.value = e.suspension.task(iterator) if state.fn.flavor == 'async_fn' else e.suspension.generator(iterator, asynchronous=state.fn.flavor == 'async_gen_fn')
                 state.value.capture_roots = (state.fn, state.bindings)
-                for typ, location in state.required.items():
-                    try:
-                        check_type(state.value, typ)
-                    except LanguageError as error:
-                        raise error.attach(location)
-                if state.pending:
-                    state.fn, state.call_span, state.required, state.restore_authority, e.handled_error, e.error_context, state.restore_module, state.primary_only = state.pending.pop()
-                    if state.authority_runner is not None:
-                        state.authority_runner.capabilities = state.restore_authority
-                        state.authority_runner.module_scope = state.restore_module
-                    state.args, state.kwargs = ([state.value], {})
+                if e._finish_call_stage(state, state.value):
                     return self.done(DispatchAgain())
                 state.capture_result = state.value
                 return self.done(DispatchResult(state.value, cold=True))

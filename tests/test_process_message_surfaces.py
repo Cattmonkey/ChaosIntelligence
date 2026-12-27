@@ -10,6 +10,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
+from tests.catalog_snapshot import GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT, STDLIB_MODULE_COUNT
 from chaos import Client, Final, Framework, Registry, ProviderSpec, Settings, ToolCall
 from chaos.client import APIError, NotFoundError, ValidationError
 from chaos.ide_language import analyze
@@ -81,8 +82,8 @@ class ProcessMessageSurfaces(unittest.TestCase):
         self.assertEqual((spec.result_type,spec.awaited_type,spec.awaited_shape),('Task','Record','ProcessMessageOutcome'))
         self.assertEqual({p.name for p in SHAPES['ProcessMessageOutcome']},FIELDS)
         self.assertEqual({p.name for p in SHAPES['ProcessMessageRun']},RUN_FIELDS)
-        self.assertEqual(len([v for v in env.values()if type(v)is Native]),335)
-        self.assertEqual(len(all_specs()),381);self.assertEqual(len(STDLIB),21)
+        self.assertEqual(len([v for v in env.values()if type(v)is Native]), GLOBAL_NATIVE_COUNT)
+        self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT);self.assertEqual(len(STDLIB), STDLIB_MODULE_COUNT)
         process_names={'process_from','process_info','process_source','process_start','process_send','process_guide','process_message','process_status','process_events','process_control','process_configure','process_reconcile','process_step','process_evolve','process_evolution_info'}
         self.assertEqual(set(declarations(Parser(STDLIB['std/process']).program())),process_names)
         self.assertEqual(Framework.evaluate('import "std/process" as P;['+','.join('P.'+name+'=='+name for name in sorted(process_names))+']'),[True]*len(process_names))

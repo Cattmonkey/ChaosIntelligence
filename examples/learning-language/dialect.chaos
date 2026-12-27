@@ -1,0 +1,4 @@
+// Deliberately incomplete. The exercise is to learn both the multiplicity
+// and the single-evaluation rule for this expression form.
+macro amplify(x) { quote { unquote(x) } }
+export {amplify};

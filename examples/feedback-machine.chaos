@@ -1,0 +1,43 @@
+// The same two-counter machine, one instruction per feedback turn.
+import "counter-machine.chaos" as M;
+import "std/feedback" as F;
+
+// Pass a returned checkpoint back as initial. Steps count across segments.
+async fn run(program: List, initial: Record, limit: Int) -> Record {
+  let execute = M.executor(program);
+  let offset = initial.steps;
+  if type_of(offset) != "Int" || offset < 0 || limit < 0 {
+    throw "Expected nonnegative steps and limit"
+  } else { null };
+  // Check the label and registers even at zero fuel. Halt costs no turn.
+  let start = execute(initial.a, initial.b, initial.pc, 0);
+  if start.status == "halted" || limit == 0 {
+    return merge(start, {steps: offset})
+  } else { null };
+
+  fn step(ctx: Record) -> Record {
+    let s = ctx.state;
+    let result = execute(s.a, s.b, s.pc, 1);
+    let trace = {pc: s.pc, op: program[s.pc].op};
+    process_step(merge(result, {steps: ctx.turn}), trace, result.status == "halted")
+  }
+  (await F.run(step, start, limit, offset = offset)).state
+}
+export {run};
+
+// Two different programs, one interpreter. Fuel exhaustion tells us only
+// about the observed prefix, not whether the program can ever halt.
+let transfer = [
+  {op: "decjz", register: "a", zero: 2, nonzero: 1},
+  {op: "inc", register: "b", next: 0},
+  {op: "halt"}
+];
+let loop = [{op: "inc", register: "a", next: 0}];
+let initial = {a: 2, b: 40, pc: 0, steps: 0};
+let prefix = await run(transfer, initial, 3);
+{
+  direct: await run(transfer, initial, 8),
+  prefix: prefix,
+  resumed: await run(transfer, prefix, 5),
+  bounded: await run(loop, initial, 3)
+}

@@ -128,6 +128,13 @@
       "description": "真实 std/iter 同步／异步函数，按需消费、借用游标、关闭、智能体回调与便携包。"
     },
     {
+      "id": "feedback",
+      "path": "FEEDBACK.md",
+      "title": "反馈计算与语言自我改进",
+      "section": "语言与计算",
+      "description": "用固定测试改进宏与函数，用同一反馈协议运行计数器、量子电路和数值储备池。"
+    },
+    {
       "id": "swarm",
       "path": "SWARM.md",
       "title": "群体非线性函数协议",

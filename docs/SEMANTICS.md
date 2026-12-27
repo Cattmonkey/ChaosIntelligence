@@ -106,6 +106,8 @@ block        ::= "{" program "}"
 
 在采用上述两寄存器机通用计算能力这一标准前提下，这个有限编码与逐步对应给出抽象核心可模拟通用计算的构造。有限程序的运行和测试只验证具体编码、分支与组合路径，不能单独证明全部程序的语义保持或终止性；本文尚未提供证明助手机械化验证的定理。发布验收仍按[语言核心合同](LANGUAGE_CONTRACT.md#h-一次发布的有限验收)逐项核验。
 
+[反馈解释器](../examples/feedback-machine.chaos)通过同一个 `executor(program)` 预检指令表，再用每轮一条指令的转移驱动 [std/feedback](FEEDBACK.md)。单段和多段执行都在 halt 处停下，halt 本身不消耗步数。若预算耗尽，保留 `pc,a,b,steps`，下一段从该配置继续。由上面的单步对应归纳，确定性转移的任意分段都保持最终配置与累计步数。这一构造只需要普通函数和整数计算。
+
 示例（把 a 的计数转移到 b）：
 
 ```chaos example=semantics-counter-machine

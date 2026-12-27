@@ -4,6 +4,8 @@ Chaos 面向图灵完备、语义自洽、可组合的智能体函数语言；�
 
 Chaos 把智能体视为一等的、有显式外部效果的可调用值。它可以保存到绑定、作为函数参数传入、出现在列表或记录中，也可以通过 `apply`、`partial` 和 `compose` 组合。普通算术、数据处理、控制流和语法宏由解释器执行，不需要模型参与。
 
+[反馈计算](FEEDBACK.md)把观测、决策、推进拆成三个可组合的函数。Agent 可以只接收观测，也可以实现整个转移。程序还可以读取自己的源码，提出新的函数或宏，在固定测试下比较候选，在另一个版本中采用改进。
+
 ## 一等可调用值
 
 ```chaos example=agent-callable-values
@@ -337,4 +339,4 @@ HashMap 的递归哈希、实例哈希、碰撞查询、持久更新、构造与
 
 挂起表达式与错误转移的五种原有语法由同一个[真实挂起帧](EXECUTION_FRAMES.md#h-挂起表达式与错误转移的执行状态)推进。Agent／Team／Bot 的函数调用仍使用原 Task、能力、资源与效果准入；普通 Worker 不执行 AST，也不因恢复或关闭而重复模型请求或机器人命令。提供方循环和整个调度周期没有因此完成状态迁移。
 
-多返回值 receiver／producer 的实际挂起、顺序、参数和完整完成也保存为两个共享执行帧，原 AgentTool 首项输出与显式捕获、Team 完整 Task 结果、Bot 执行和 Robot 准入合同不变；多值迁移没有改变原语；当前目录增加两个 continuation 全局入口，总数335，完整 NativeSpec 为381项，不增加模型或设备权限。具体行为见[多返回值](MULTIPLE_VALUES.md)，现有实现进一步将函数、原生请求及 Agent 等待统一为显式调用协调状态，保留 Bot／Robot 命令一次准入与权限合同，详见[执行帧](EXECUTION_FRAMES.md)。受支持同步解释段的[可复用控制合同](CONTINUATIONS.md)已经接入原调用入口；Mode／Goal lease、录制和资源仍不可复制。
+多返回值 receiver／producer 的实际挂起、顺序、参数和完整完成也保存为两个共享执行帧，原 AgentTool 首项输出与显式捕获、Team 完整 Task 结果、Bot 执行和 Robot 准入合同不变；多值迁移没有改变原语；当前目录增加两个 continuation 全局入口，总数336，完整 NativeSpec 为382项，不增加模型或设备权限。具体行为见[多返回值](MULTIPLE_VALUES.md)，现有实现进一步将函数、原生请求及 Agent 等待统一为显式调用协调状态，保留 Bot／Robot 命令一次准入与权限合同，详见[执行帧](EXECUTION_FRAMES.md)。受支持同步解释段的[可复用控制合同](CONTINUATIONS.md)已经接入原调用入口；Mode／Goal lease、录制和资源仍不可复制。

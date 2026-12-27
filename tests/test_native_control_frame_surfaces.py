@@ -10,6 +10,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
+from tests.catalog_snapshot import GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT, STDLIB_MODULE_COUNT
 from chaos import Client, Final, Framework, Registry, Settings, ToolCall, compile_program
 from chaos.documentation import Documentation
 from chaos.execution_control import (ControlCallbackFrame, PromptHandlerFrame,
@@ -289,9 +290,9 @@ let workers=await gather([worker(2),worker(3)]);
                 if action == 'run':
                     self.assertEqual(json.loads(result.stdout), EXPECTED)
             self.assertEqual(path.read_text(), SOURCE)
-        self.assertEqual(len([value for value in Evaluator().env.values.values() if type(value) is Native]), 335)
-        self.assertEqual(len(all_specs()), 381)
-        self.assertEqual(len(STDLIB), 21)
+        self.assertEqual(len([value for value in Evaluator().env.values.values() if type(value) is Native]), GLOBAL_NATIVE_COUNT)
+        self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT)
+        self.assertEqual(len(STDLIB), STDLIB_MODULE_COUNT)
 
     def test_documented_native_control_example(self):
         self.assertIn(DOCUMENTED, Documentation().page('control-prompts')['markdown'])

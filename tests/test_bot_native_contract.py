@@ -5,6 +5,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
+from tests.catalog_snapshot import GLOBAL_NATIVE_COUNT
 from chaos import Client, Final, Framework, Registry, Settings
 from chaos.documentation import Documentation
 from chaos.ide_language import analyze
@@ -78,7 +79,7 @@ class BotNativeContract(unittest.TestCase):
 
     def test_installed_bot_design_topic_has_executable_higher_order_example(self):
         docs=Documentation();page=docs.page('bot-language-design')
-        self.assertIn('335',page['markdown'])
+        self.assertIn(str(GLOBAL_NATIVE_COUNT),page['markdown'])
         self.assertIn('example=bot-callable-plan',page['markdown'])
         from chaos.ide_agent import LANGUAGE_REFERENCE_TOPICS
         self.assertIn('bot-language-design',LANGUAGE_REFERENCE_TOPICS)
