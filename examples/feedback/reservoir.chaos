@@ -1,0 +1,34 @@
+// Software reservoir with a fixed linear readout and synthetic inputs.
+// Two histories differ only at the first sample. Their distance measures memory.
+import "std/feedback" as F;
+import "std/iter" as I;
+
+fn softsign(x) { x / (1 + abs(x)) }
+
+fn update(state, sample) {
+  let x = state[0];
+  let y = state[1];
+  // Each row has absolute sum 0.75. The common input cancels in the difference.
+  [softsign(0.5 * x + 0.25 * y + sample), softsign(0.5 * y - 0.25 * x + 0.5 * sample)]
+}
+
+fn experiment(samples: List, readout: Function) {
+  fn step(ctx) {
+    let sample = samples[ctx.turn - 1];
+    let trial = update(ctx.state.trial, sample);
+    let control = update(ctx.state.control, if ctx.turn == 1 { 0 } else { sample });
+    let memory = max([abs(trial[0] - control[0]), abs(trial[1] - control[1])]);
+    process_step(
+      {trial: trial, control: control},
+      {sample: sample, readout: readout(trial), memory: memory},
+      ctx.turn == length(samples)
+    )
+  }
+  step
+}
+
+let samples = [1, 0, 0, 0.4, -0.3, 0, 0, 0];
+let start = {trial: [0, 0], control: [0, 0]};
+let step = experiment(samples, fn(v) { 0.8 * v[0] - 0.2 * v[1] });
+let frames = F.frames(step, start, length(samples));
+await acollect(I.amap(fn(frame) { frame.output }, frames))

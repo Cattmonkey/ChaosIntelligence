@@ -1213,25 +1213,47 @@ def check_type(value, typ, *, _probe=False):
     if type(typ) is Contract:
         from .contracts import accepts, require
         return accepts(typ.owner, typ, value) if _probe else require(typ.owner, typ, value)
-    from .code_values import Code
-    from .agent_tools import AgentTool, BoundAgent
-    from .session_tools import BoundSession
-    from .device_values import Device, DeviceAction, DeviceReceipt
-    from .computer_values import Computer, Observation, ComputerAction, ObservedInput
-    from .session_values import AgentSession
-    from .process_values import Process, ProcessEvolution
-    from .program_values import Program
-    from .team_values import Team
-    from .modes import ModeValue, Plan, Goal, Skill
-    from .operators import NOT_IMPLEMENTED
-    from .indexing import Slice
-    from .objects import ChaosClass, ChaosInstance, ClassMember, UIArtifact, DESCRIPTORS, callable_object, is_descriptor
+    from .objects import ChaosClass, ChaosInstance
     if isinstance(typ, ChaosClass):
         actual = value.metaclass if type(value) is ChaosClass else value.klass if type(value) is ChaosInstance else None
         valid = actual is not None and value.owner is typ.owner and any(base is typ for base in actual.mro)
         if _probe: return valid
         if not valid: raise LanguageError('类型契约要求 '+typ.name)
         return value
+    if isinstance(typ, DataType):
+        valid = typ.accepts(value)
+        if _probe: return valid
+        if not valid: raise LanguageError(f'类型契约要求 {typ.name}')
+        return value
+    if typ not in TYPES:
+        raise LanguageError(f'未知类型 {typ}')
+    valid = _matches_builtin_type(value, typ)
+    if _probe: return valid
+    if not valid:
+        raise LanguageError(f'类型契约要求 {typ}，实际为 {type(value).__name__}')
+    return value
+
+
+def _matches_builtin_type(value, typ):
+    # Keep the same callable protocol as higher-order functions. Other
+    # contracts must not inspect an instance's __call__ declaration.
+    if typ == 'Any':
+        return True
+    if typ == 'Function':
+        from .objects import callable_object
+        return callable_object(value)
+    from .code_values import Code
+    from .agent_tools import AgentTool
+    from .device_values import Device, DeviceAction, DeviceReceipt
+    from .computer_values import Computer, Observation, ComputerAction, ObservedInput
+    from .session_values import AgentSession
+    from .process_values import Process, ProcessEvolution
+    from .program_values import Program
+    from .team_values import Team
+    from .modes import Plan, Goal, Skill
+    from .operators import NOT_IMPLEMENTED
+    from .indexing import Slice
+    from .objects import ChaosClass, ChaosInstance, ClassMember, UIArtifact, is_descriptor
     from .contexts import ContextManager, AsyncContextManager
     from .resource_stacks import ExitStack, AsyncExitStack
     from .suspension import Task, Generator, AsyncGenerator
@@ -1241,17 +1263,10 @@ def check_type(value, typ, *, _probe=False):
     from .channels import Channel
     from .channel_select import ChannelCase
     from .conditions import HandlerScope,RestartScope,Restart
-    if isinstance(typ, DataType):
-        valid = typ.accepts(value)
-        if _probe: return valid
-        if not valid: raise LanguageError(f'类型契约要求 {typ.name}')
-        return value
-    if typ not in TYPES:
-        raise LanguageError(f'未知类型 {typ}')
-    valid = {
+    return {
         'PromptTag':type(value) is PromptTag,'PromptScope':type(value) is PromptScope,'EscapeContinuation':type(value) is EscapeContinuation,'Continuation':type(value) is Continuation,
         'ContextVar':type(value) is ContextVar,'ContextToken':type(value) is ContextToken,'ContextScope':type(value) is ContextScope,'Context':type(value) is Context,
-        'EqlSpecializer':type(value) is EqlSpecializer, 'Contract':type(value) is Contract, 'HashMap':type(value) is HashMap, 'Error':type(value) is Error, 'Code':type(value) is Code, 'Any': True, 'Bot':type(value) is Bot, 'Number': type(value) in (int, float), 'Int': type(value) is int,
+        'EqlSpecializer':type(value) is EqlSpecializer, 'Contract':type(value) is Contract, 'HashMap':type(value) is HashMap, 'Error':type(value) is Error, 'Code':type(value) is Code, 'Bot':type(value) is Bot, 'Number': type(value) in (int, float), 'Int': type(value) is int,
         'Condition':type(value) is Condition, 'HandlerScope':type(value) is HandlerScope, 'RestartScope':type(value) is RestartScope, 'Restart':type(value) is Restart,
         'Decimal':type(value) is Decimal, 'DecimalContext':type(value) is DecimalContext,
         'Fraction': type(value) is Fraction, 'Complex': type(value) is Complex,
@@ -1260,7 +1275,6 @@ def check_type(value, typ, *, _probe=False):
         'List': isinstance(value, list), 'Tuple': type(value) is TupleValue, 'Set': type(value) is SetValue, 'Record': isinstance(value, dict),
         'UIArtifact': type(value) is UIArtifact,
         'AgentTool': type(value) is AgentTool,
-        'Function': isinstance(value, (Bot, Device, BoundSession, BoundAgent, Function, Native, Agent, ModeValue, Team, Program, Process, AgentSession, Computer)) or callable_object(value),
         'Type': type(value) is ChaosClass and getattr(value.owner, 'native_type', None) in value.mro,
         'Class': isinstance(value, ChaosClass), 'ClassMember': type(value) is ClassMember, 'Instance': isinstance(value, ChaosInstance), 'Descriptor': is_descriptor(value), 'Null': value is None,
         'ExitStack': type(value) is ExitStack, 'AsyncExitStack': type(value) is AsyncExitStack,
@@ -1269,10 +1283,6 @@ def check_type(value, typ, *, _probe=False):
         'AsyncGenerator': isinstance(value, AsyncGenerator), 'Iterator': isinstance(value, Iterator),
         'AsyncIterator': isinstance(value, AsyncIterator), 'NotImplemented': value is NOT_IMPLEMENTED, 'Slice': type(value) is Slice, 'Plan': type(value) is Plan, 'Goal': type(value) is Goal, 'Skill': type(value) is Skill, 'Team': type(value) is Team, 'Program': type(value) is Program, 'Process': type(value) is Process, 'ProcessEvolution': type(value) is ProcessEvolution, 'AgentSession':type(value) is AgentSession, 'Robot':type(value) is Robot,'RobotObservation':type(value) is RobotObservation,'RobotCommand':type(value) is RobotCommand,'RobotReceipt':type(value) is RobotReceipt,'Device':type(value) is Device,'DeviceAction':type(value) is DeviceAction,'DeviceReceipt':type(value) is DeviceReceipt,'Computer':type(value) is Computer, 'Observation':type(value) is Observation, 'ComputerAction':type(value) is ComputerAction, 'ObservedInput':type(value) is ObservedInput,
     }[typ]
-    if _probe: return valid
-    if not valid:
-        raise LanguageError(f'类型契约要求 {typ}，实际为 {type(value).__name__}')
-    return value
 
 
 def serializable(value):
@@ -2294,13 +2304,9 @@ class Evaluator:
         return gateway(self,InvocationRequest(fn,args,kwargs,options),normalized=_normalized)
 
     def _frame_invocation_enter(self, state):
-        from .capture_frames import enter as capture_enter, leave as capture_leave, reset as capture_reset, retain as capture_retain, Edge as CaptureEdge
+        from .capture_frames import enter as capture_enter
         state.capture = capture_enter(self, 'invoke', state.fn, state.args, state.kwargs, state.bound_parameters)
         state.capture_result = MISSING
-        from .suspension import Effect
-        from .agent_tools import BoundAgent, call as bound_agent_call
-        from .team_bindings import BoundTeam, RoleRequest, call as bound_team_call
-        from .objects import ChaosClass, ChaosInstance, BoundMethod, StaticMethod, AccessRequest, special_method, declaration, owned
         state.kwargs = {} if state.kwargs is None else state.kwargs
         state.previous_span = self.current_span
         state.previous_error, state.previous_context = (self.handled_error, self.error_context)
@@ -2317,10 +2323,38 @@ class Evaluator:
         state.counted_depth = False
         state.debug_frame = None
         if state.continuations:
-            for target, location in reversed(state.continuations):
-                state.pending.append((target, location, state.required, state.authority_runner.capabilities if state.authority_runner is not None else None, self.handled_error, self.error_context, getattr(state.authority_runner, 'module_scope', None), state.primary_only))
-                state.required = {}
-                state.primary_only = False
+            self._push_call_continuations(state, state.continuations)
+
+    def _push_call_continuations(self, state, continuations):
+        """Save each caller's dynamic context. Only the outermost owns its result contract."""
+        runner = state.authority_runner
+        capabilities = runner.capabilities if runner is not None else None
+        module = getattr(runner, 'module_scope', None)
+        # The capture graph and delimited continuations also read these tuples.
+        for target, location in reversed(continuations):
+            state.pending.append((target, location, state.required, capabilities,
+                                  self.handled_error, self.error_context, module, state.primary_only))
+            state.required = {}
+            state.primary_only = False
+
+    def _finish_call_stage(self, state, first):
+        """Check this stage's primary value before resuming its caller, without forcing cold values."""
+        for typ, location in state.required.items():
+            try:
+                check_type(first, typ)
+            except LanguageError as error:
+                raise error.attach(location)
+        if state.primary_only:
+            state.value = first
+        if not state.pending:
+            return False
+        (state.fn, state.call_span, state.required, state.restore_authority,
+         self.handled_error, self.error_context, state.restore_module, state.primary_only) = state.pending.pop()
+        if state.authority_runner is not None:
+            state.authority_runner.capabilities = state.restore_authority
+            state.authority_runner.module_scope = state.restore_module
+        state.args, state.kwargs = [first], {}
+        return True
 
     def _frame_invocation_dispatch(self, state):
         from .execution_invocation import dispatch_protocol
@@ -2344,10 +2378,7 @@ class Evaluator:
             for typ in state.value.contracts:
                 state.required.setdefault(typ, state.value.span or state.call_span)
             if state.value.continuations:
-                for target, location in reversed(state.value.continuations):
-                    state.pending.append((target, location, state.required, state.authority_runner.capabilities if state.authority_runner is not None else None, self.handled_error, self.error_context, getattr(state.authority_runner, 'module_scope', None), state.primary_only))
-                    state.required = {}
-                    state.primary_only = False
+                self._push_call_continuations(state, state.value.continuations)
             state.fn, state.args, state.kwargs = (state.value.function, state.value.args, state.value.kwargs or {})
             state.call_span = dict(state.value.span or state.call_span)
             return DispatchAgain()
@@ -2362,21 +2393,10 @@ class Evaluator:
         if not is_completion and current_caps(self) is not None:
             from .class_creation import _project_return
             state.value = _project_return(self, state.value, current_caps(self))
-        for typ, location in state.required.items():
-            try:
-                check_type(primary(state.value, self), typ)
-            except LanguageError as error:
-                raise error.attach(location)
-        if state.primary_only:
-            state.value = primary(state.value, self)
-        if state.pending:
-            state.fn, state.call_span, state.required, state.restore_authority, self.handled_error, self.error_context, state.restore_module, state.primary_only = state.pending.pop()
-            if state.authority_runner is not None:
-                state.authority_runner.capabilities = state.restore_authority
-                state.authority_runner.module_scope = state.restore_module
-            state.args, state.kwargs = ([primary(state.value, self)], {})
+        first = primary(state.value, self) if is_completion else state.value
+        if self._finish_call_stage(state, first):
             return DispatchAgain()
-        state.capture_result = state.value if state.all_results else primary(state.value, self)
+        state.capture_result = state.value if state.all_results else first
         return state.capture_result
 
     def _frame_invocation_leave(self, state):

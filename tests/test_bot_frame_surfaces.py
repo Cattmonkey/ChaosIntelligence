@@ -11,6 +11,7 @@ import time
 import unittest
 from unittest.mock import patch
 
+from tests.catalog_snapshot import GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT, STDLIB_MODULE_COUNT
 from chaos import Client, Final, Framework, Registry, Settings, ToolCall, compile_program
 from chaos.documentation import Documentation
 from chaos.execution_bot import (BotRunFrame, BotHostFrame, BotCallbackFrame,
@@ -392,8 +393,8 @@ let actual=await worker();let remaining=await guidance_receive(0);
                 if action == 'run':
                     self.assertEqual(json.loads(proc.stdout), EXPECTED)
             self.assertEqual(path.read_text(), SOURCE)
-        self.assertEqual(len([value for value in Evaluator().env.values.values() if type(value) is Native]), 335)
-        self.assertEqual(len(all_specs()), 381);self.assertEqual(len(STDLIB), 21)
+        self.assertEqual(len([value for value in Evaluator().env.values.values() if type(value) is Native]), GLOBAL_NATIVE_COUNT)
+        self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT);self.assertEqual(len(STDLIB), STDLIB_MODULE_COUNT)
 
     def test_documented_context_and_deployment_example_execute_actual_all_twenty_one_frames(self):
         self.assertIn(DOCUMENTED.strip(), Documentation().page('native-bots')['markdown'])

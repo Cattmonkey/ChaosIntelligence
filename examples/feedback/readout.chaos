@@ -1,0 +1,58 @@
+// A streaming two-feature predictor. The backend receives just the previous
+// features and the latest input. Only the driver can request the next label.
+import "std/feedback" as F;
+
+fn coordinates(x: Number, y: Number) { [x, y] }
+
+fn pair(values: List) -> List {
+  if length(values) != 2 { throw "Expected two coordinates" } else { null };
+  coordinates(values[0], values[1])
+}
+
+fn frames(backend: Function, observe: Function, count: Int, weights: List, train: Bool) -> AsyncGenerator {
+  if count < 1 { throw "Expected a positive forecast count" } else { null };
+  fn sample(i: Int) -> Number { observe(i) }
+  let initial = {features: [0, 0], current: null, weights: pair(weights)};
+
+  fn step(ctx) {
+    let s = ctx.state;
+    // Even the warmup waits for the first pull from the stream.
+    let previous = if ctx.turn == 1 { pair(backend([0, 0], sample(0))) } else { s.features };
+    let current = if ctx.turn == 1 { sample(1) } else { s.current };
+    let z = pair(backend(json_copy(previous), current));
+    let w = s.weights;
+    let prediction = w[0] * z[0] + w[1] * z[1];
+    // Predict first. Read the target exactly once, then optionally learn.
+    let target = sample(ctx.turn + 1);
+    let error = target - prediction;
+    let updated = if train {
+      // Normalized least mean squares. The small floor handles zero features.
+      let gain = 0.9 * error / (0.001 + z[0] * z[0] + z[1] * z[1]);
+      [w[0] + gain * z[0], w[1] + gain * z[1]]
+    } else { w };
+    let next = {features: z, current: target, weights: updated};
+    let row = {prediction: prediction, target: target, persistence: current};
+    process_step(next, row, ctx.turn == count)
+  }
+  F.frames(step, initial, count)
+}
+
+async fn score(stream: AsyncGenerator) -> Record {
+  var loss = 0;
+  var baseline = 0;
+  var count = 0;
+  var weights = [];
+  async for frame in stream {
+    let row = frame.output;
+    let error = row.target - row.prediction;
+    let delta = row.target - row.persistence;
+    loss = loss + error * error;
+    baseline = baseline + delta * delta;
+    count = count + 1;
+    weights = frame.state.weights
+  };
+  if count == 0 { throw "Expected forecast frames" } else { null };
+  {count: count, weights: weights, mse: loss / count, persistenceMse: baseline / count}
+}
+
+export {frames, score};

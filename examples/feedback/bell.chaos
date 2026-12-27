@@ -1,0 +1,105 @@
+// Ideal amplitudes ordered as |q0 q1> = |00>, |01>, |10>, |11>.
+// A single, deliberately small circuit drives both simulation and source export.
+import "std/feedback" as F;
+
+data Gate { H0, CX01, Measure0, X1If(trigger), Measure1 }
+
+fn h0(v) {
+  let k = 1 / sqrt(2);
+  [(v[0] + v[2]) * k, (v[1] + v[3]) * k, (v[0] - v[2]) * k, (v[1] - v[3]) * k]
+}
+fn cnot(v) { [v[0], v[1], v[3], v[2]] }
+fn x1(v) { [v[1], v[0], v[3], v[2]] }
+fn weight(z: Complex) { (z * conjugate(z)).real }
+
+let zero = complex(0);
+
+// Enumerate outcomes with their Born weights rather than sampling a shot.
+fn project(v, bit) {
+  let projected = if bit == 0 {
+    [v[0], v[1], zero, zero]
+  } else {
+    [zero, zero, v[2], v[3]]
+  };
+  let probability = sum(map(weight, projected));
+  if probability <= 0 { throw "Impossible branch" } else { null };
+  let amplitudes = map(fn(z) { numeric_encode(z / sqrt(probability)) }, projected);
+  process_step({amplitudes: amplitudes, probability: probability}, bit)
+}
+
+fn readout(v, bit) { weight(v[bit]) + weight(v[bit + 2]) }
+
+// Freeze the binary decision once. Both backends consume the same truth table.
+fn conditional_x(decide: Function) {
+  let flip = map(decide, [0, 1]);
+  let condition = match flip {
+    [false, true] => "c[0]",
+    [true, false] => "!c[0]",
+    _ => throw "X1If requires exactly one triggering bit"
+  };
+  {
+    apply: fn(v, bit) { if flip[bit] { x1(v) } else { v } },
+    line: "if (" + condition + ") { x q[1]; }"
+  }
+}
+
+// Lower a gate to its numerical action and its OpenQASM 3 instruction together.
+fn lower(op) {
+  match op {
+    H0() => {apply: h0, line: "h q[0];"},
+    CX01() => {apply: cnot, line: "cx q[0], q[1];"},
+    Measure0() => {apply: project, line: "c[0] = measure q[0];"},
+    X1If(trigger) => conditional_x(fn(bit) { bit == trigger }),
+    Measure1() => {apply: readout, line: "c[1] = measure q[1];"}
+  }
+}
+
+fn compile_bell(operations) {
+  match operations {
+    [H0(), CX01(), Measure0(), X1If(t), Measure1()]
+      if type_of(t) == "Int" && (t == 0 || t == 1) => map(lower, operations),
+    _ => throw "Expected H0, CX01, Measure0, X1If(0 or 1), Measure1"
+  }
+}
+
+let trigger = if input == null { 1 } else { input };
+let circuit = compile_bell([H0(), CX01(), Measure0(), X1If(trigger), Measure1()]);
+let [h, cx, observe, feedback, verify] = circuit;
+let bell = cx.apply(h.apply([complex(1), zero, zero, zero]));
+
+// Independent phase diagnostic on the unmeasured state. Not part of the export.
+fn interference(phase: Complex) {
+  let shifted = [bell[0], bell[1], bell[2], phase * bell[3]];
+  weight(h.apply(cx.apply(shifted))[0])
+}
+
+fn measure(ctx) { observe.apply(bell, ctx.state.bit) }
+
+// The local Agent is an identity relay. The exported program uses c[0] directly.
+agent relay { provider: "local", mode: "review", tools: [] }
+
+fn correct(ctx) {
+  let bit = ctx.action.result;
+  if type_of(bit) != "Int" || bit != ctx.observation { throw "Unexpected bit" } else { null };
+  let v = map(numeric_decode, ctx.state.amplitudes);
+  let corrected = feedback.apply(v, bit);
+  let output = {
+    bit: bit, probability: ctx.state.probability,
+    beforeOne: verify.apply(v, 1),
+    afterZero: verify.apply(corrected, 0)
+  };
+  process_step(null, output, true)
+}
+
+let step = F.controller(measure, relay, correct);
+let branches = [
+  (await F.run(step, {bit: 0}, 1)).output,
+  (await F.run(step, {bit: 1}, 1)).output
+];
+let header = ["OPENQASM 3.0;", "include \"stdgates.inc\";", "qubit[2] q;", "bit[2] c;"];
+{
+  branches: branches,
+  correctedZero: sum(map(fn(b) { b.probability * b.afterZero }, branches)),
+  interference: map(interference, [complex(1), complex(0, 1), complex(-1)]),
+  openqasm: join("\n", header + map(fn(op) { op.line }, circuit))
+}

@@ -11,6 +11,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
+from tests.catalog_snapshot import DOC_PAGE_COUNT, GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT, STDLIB_MODULE_COUNT
 from chaos import Client, Final, Framework, Registry, Settings, ToolCall, compile_program
 from chaos.code_presentation import render_code
 from chaos.documentation import Documentation
@@ -57,7 +58,7 @@ class BotSurfaces(unittest.TestCase):
                 self.assertEqual([p['name']for p in analyze(name+'(')['signatureHelp']['parameters']],signatures[name])
         receiver=call_spec_for('Bot');self.assertEqual(receiver.result_type,'Task');self.assertEqual(receiver.awaited_type,'Record');self.assertEqual(receiver.awaited_shape,'BotResult')
         self.assertEqual([p.name for p in receiver.parameters],['input']);self.assertNotIn('__call__',member_specs_for('Bot'))
-        self.assertEqual(len([x for x in env.values()if type(x)is Native]),335);self.assertEqual(len(all_specs()),381);self.assertEqual(len(STDLIB),21)
+        self.assertEqual(len([x for x in env.values()if type(x)is Native]), GLOBAL_NATIVE_COUNT);self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT);self.assertEqual(len(STDLIB), STDLIB_MODULE_COUNT)
         self.assertEqual(Framework.evaluate('import "std/bot" as B;['+','.join('B.'+name+'=='+name for name in NAMES)+']'),[True]*4)
 
     def test_native_alias_module_and_await_shape_analysis_are_execution_free(self):
@@ -199,7 +200,7 @@ class BotSurfaces(unittest.TestCase):
         docs=Documentation();page=docs.page('native-bots');self.assertIn('needs_reconciliation',page['markdown']);self.assertIn('不自动重放',page['markdown']);self.assertIn('原生 Bot',page['title'])
         self.assertEqual({field.name for field in SHAPES['BotResult']},{'done','status','state','output'})
         self.assertEqual({field.name for field in SHAPES['BotInfo']},{'id','status','busy','revision','iteration','maxIterations','needsReconciliation'})
-        self.assertEqual(len(docs.entries()),101)
+        self.assertEqual(len(docs.entries()), DOC_PAGE_COUNT)
         self.assertIn('native-bots',__import__('chaos.ide_agent',fromlist=['LANGUAGE_REFERENCE_TOPICS']).LANGUAGE_REFERENCE_TOPICS)
 
 

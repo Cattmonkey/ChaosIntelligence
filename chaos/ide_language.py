@@ -156,6 +156,7 @@ class Info:
     metaclass_info: object = None
     # Same-source writes invalidate protocol certainty by actual ClassInfo identity.
     attribute_mutations: set = field(default_factory=set)
+    dynamic_call_protocol: bool = False
 
 
 def signature(name, params, returns='Any', patterns=None):
@@ -668,6 +669,10 @@ class Analysis:
 
     def invalidate_attributes(self, value, key=None):
         if value.type!='Class' or value.class_info is None:return
+        # Leave the declaration available to validate a write to a typed or
+        # read-only slot. Its previous callability is no longer a proof.
+        if key in (None, '__call__', '__get__'):
+            value.class_info.dynamic_call_protocol = True
         hooks={'__getattribute__','__getattr__','__setattr__','__delattr__','__dir__'}
         changed=hooks if key is None else hooks.intersection((key,))
         if changed:
@@ -1089,7 +1094,7 @@ class Analysis:
         if source_name in values:self.check_sync_source(*values[source_name])
         if callee.builtin=='apply' and 'kwargs' in values:
             value,expression=values['kwargs']
-            if expression[0] not in ('name','literal'):self.check_known(value.type,'Record | Null',expression)
+            if expression[0] not in ('name','literal'):self.check_known(value,'Record | Null',expression)
         if callee.builtin=='apply' and 'fn' in values:
             target=self.callable_info(values['fn'][0])
             if target.type=='Function':return self.return_info(target)
@@ -1247,7 +1252,7 @@ class Analysis:
             self.scopes.append((left, right, dict(local)))
             info = self.walk(expression, local)
             if clause[0] == 'comp_if':
-                self.check_known(info.type, 'Bool', expression)
+                self.check_known(info, 'Bool', expression)
                 continue
             asynchronous = clause[0] in ('comp_async_for', 'comp_async_for_pattern')
             if asynchronous:
@@ -1268,7 +1273,7 @@ class Analysis:
             left, right = self.map.span(expression)
             self.scopes.append((left, right, dict(local)))
             info = self.walk(expression, local)
-            if node[0] == 'record_comp' and expression is node[1]: self.check_known(info.type, 'String', expression)
+            if node[0] == 'record_comp' and expression is node[1]: self.check_known(info, 'String', expression)
         if node[0]=='set_comp':return Info('Set',elements=[self.node_infos.get(id(node[1]),Info())])
         return Info({'list_comp':'List', 'record_comp':'Record', 'gen_comp':'Generator', 'async_gen_comp':'AsyncGenerator'}[node[0]])
 
@@ -1341,7 +1346,7 @@ class Analysis:
                 if forward: self.comprehension_bindings.add(id(bound))
             elif kind in ('p_list','p_tuple'):
                 container_type='Tuple' if kind=='p_tuple' else 'List'
-                if not matching:self.check_known(info.type, container_type, pattern)
+                if not matching:self.check_known(info, container_type, pattern)
                 items = info.elements if info.type == container_type else None
                 if not matching and items is not None and (len(items) < len(pattern[1]) or pattern[2] is None and len(items) != len(pattern[1])):
                     self.error(LanguageError(container_type+' 模式长度不匹配',code='pattern_mismatch'),pattern)
@@ -1351,7 +1356,7 @@ class Analysis:
                     visit(pattern[2], Info(container_type, elements=None if items is None else items[len(pattern[1]):]))
             elif kind == 'p_record':
                 self.color_record_keys(pattern)
-                if not matching:self.check_known(info.type, 'Record', pattern)
+                if not matching:self.check_known(info, 'Record', pattern)
                 members = info.members if info.type == 'Record' else {}
                 keys = {key for key, _ in pattern[1]}
                 if not matching and info.closed_record and (not keys <= members.keys() or pattern[2] is None and keys != members.keys()):
@@ -1589,25 +1594,66 @@ class Analysis:
             klass=self.class_value(actual)
             default=self.base.get('Type')
             if klass is not None and default not in klass.mro:self.error(LanguageError('可确定的类型不匹配：需要 Type，实际为普通 Class',code='type_mismatch'),node)
-            elif actual.type not in ('Any','Class','Type'):self.check_known(actual.type,expected,node)
+            elif actual.type not in ('Any','Class','Type'):self.check_known(actual,expected,node)
             return
         if expected=='Descriptor' and (actual.descriptor or any(name in self.protocols(actual) for name in ('__get__','__set__','__delete__'))):return
         target=self.type_info(expected,env).class_info
         if target is not None:
             if self.nominal_mismatch(actual,target):self.error(LanguageError('可确定的类型不匹配：需要 '+expected+'，实际为 '+actual.type,code='type_mismatch'),node)
-        else:self.check_known(actual.type,expected,node)
+        else:self.check_known(actual,expected,node)
 
-    def check_known(self, actual, expected, node):
+    def function_compatible(self, value):
+        """Mirror callable_object using inert metadata. Unknowns cannot prove a mismatch."""
+        seen = set()
+        while True:
+            if value is None or value.uncertain_descriptor or id(value) in seen:
+                return True
+            seen.add(id(value))
+            if value.descriptor == 'staticmethod':
+                value = value.wrapped
+                continue
+            if value.descriptor in ('classmethod', 'property'):
+                return False  # Only callable when bound through a class slot.
+            if value.type in ('Class', 'Function', 'Type'):
+                return True
+            klass = value.class_info
+            if klass is None:
+                return (value.type in ('Any', 'Descriptor', 'Instance') or
+                        value.type not in TYPES or call_spec_for(value.type) is not None)
+            if (not value.exact_instance or not klass.class_complete or
+                    any(base.naming_effects or base.dynamic_call_protocol for base in klass.mro)):
+                return True
+            member = self.raw_protocol(klass, '__call__')
+            if self.member_steps > 20000:
+                return True
+            if member is None:
+                return False
+            if member.mutable or member.uncertain_descriptor or member.method:
+                return True
+            if member.descriptor == 'property':
+                return member.getter is not None
+            if member.descriptor == 'classmethod':
+                value = member.wrapped
+                continue
+            if '__get__' in self.protocols(member) or self.member_steps > 20000:
+                return True
+            value = member
+
+    def check_known(self, value, expected, node):
         # Native metadata can describe a nullable parameter without adding a
         # union annotation grammar. Unknown user contracts remain conservative.
+        actual = value.type
         options = expected.split(' | ')
-        if actual not in TYPES or any(item not in TYPES for item in options): return
+        if any(item not in TYPES for item in options): return
+        if 'Function' in options:
+            if self.function_compatible(value):return
+        elif actual not in TYPES:return
         numeric_kinds={'Int':{'Int'},'Number':{'Number'},'Fraction':{'Fraction'},'Complex':{'Complex'},'Decimal':{'Decimal'},
                        'Rational':{'Int','Fraction'},'Real':{'Int','Number','Fraction','Decimal'},'Numeric':{'Int','Number','Fraction','Complex','Decimal'}}
         numeric_contracts=dict(numeric_kinds,Number={'Int','Number'})
         accepted = any(actual == item or item == 'Any' or actual == 'Any' or
                        (actual in numeric_kinds and item in numeric_contracts and bool(numeric_kinds[actual]&numeric_contracts[item])) or
-                       (item=='Type' and actual=='Class') or (item=='Function' and (actual=='Class' or call_spec_for(actual) is not None)) for item in options)
+                       (item=='Type' and actual=='Class') for item in options)
         if not accepted: self.error(LanguageError('可确定的类型不匹配：需要 '+expected+'，实际为 '+actual,code='type_mismatch'),node)
 
     def walk_block(self, node, env, root=False):
@@ -1782,7 +1828,7 @@ class Analysis:
                     self.colors[token.start]=_semantic_role(env[node[1]])
                     self.references.append((token.start,token.end,env[node[1]]))
                 if not env[node[1]].mutable:self.error(LanguageError('不可赋值给只读绑定 '+node[1],code='immutable_binding'),node)
-                self.check_known(value.type,env[node[1]].type,node[2])
+                self.check_known(value,env[node[1]].type,node[2])
             return value
         if kind=='set':
             elements=[];known=True
@@ -1846,12 +1892,12 @@ class Analysis:
                         if target is not None:
                             mismatch=self.nominal_mismatch(value,target)
                             if mismatch:self.error(LanguageError('可确定的类型不匹配：需要 '+field.type+'，实际为 '+value.type,code='type_mismatch'),node[3])
-                        else:self.check_known(value.type,field.type,node[3])
+                        else:self.check_known(value,field.type,node[3])
                     elif field.setter:
                         parameters=field.setter.parameters[1:]
                         setter=replace(field.setter,parameters=parameters,parameter_patterns={key:field.setter.parameter_patterns[key] for key,_,_,_ in parameters if key in field.setter.parameter_patterns})
                         self.check_call(('call',node[1],[node[3]]),setter,env)
-                    elif not field.write_unknown:self.check_known(value.type,field.type,node[3])
+                    elif not field.write_unknown:self.check_known(value,field.type,node[3])
             return value
         if kind=='call':
             callee=self.callable_info(self.walk(node[1],env))
@@ -1955,7 +2001,7 @@ class Analysis:
                 # the handler that receives the whole matched subgroup.
                 _,end=self.map.span(guard if guard is not None else pattern)
                 self.scopes.append((start,end,local))
-                if guard is not None:self.check_known(self.walk(guard,local).type,'Bool',guard)
+                if guard is not None:self.check_known(self.walk(guard,local),'Bool',guard)
                 handler=dict(env)
                 header=self.between(self.map.span(guard if guard is not None else pattern)[1],self.map.span(body)[0])
                 self.declare(name,error_value_info(),handler,case,token=header[-1] if header else None)
@@ -1972,7 +2018,7 @@ class Analysis:
                 local=dict(env)
                 self.bind_pattern(pattern,local,error,lookup=dict(env),matching=True)
                 start,_=self.map.span(pattern);_,end=self.map.span(body);self.scopes.append((start,end,local))
-                if guard is not None:self.check_known(self.walk(guard,local).type,'Bool',guard)
+                if guard is not None:self.check_known(self.walk(guard,local),'Bool',guard)
                 results.append(self.walk(body,local))
             return Info(results[0].type if all(item.type==results[0].type for item in results) else 'Any')
         if kind=='rethrow':return Info()
@@ -1991,7 +2037,7 @@ class Analysis:
                 self.walk(body,local)
             return Info()
         if kind=='if':
-            condition=self.walk(node[1],env);self.check_known(condition.type,'Bool',node[1])
+            condition=self.walk(node[1],env);self.check_known(condition,'Bool',node[1])
             yes=self.walk(node[2],env);no=self.walk(node[3],env)
             return Info(yes.type if yes.type==no.type else 'Any')
         if kind=='binary':
@@ -2023,7 +2069,9 @@ class Analysis:
             elif mode!='positional_only' and name in remaining:value=remaining.pop(name)
             elif not default:self.error(LanguageError('缺少参数 '+name,code='argument_error'),node);return
             actual=None
-            if value is not None and value[0]=='name':actual=env.get(value[1])
+            if value is not None and 'Function' in typ.split(' | '):
+                actual=self.node_infos.get(id(value))
+            elif value is not None and value[0]=='name':actual=env.get(value[1])
             elif value is not None and value[0]=='literal':
                 actual=Info({type(None):'Null',bool:'Bool',int:'Int',float:'Number',str:'String'}.get(type(value[1]),'Any'))
             if actual is not None:
@@ -2031,7 +2079,7 @@ class Analysis:
                 if target is not None:
                     mismatch=self.nominal_mismatch(actual,target)
                     if mismatch:self.error(LanguageError('可确定的类型不匹配：需要 '+typ+'，实际为 '+actual.type,code='type_mismatch'),value)
-                else:self.check_known(actual.type,typ,value)
+                else:self.check_known(actual,typ,value)
         if index<len(positional):self.error(LanguageError('收到过多位置参数',code='argument_error'),node)
         if remaining:self.error(LanguageError('未知关键字 '+next(iter(remaining)),code='argument_error'),node)
 

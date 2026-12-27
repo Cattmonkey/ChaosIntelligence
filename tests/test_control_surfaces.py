@@ -10,6 +10,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
+from tests.catalog_snapshot import GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT, STDLIB_MODULE_COUNT
 from chaos import Client, Final, Framework, Registry, Settings, ToolCall, compile_program
 from chaos.code_presentation import render_code
 from chaos.documentation import Documentation
@@ -77,7 +78,7 @@ class ControlSurfaces(unittest.TestCase):
         self.assertEqual(spec_for('prompt_tag').parameters[0].default_display,'""')
         self.assertEqual(spec_for('call_prompt').parameters[-1].default_display,'null')
         self.assertEqual(spec_for('abort_prompt').parameters[-1].mode,'varargs')
-        self.assertEqual(len([v for v in env.values()if type(v)is Native]),335);self.assertEqual(len(all_specs()),381)
+        self.assertEqual(len([v for v in env.values()if type(v)is Native]), GLOBAL_NATIVE_COUNT);self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT)
         escape=call_spec_for('EscapeContinuation');self.assertEqual([p.name for p in escape.parameters],['items'])
         self.assertFalse(escape.compatibility_export);self.assertNotIn('__call__',member_specs_for('EscapeContinuation'))
 
@@ -145,7 +146,7 @@ class ControlSurfaces(unittest.TestCase):
             self.assertEqual(analyze(source)['diagnostics'],[])
 
     def test_std_control_exact_aliases_and_documented_registered_examples(self):
-        self.assertEqual(len(STDLIB),21)
+        self.assertEqual(len(STDLIB), STDLIB_MODULE_COUNT)
         source='import "std/control" as C;['+','.join('C.'+n+'=='+n for n in NAMES)+']'
         self.assertEqual(Framework.evaluate(source),[True]*len(NAMES))
         from chaos.ide_agent import LANGUAGE_REFERENCE_TOPICS

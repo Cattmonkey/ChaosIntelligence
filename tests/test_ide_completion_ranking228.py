@@ -1,5 +1,6 @@
 """Bounded completion menus retain real visible source bindings."""
 import unittest
+from tests.catalog_snapshot import GLOBAL_NATIVE_COUNT
 from chaos.ide_language import analyze,builtin_symbols
 from chaos.language import Evaluator,Native
 
@@ -8,7 +9,7 @@ class CompletionRanking228(unittest.TestCase):
     def test_blank_prefix_retains_late_local_function_and_variable_with_real_catalog(self):
         # Use the actual public catalog, rather than a synthetic short environment.
         natives={name for name,value in Evaluator().env.values.items() if type(value)is Native}
-        self.assertEqual(len(natives),335)
+        self.assertEqual(len(natives), GLOBAL_NATIVE_COUNT)
         self.assertGreater(sum(name<'zzzzz_result' for name in builtin_symbols()),150)
         result=analyze('fn zzzzz_worker(){42};var zzzzz_result=1;')
         self.assertTrue(result['complete']);self.assertEqual(result['diagnostics'],[])

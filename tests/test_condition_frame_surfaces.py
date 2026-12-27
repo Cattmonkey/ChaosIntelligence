@@ -11,6 +11,7 @@ import time
 import unittest
 from unittest.mock import patch
 
+from tests.catalog_snapshot import GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT, STDLIB_MODULE_COUNT
 from chaos import Client, Final, Framework, Registry, Settings, ToolCall, compile_program
 from chaos.documentation import Documentation
 from chaos.execution_conditions import (ConditionRequestFrame, RecoveryCallbackFrame,
@@ -365,8 +366,8 @@ let second=next(values);close(values);[taskResult,first.value,second.value]'''
         self.assertEqual(report['diagnostics'], [])
         self.assertTrue(compiled)
         self.assertEqual(parse_program(formatted)['semanticHash'], parse_program(DOCUMENTED)['semanticHash'])
-        self.assertEqual(len([value for value in Evaluator().env.values.values() if type(value) is Native]), 335)
-        self.assertEqual(len(all_specs()), 381);self.assertEqual(len(STDLIB), 21)
+        self.assertEqual(len([value for value in Evaluator().env.values.values() if type(value) is Native]), GLOBAL_NATIVE_COUNT)
+        self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT);self.assertEqual(len(STDLIB), STDLIB_MODULE_COUNT)
         with observe_recovery_frames() as seen:
             self.assertEqual(self.run_source(formatted)[0], DOCUMENTED_EXPECTED)
         self.assertIn('RestartCaseFrame', seen['frames'])

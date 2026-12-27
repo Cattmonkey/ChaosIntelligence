@@ -1,0 +1,37 @@
+import "std/feedback" as F;
+import "dialect.chaos" as D;
+
+fn exercise(value) {
+  var calls = 0;
+  fn read() { calls = calls + 1; value }
+  let total = D.amplify!(read());
+  {total: total, evaluations: calls}
+}
+
+if type_of(input) == "Int" {
+  exercise(input)
+} else {
+  let cases = [{input: 14, expect: {total: 42, evaluations: 1}},
+               {input: -2, expect: {total: -6, evaluations: 1}},
+               {input: 0, expect: {total: 0, evaluations: 1}}];
+  // Search a tiny grammar. The zero case distinguishes repeated reads
+  // from a wrong coefficient. Cache the argument only after that test fails.
+  fn synthesize(signal) {
+    let cache = signal.previous != null && contains(signal.previous.failed, 2);
+    let binding = if cache { "let item = unquote(x); " } else { "" };
+    let term = if cache { "item" } else { "unquote(x)" };
+    let terms = map(fn(i) { term }, range(signal.turn + 1));
+    "macro amplify(x) { quote { " + binding + join(" + ", terms) +
+    " } }\nexport {amplify};\n"
+  }
+  let base = current_program();
+  let result = await F.refine(base, "dialect.chaos", synthesize, cases);
+  if !result.passed { throw result.history } else { null };
+  let changed = length(result.history) > 0;
+  let receipt = if input == "adopt" && changed {
+    await program_adopt(base, result.candidate, cases, "Verified single-evaluation amplify macro")
+  } else { null };
+  {before: result.baseline.checks[0].actual, after: result.report.checks[0].actual,
+   attempts: result.history, source: program_info(result.candidate).files["dialect.chaos"],
+   active: exercise(14), receipt: receipt}
+}

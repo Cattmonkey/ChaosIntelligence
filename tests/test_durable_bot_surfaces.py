@@ -2,6 +2,7 @@
 import inspect,json,os,subprocess,sys,tempfile,threading,time,unittest
 from pathlib import Path
 from unittest.mock import patch
+from tests.catalog_snapshot import DOC_PAGE_COUNT, DOC_EXAMPLE_COUNT, GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT
 from chaos import Framework,Client,Settings,Registry,Final
 from chaos.client import ConflictError,ValidationError
 from chaos.documentation import Documentation
@@ -28,7 +29,7 @@ class DurableBotSurfaces(unittest.TestCase):
   env=Evaluator().env.values;spec=spec_for('process_guide')
   self.assertEqual([p.name for p in inspect.signature(env['process_guide'].call).parameters.values()],['key','input','message_id','target'])
   self.assertEqual([p.name for p in spec.parameters],['key','input','message_id','target']);self.assertEqual(spec.awaited_shape,'ProcessGuidanceReceipt')
-  self.assertEqual(len([v for v in env.values()if type(v)is Native]),335);self.assertEqual(len(all_specs()),381)
+  self.assertEqual(len([v for v in env.values()if type(v)is Native]), GLOBAL_NATIVE_COUNT);self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT)
   self.assertEqual(Framework.evaluate('import "std/bot" as B;[B.process_guide==process_guide,type_of(B.process_guide("worker",null))]'),[True,'Task'])
   base='import "std/bot" as B;let guide=B.process_guide;let cold=guide("worker",{text:"next"},message_id="1-guide");let receipt=await cold;'
   with patch.object(Evaluator,'run',side_effect=AssertionError('analysis executed')),patch.object(Scheduler,'_s_resume',side_effect=AssertionError('analysis resumed')):
@@ -99,5 +100,5 @@ class DurableBotSurfaces(unittest.TestCase):
    finally:client.close()
    self.assertEqual(path.read_text(),source)
  def test_documentation_uses_same_cold_contract_and_honest_restart_boundary(self):
-  docs=Documentation(ROOT/'docs',ROOT/'examples',ROOT/'web');checked=docs.check();self.assertEqual(checked['status'],'passed');self.assertEqual(checked['pages'],101);self.assertEqual(checked['examples'],408)
+  docs=Documentation(ROOT/'docs',ROOT/'examples',ROOT/'web');checked=docs.check();self.assertEqual(checked['status'],'passed');self.assertEqual(checked['pages'], DOC_PAGE_COUNT);self.assertEqual(checked['examples'], DOC_EXAMPLE_COUNT)
   page=docs.page('processes');self.assertIn('process_guide',page['markdown']);self.assertIn('不恢复闭包',docs.page('native-bots')['markdown']);self.assertIn('defog-ai/opendot',docs.page('bot-language-design')['markdown'])

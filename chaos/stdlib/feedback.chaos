@@ -1,0 +1,129 @@
+// One transition protocol for in-memory streams and durable Process turns.
+import "std/context" as Context;
+
+fn frame(value: Record) -> Record {
+  if length(keys(value)) != 3 || !has(value, "state") || !has(value, "output") || !has(value, "done") {
+    throw "Feedback step requires exactly state, output and done"
+  } else { process_step(value.state, value.output, value.done) }
+}
+
+// Adopt exactly one cold Task. Each transition owns its children, including
+// on cancellation. A nested Task cannot cross the process_step data boundary.
+async fn invoke(group: TaskGroup, callback: Function, value) {
+  let result = callback(value);
+  if type_of(result) == "Task" { await group.spawn(result) } else { result }
+}
+
+fn controller(sense: Function, policy: Function, advance: Function) -> Function {
+  staticmethod(sense);
+  staticmethod(policy);
+  staticmethod(advance);
+  async fn transition(ctx: Record) -> Record {
+    let turn = get(ctx, "turn", null);
+    if type_of(turn) != "Int" || turn < 1 || !has(ctx, "state") {
+      throw "Feedback requires state and a positive integer turn"
+    } else { null };
+    async with task_group() as group {
+      let sensed = frame(await group.spawn(invoke(group, sense, json_copy(ctx))));
+      if sensed.done { sensed } else {
+        // Keep the post-observation state locally, even for destructive reads.
+        let view = process_step(sensed.output).state;
+        let action = await group.spawn(invoke(group, policy, view));
+        let update = {turn: turn, state: sensed.state, observation: sensed.output,
+                      action: process_step(action).state};
+        frame(await group.spawn(invoke(group, advance, update)))
+      }
+    }
+  }
+  transition
+}
+
+async fn* frames(step: Function, initial, limit: Int, *, offset: Int = 0) {
+  if limit < 0 || offset < 0 { throw "Feedback requires nonnegative limit and offset" } else { null };
+  staticmethod(step);
+  var state = process_step(initial).state;
+  var i = 0;
+  while i < limit {
+    i = i + 1;
+    let ctx = {state: state, turn: offset + i};
+    let current = async with task_group() as group {
+      frame(await group.spawn(invoke(group, step, ctx)))
+    };
+    // A consumer may hand the yielded record to a mutating host extension.
+    let done = current.done;
+    state = process_step(current.state).state;
+    yield current;
+    if done { break } else { null };
+  }
+}
+
+async fn run(step: Function, initial, limit: Int, *, offset: Int = 0) -> Record {
+  var last = process_step(initial);
+  let stream = frames(step, initial, limit, offset = offset);
+  async with Context.aclosing(stream) as owned {
+    while true {
+      let item = async with task_group() as guard { await guard.spawn(anext(owned)) };
+      if item.done { break } else { last = item.value };
+    };
+    last
+  }
+}
+
+// A proposer sees just one editable module and a failing-index signal.
+// Programs, test values and the authority to adopt stay outside the stream.
+fn failures(report: Record) {
+  map(fn(check) { check.index }, filter(fn(check) { !check.passed }, report.checks))
+}
+
+fn replacement(base: Program, module: String, source: String) {
+  try { {program: program_edit(base, module, [{op: "replace_source", source: source}]), error: null} }
+  catch problem { {program: null, error: problem.code} }
+}
+
+async fn refine(base: Program, module: String, propose: Function, cases: List, limit: Int = 4) -> Record {
+  staticmethod(propose);
+  let definition = program_info(base);
+  if limit < 0 || limit > 16 { throw "Refinement requires 0..16 attempts" } else { null };
+  if module == definition.entry || !has(definition.files, module) {
+    throw "Refinement requires an existing non-entry module"
+  } else { null };
+  let fixed = json_copy(cases);
+  for check in fixed {
+    if get(check, "entry", definition.entry) == module {
+      throw "Refinement cannot rewrite a test entry"
+    } else { null };
+  };
+  let baseline = async with task_group() as group { await group.spawn(program_probe(base, fixed)) };
+  var best = base;
+  var report = baseline;
+  var history = [];
+  async fn attempt(ctx) {
+    let source = program_info(best).files[module];
+    let failed = failures(report);
+    let request = {module: module, turn: ctx.turn, source: source,
+                   failed: failed, previous: ctx.state};
+    let proposal = async with task_group() as group {
+      await group.spawn(invoke(group, propose, json_copy(request)))
+    };
+    let draft = replacement(base, module, proposal);
+    let verdict = if draft.error != null {
+      {accepted: false, error: draft.error, failed: null, definitionHash: null}
+    } else {
+      let test = async with task_group() as group {
+        await group.spawn(program_probe(draft.program, fixed))
+      };
+      let missed = failures(test);
+      // Only a strict subset of the incumbent failures may become the parent.
+      let better = length(missed) < length(failed) && all(fn(i) { contains(failed, i) }, missed);
+      if better { best = draft.program; report = test } else { null };
+      {accepted: better, error: null, failed: missed, definitionHash: test.definitionHash}
+    };
+    history = append(history, verdict);
+    process_step(verdict, ctx.turn, report.passed)
+  }
+  if !baseline.passed && limit > 0 { await run(attempt, null, limit) } else { null };
+  {passed: report.passed, candidate: if report.passed { best } else { null },
+   baseline: baseline, report: report, history: history}
+}
+
+export {controller, frames, run, refine};

@@ -36,6 +36,15 @@ body.ide-source-active .app{grid-template-columns:minmax(0,1fr)}body.ide-source-
 .ide-job-progress{border-left:2px solid var(--function);padding:6px 8px;margin:8px 0;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
 .ide-job-progress summary{cursor:pointer;line-height:1.7;color:var(--function)}
 .ide-job-progress ol{margin:7px 0;padding-left:18px;max-height:180px;overflow:auto;line-height:1.8}
+/* Keep draft test evidence distinct from source validation and chat prose. */
+.ide-refinement{margin:8px 0;border:1px solid var(--border);border-radius:5px;color:var(--muted);font-size:11px;line-height:1.7}
+.ide-refinement summary{cursor:pointer;padding:6px 8px;background:var(--panel2);color:var(--success)}
+.ide-refinement.stale summary{color:var(--warning)}
+.ide-refinement.failed summary{color:var(--error)}
+.ide-refinement summary span{display:block;color:var(--muted);font:10px/1.6 var(--mono)}
+.ide-refinement div{margin:5px 8px}
+.ide-refinement ol{margin:6px 8px;padding-left:2em;color:var(--text)}
+.ide-refinement-id{font:10px/1.6 var(--mono);padding-top:5px;border-top:1px solid var(--border)}
 @media(prefers-reduced-motion:reduce){.ide-agent-state.busy:before{animation:none}}
 
 #followEvents{color:var(--function);font-size:10px;padding:4px 7px;white-space:nowrap;flex:none}

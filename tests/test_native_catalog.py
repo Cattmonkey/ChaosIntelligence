@@ -4,6 +4,7 @@ import inspect
 import unittest
 from unittest.mock import patch
 
+from tests.catalog_snapshot import GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT
 from chaos.ide_language import analyze, builtin_symbols, native_info
 from chaos.language import Evaluator, Native, LanguageError
 from chaos.native_specs import SHAPES, SPECS, all_specs, member_specs_for, spec_for, call_spec_for
@@ -21,8 +22,8 @@ class NativeCatalogTests(unittest.TestCase):
         natives = {name: value for name, value in env.items() if type(value) is Native}
         globals_ = {name for name in all_specs() if '.' not in name and name != 'Type'}
         self.assertEqual(set(natives), globals_)
-        self.assertEqual(len(natives), 336)
-        self.assertEqual(len(all_specs()), 382)
+        self.assertEqual(len(natives), GLOBAL_NATIVE_COUNT)
+        self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT)
         for name, native in natives.items():
             self.assertEqual(native.spec_id, name)
             self.assertIs(spec_for(native.spec_id), SPECS[name])

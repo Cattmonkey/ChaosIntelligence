@@ -10,6 +10,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
+from tests.catalog_snapshot import DOC_PAGE_COUNT, DOC_EXAMPLE_COUNT, GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT, STDLIB_MODULE_COUNT
 from chaos import Client, Final, Framework, Registry, Settings, ToolCall, compile_program
 from chaos.code_presentation import render_code
 from chaos.documentation import Documentation
@@ -197,6 +198,6 @@ let b=bot("loop goal",plan,execute,verify);let result=await b(agent_result);[age
                 self.assertEqual(p.returncode,0,p.stderr)
                 if action=='run':self.assertEqual(json.loads(p.stdout),EXPECTED)
             self.assertEqual(path.read_text(),SOURCE)
-        self.assertEqual(len(Documentation().entries()),101);self.assertEqual(len(json.loads((ROOT/'docs/examples.json').read_text())),408)
-        self.assertEqual(len([n for n in Evaluator().env.values.values()if type(n)is Native]),335)
-        self.assertEqual(len(all_specs()),381);self.assertEqual(len(STDLIB),21)
+        self.assertEqual(len(Documentation().entries()), DOC_PAGE_COUNT);self.assertEqual(len(json.loads((ROOT/'docs/examples.json').read_text())), DOC_EXAMPLE_COUNT)
+        self.assertEqual(len([n for n in Evaluator().env.values.values()if type(n)is Native]), GLOBAL_NATIVE_COUNT)
+        self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT);self.assertEqual(len(STDLIB), STDLIB_MODULE_COUNT)

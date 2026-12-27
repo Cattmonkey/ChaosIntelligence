@@ -266,6 +266,35 @@ const ChaosProgramContracts=Object.freeze({
  function assistantPath(id='',projectId=project.id){return '/api/projects/'+encodeURIComponent(projectId)+'/assistant'+(id?'/'+encodeURIComponent(id):'');}
  function agentState(message,busy=false){$('#ideAssistantState').textContent=message;$('#ideAssistantState').classList.toggle('busy',busy);$('#ideChatSend').disabled=busy;$('#ideNewChat').disabled=busy;$('#ideChatCancel').hidden=!busy;$('.ide-assistant').setAttribute('aria-busy',String(busy));}
  function message(role,text){const row=make('div','ide-chat-message '+role);row.append(make('h4','',role==='user'?'你':'系统编程助手'),make('p','',text));$('#ideChatHistory').append(row);return row;}
+ function renderRefinements(panel,reports){
+  // Model replies and draft.evaluate results are arbitrary data. Only the
+  // server binds a refinement report to the final proposal's exact contents.
+  if(!Array.isArray(reports))return;
+  for(const [index,report] of reports.entries()){
+   const {path,current,passed,changed,history,definitionHash,casesHash}=report;
+   const state=!passed?'failed':current?'passed':'stale';
+   const detail=make('details','ide-refinement '+state);
+   detail.dataset.refinement=String(index);
+   const summary=make('summary','','候选验证 · '+(current?'本次提案':'旧版候选')+' · '+(passed?'用例通过':'用例未通过'));
+   summary.append(make('span','',path+' · '+history.length+' 轮'));
+   detail.append(summary);
+   if(!current)detail.append(make('div','','旧版结果不适用于最终提案。'));
+   detail.append(make('div','',!passed?'未全部通过，保留原草稿。':changed?'通过后已写入当时的草稿。':'原草稿已通过，无需替换。'));
+   if(history.length){
+    const attempts=make('ol');
+    for(const item of history){
+     let outcome;
+     if(item.error)outcome=item.error==='syntax_error'?'语法错误':'候选程序无效';
+     else if(item.failed.length)outcome=(item.accepted?'有改进':'未采纳')+' · 未通过用例 '+item.failed.map(i=>'#'+(i+1)).join('、');
+     else outcome='全部通过';
+     attempts.append(make('li','',outcome));
+    }
+    detail.append(attempts);
+   }
+   detail.append(make('div','ide-refinement-id','程序 '+definitionHash.slice(0,10)+' · 用例 '+casesHash.slice(0,10)));
+   panel.append(detail);
+  }
+ }
  function renderJob(job){
   if(job.projectId!==project?.id)return;
   const history=$('#ideChatHistory');let panel=history.querySelector('[data-job="'+CSS.escape(job.id)+'"]');
@@ -273,7 +302,8 @@ const ChaosProgramContracts=Object.freeze({
   const signature=stringifyJSON([job.status,job.reply,job.error,job.changes,job.entry,job.validation,job.appliedVersion]);
   if(panel.dataset.render===signature)return;
   const following=history.scrollHeight-history.scrollTop-history.clientHeight<48,position=history.scrollTop;
-  const expanded=new Set([...panel.querySelectorAll('.ide-change[open]')].map(row=>row.querySelector('summary')?.textContent));
+  const detailKey=row=>row.dataset.refinement===undefined?row.querySelector('summary')?.textContent:'refinement-'+row.dataset.refinement;
+  const expanded=new Set([...panel.querySelectorAll('.ide-change[open], .ide-refinement[open]')].map(detailKey));
   const progress=panel.querySelector('.ide-job-progress');
   panel.dataset.render=signature;panel.replaceChildren(make('h4','','系统编程助手'));
   if(progress)panel.append(progress);
@@ -283,7 +313,11 @@ const ChaosProgramContracts=Object.freeze({
   if(job.error)panel.append(make('p','ide-validation invalid',typeof job.error==='string'?job.error:stringifyJSON(job.error)));
   for(const change of job.changes||[]){const detail=make('details','ide-change');detail.append(make('summary','',change.path+(change.before===null?' · 新建':change.after===null?' · 删除':' · 修改')));if(change.before!==null)detail.append(codePreview(change.before,{file:change.path,label:origin?'输入草稿':'修改前',languageVersions:origin?.languageVersions},'removed'));if(change.after!==null)detail.append(codePreview(change.after,{file:change.path,label:'提案',languageVersions:{[change.path]:2}},'added'));panel.append(detail);}
   if(job.entry!==job.baseEntry)panel.append(make('p','ide-validation','入口：'+job.baseEntry+' → '+job.entry));
-  if(job.validation){const ok=job.validation.ok;panel.append(make('div','ide-validation'+(ok?'':' invalid'),ok?'提案通过程序校验':'校验未通过：'+(job.validation.errors||[]).map(e=>typeof e==='string'?e:e.message||stringifyJSON(e)).join('；')));}
+  if(job.validation){
+   const ok=job.validation.ok;
+   panel.append(make('div','ide-validation'+(ok?'':' invalid'),ok?'语法与模块校验通过':'源码校验未通过：'+(job.validation.errors||[]).map(e=>typeof e==='string'?e:e.message||stringifyJSON(e)).join('；')));
+   renderRefinements(panel,job.validation.refinements);
+  }
   if((job.changes?.length||job.entry!==job.baseEntry)&&job.validation?.ok&&!job.appliedVersion&&['completed','succeeded','ready'].includes(job.status)){
    const apply=make('button','primary ide-apply','应用并保存'),status=make('p','ide-apply-status');status.setAttribute('role','status');
    apply.onclick=guarded(async()=>{
@@ -304,7 +338,7 @@ const ChaosProgramContracts=Object.freeze({
    });panel.append(apply,status);
   }
   if(job.appliedVersion)panel.append(make('div','ide-validation','已应用并保存到 v'+job.appliedVersion));
-  for(const row of panel.querySelectorAll('.ide-change'))if(expanded.has(row.querySelector('summary')?.textContent))row.open=true;
+  for(const row of panel.querySelectorAll('.ide-change, .ide-refinement'))if(expanded.has(detailKey(row)))row.open=true;
   history.scrollTop=following?history.scrollHeight:position;
  }
  async function loadChatHistory(){if(!project)return;const ticket=chatTicket(),requestId=++state.historyRequest,current=()=>chatCurrent(ticket)&&requestId===state.historyRequest;try{const data=await request(assistantPath('',ticket.projectId));if(!current())return;$('#ideChatHistory').replaceChildren();const jobs=(Array.isArray(data)?data:data.items||[]).slice().sort((a,b)=>Number(a.createdAt)-Number(b.createdAt)).slice(-12);for(const job of jobs)renderJob(job);const latest=jobs[jobs.length-1];state.sessionId=latest?.sessionId||null;const running=jobs.slice().reverse().find(job=>['queued','pending','running','validating'].includes(job.status));if(running){state.job=running;watchJob(running.id,ticket);}else agentState(latest?'已恢复最近对话 · 可继续发送':'发送当前文件、选区与完整源码草稿');}catch(error){if(current())agentState('编程助手暂不可用：'+error.message);}}

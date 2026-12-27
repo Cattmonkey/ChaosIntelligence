@@ -13,6 +13,7 @@ import time
 import unittest
 from unittest.mock import patch
 
+from tests.catalog_snapshot import GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT, STDLIB_MODULE_COUNT
 from chaos import Client, Final, Framework, Registry, RobotSpec, Settings, ToolCall, compile_program, load_robot_registry
 from chaos.code_presentation import render_code
 from chaos.documentation import Documentation
@@ -102,7 +103,7 @@ class RobotSurfaces(unittest.TestCase):
         expected={'RobotInfo':{'id','name','generation','profile','status','actuators','maxObservationAgeMs','latestObservationId'},'RobotObservationInfo':{'id','robotId','generation','sequence','receivedAtNs','readings'},'RobotCommandInfo':{'id','robotId','generation','observationId','channels','ttlMs','used'},'RobotReceiptInfo':{'schema','id','robotId','name','generation','operation','status','targetVerified','commandId','observationId'}}
         for shape,fields in expected.items():self.assertEqual({f.name for f in SHAPES[shape]},fields)
         receiver=call_spec_for('Robot');self.assertEqual(receiver.awaited_type,spec_for('robot_act').awaited_type);self.assertEqual([p.name for p in receiver.parameters],['command']);self.assertFalse(receiver.compatibility_export);self.assertNotIn('__call__',member_specs_for('Robot'))
-        self.assertEqual(len([v for v in env.values()if type(v)is Native]),335);self.assertEqual(len(all_specs()),381)
+        self.assertEqual(len([v for v in env.values()if type(v)is Native]), GLOBAL_NATIVE_COUNT);self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT)
 
     def test_inert_types_context_await_infos_aliases_and_shadowing(self):
         source='let robot=await robot_open("mobile");let packet=await robot_observe(robot);let command=robot_command(packet,{left:0,right:0});let cold=robot(command);let receipt=await cold;let info=robot_receipt_info(receipt);let held=async with await robot_open("mobile") as bound{bound};'
@@ -145,7 +146,7 @@ class RobotSurfaces(unittest.TestCase):
         with self.assertRaisesRegex(LanguageError,'Reserved effects'):validate_fixtures({'tools':[{'name':'robot.control','input':{},'output':42}]})
 
     def test_std_robot_aliases_and_runtime_macro_ast_are_real_native_calls(self):
-        self.assertEqual(len(STDLIB),21);self.assertEqual(Framework.evaluate('import "std/robot" as R;['+','.join('R.'+n+'=='+n for n in NAMES)+']'),[True]*10)
+        self.assertEqual(len(STDLIB), STDLIB_MODULE_COUNT);self.assertEqual(Framework.evaluate('import "std/robot" as R;['+','.join('R.'+n+'=='+n for n in NAMES)+']'),[True]*10)
         for call in ['robot_open("mobile")','robot_command(null,{})','robot_observe(null)']:
             with self.assertRaises(LanguageError)as error:Framework.evaluate('macro bad(){syntax_literal('+call+')};bad!()')
             self.assertEqual(error.exception.code,'macro_error')

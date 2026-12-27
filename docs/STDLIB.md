@@ -210,6 +210,8 @@ let point = Make(y=3, x=2);
 
 ## 标准模块完整导出索引
 
+`std/feedback` 组合观测、决策和状态推进。相同的转移可用于惰性流或持久 Process。它还提供固定测试驱动的源码改进函数 `refine`。参见[调用协议与离线实验](FEEDBACK.md)。
+
 | 模块路径 | 完整导出 |
 | --- | --- |
 | `std/iter` | `map, filter, flat_map, take, drop, take_while, drop_while, enumerate, zip, chain, batches, scan, amap, afilter, aflat_map, atake, adrop, atake_while, adrop_while, aenumerate, azip, achain, abatches, ascan, from_sync, count, repeat` |
@@ -221,12 +223,21 @@ let point = Make(y=3, x=2);
 | `std/result` | `Result, Ok, Err, map` |
 | `std/option` | `Option, None, Some, map` |
 | `std/context` | `closing, aclosing, contextmanager, asynccontextmanager, ExitStack, AsyncExitStack, context_var, context_get, context_set, context_reset, context_bind, context, copy_context, context_copy, context_get_in, context_has, context_items, context_info, context_run` |
-| `std/conditions` | `condition, condition_info, handler_bind, restart_bind, restart_case, signal_condition, error_condition, compute_restarts, find_restart, invoke_restart, restart_info` |
+| `std/conditions` | `condition, condition_info, handler_bind, restart_bind, restart_case, signal_condition, error_condition, invoke_debugger, compute_restarts, find_restart, invoke_restart, restart_info` |
+| `std/feedback` | `controller, frames, run, refine` |
 | `std/swarm` | `create, step, frames, run` |
 | `std/evolve` | `create, run` |
-| `std/generic` | `generic_function, generic_method, generic_remove, generic_methods, generic_info, generic_next_available, generic_eql, generic_eql_info` |
+| `std/generic` | `generic_eql, generic_eql_info, generic_function, generic_method, generic_remove, generic_methods, generic_info, generic_next_available` |
 | `std/hash` | `hash, hash_map, hash_get, hash_set, hash_remove, hash_has, hash_items, hash_keys, hash_values, hash_info` |
 | `std/contracts` | `contract_ref, contract_recursive, contract_list, contract_tuple, contract_record, contract_union, contract_optional, contract_map, contract_accepts, contract_info` |
+| `std/intelligence` | `make, planner, executor, reviewer, assistant, ask` |
+| `std/process` | `process_from, process_info, process_source, process_start, process_send, process_guide, process_message, process_status, process_events, process_control, process_configure, process_reconcile, process_step, process_evolve, process_evolution_info` |
+| `std/memory` | `read, compare_exchange` |
+| `std/bot` | `bot, bot_info, bot_context, bot_reconcile, process_guide, process_events, process_message` |
+| `std/control` | `prompt_tag, call_prompt, prompt_scope, abort_prompt, prompt_available, call_escape, escape_info, capture_continuation, continuation_info, control_barrier, dynamic_wind` |
+| `std/values` | `values, return_values, values_list, multiple_value_list, nth_value, multiple_value_call, multiple_value_bind, multiple_value_prog1` |
+| `std/robot` | `robot_open, robot_info, robot_observe, robot_observation_info, robot_command, robot_command_info, robot_act, robot_stop, robot_close, robot_receipt_info` |
+| `std/device` | `device_open, device_info, device_action, device_action_info, device_act, device_receipt_info, device_close` |
 
 `std/evolve` 的 `create(base,strategy=null)` 与冷异步 `run(snapshot,task,operators,mode="parallel",k=1,observe=callback)` 组合提出、真实探测、组合及跨任务学习。具体回调、状态、资源限制和持续示例见[Harness 持续改进](HARNESS_EVOLUTION.md)；源码采用仍走 Program／Process 的既有测试与权限边界。
 

@@ -10,6 +10,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
+from tests.catalog_snapshot import DOC_PAGE_COUNT, DOC_EXAMPLE_COUNT, GLOBAL_NATIVE_COUNT, NATIVE_SPEC_COUNT, STDLIB_MODULE_COUNT
 from chaos import Client, Final, Framework, Registry, Settings, ToolCall, compile_program
 from chaos.code_presentation import render_code
 from chaos.documentation import Documentation
@@ -166,9 +167,9 @@ class ExecutionFrameSurfaces(unittest.TestCase):
     def test_documentation_registers_real_examples_and_no_capture_api(self):
         docs=Documentation();page=docs.page('execution-frames');self.assertIn('不透明',page['markdown'])
         self.assertIn('call/cc',page['markdown']);self.assertIn('chaos-token-function',page['html'])
-        self.assertEqual(len(docs.entries()),101);self.assertEqual(len(json.loads((ROOT/'docs/examples.json').read_text())),408)
+        self.assertEqual(len(docs.entries()), DOC_PAGE_COUNT);self.assertEqual(len(json.loads((ROOT/'docs/examples.json').read_text())), DOC_EXAMPLE_COUNT)
         natives=[value for value in Evaluator().env.values.values()if type(value)is Native]
-        self.assertEqual(len(natives),335);self.assertEqual(len(all_specs()),381);self.assertEqual(len(STDLIB),21)
+        self.assertEqual(len(natives), GLOBAL_NATIVE_COUNT);self.assertEqual(len(all_specs()), NATIVE_SPEC_COUNT);self.assertEqual(len(STDLIB), STDLIB_MODULE_COUNT)
         self.assertNotIn('Continuation',Evaluator().env.values)
         rows=json.loads((ROOT/'docs/examples.json').read_text());ids={row['id']for row in rows}
         self.assertTrue({'execution-frame-order','execution-frame-cold-results','execution-frame-code-macro','execution-frame-flow'}.issubset(ids))

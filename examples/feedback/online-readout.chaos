@@ -1,0 +1,22 @@
+// Predict the next sample of a synthetic oscillator. Only the readout learns.
+import "readout.chaos" as R;
+
+// Build an indexed, read-only observation source, separate for each trial.
+fn oscillator(a: Number, b: Number, count: Int) -> Function {
+  var samples = [a, b];
+  for i in range(count) {
+    samples = append(samples, 1.2 * samples[i + 1] - samples[i])
+  };
+  fn observe(i: Int) { samples[i] }
+  observe
+}
+
+// A linear delay reservoir: the second coordinate retains one step of memory.
+fn delay(previous: List, current: Number) {
+  [current, 0.25 * current + 0.75 * previous[0]]
+}
+
+let training = await R.score(R.frames(delay, oscillator(1, 0, 10), 10, [0, 0], true));
+// Fresh initial conditions and reset reservoir. Only fitted weights cross over.
+let holdout = await R.score(R.frames(delay, oscillator(0.25, -0.5, 6), 6, training.weights, false));
+{training: training, holdout: holdout}
