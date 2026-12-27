@@ -1,0 +1,46 @@
+// One measured feature per circuit. Only the host knows the catalog of angles.
+// Calibration and blind prediction run in separate projects and registries.
+import "std/neural" as N;
+import "std/feedback" as F;
+
+fn measure(key: String) {
+  let receipt = tool("quantum.sample", {circuit: key, shots: input.shots});
+  let ones = get(receipt.counts, "1", 0);
+  let zeros = get(receipt.counts, "0", 0);
+  if ones + zeros != receipt.shots { throw "Expected one classical bit" } else { null };
+  {receipt: receipt, feature: (zeros - ones) / receipt.shots}
+}
+
+fn readout() {
+  [N.dense([[1], [-1]], [0, 0], "softsign"), N.dense([[0, 0]], [0.5])]
+}
+
+async fn fit() {
+  if length(input.labels) == 0 { throw "Expected calibration samples" } else { null };
+  // Sample each angle once, then reuse those measurements for the second pass.
+  let rows = map(fn(label) {
+    let measured = measure(label.key);
+    {x: [measured.feature], y: label.target, receipt: measured.receipt}
+  }, input.labels);
+  let count = length(rows);
+  fn learn(ctx) {
+    let row = rows[(ctx.turn - 1) % count];
+    let step = N.train(ctx.state, row.x, row.y, 0.5);
+    process_step(step.model, step.loss)
+  }
+  let last = await F.run(learn, readout(), 2 * count);
+  {model: last.state, calibration: rows}
+}
+
+fn estimate(key) {
+  let row = measure(key);
+  let x = [row.feature];
+  {receipt: row.receipt, feature: row.feature,
+   before: N.predict(readout(), x), after: N.predict(input.model, x)}
+}
+
+match input.phase {
+  "fit" => await fit(),
+  "predict" => map(estimate, input.circuits),
+  _ => throw "Expected fit or predict"
+}

@@ -1,0 +1,97 @@
+// A model is a nonempty list of dense layers. Each row produces one output.
+// All parameters and gradients are ordinary data, so a Process can persist them.
+fn vector(v: List, width: Int) {
+  if width < 1 || length(v) != width { throw "Neural vector width mismatch" } else { null };
+  for n in v {
+    if !contains(["Int", "Number"], type_of(n)) {
+      throw "Expected numeric neural coordinates"
+    } else { null }
+  }
+}
+
+fn dense(weights: List, bias: List, activation: String = "linear") -> Record {
+  if !contains(["linear", "softsign", "relu"], activation) {
+    throw "Unknown neural activation"
+  } else { null };
+  vector(bias, length(weights));
+  let width = length(weights[0]);
+  for row in weights { vector(row, width) };
+  {weights: weights, bias: bias, activation: activation}
+}
+
+fn activate(kind, z) {
+  match kind {
+    "linear" => z,
+    "relu" => if z > 0 { z } else { 0 },
+    "softsign" => z / (1 + abs(z))
+  }
+}
+
+fn slope(kind, z) {
+  match kind {
+    "linear" => 1,
+    "relu" => if z > 0 { 1 } else { 0 },
+    "softsign" => (1 / (1 + abs(z))) ** 2
+  }
+}
+
+fn dot(a, b) { sum(map(fn(p) { p[0] * p[1] }, zip(a, b))) }
+
+fn forward(model: List, x: List, record: Bool) {
+  if length(model) == 0 { throw "Expected at least one neural layer" } else { null };
+  vector(x, length(x));
+  var values = x;
+  var tape = [];
+  for raw in model {
+    if type_of(raw) != "Record" || length(keys(raw)) != 3 ||
+       !has(raw, "weights") || !has(raw, "bias") || !has(raw, "activation") {
+      throw "Expected neural layer with weights, bias and activation"
+    } else { null };
+    let layer = dense(raw.weights, raw.bias, raw.activation);
+    if length(layer.weights[0]) != length(values) {
+      throw "Neural layer input width mismatch"
+    } else { null };
+    let z = map(fn(p) { dot(p[0], values) + p[1] }, zip(layer.weights, layer.bias));
+    if record { tape = append(tape, {x: values, z: z, layer: layer}) } else { null };
+    values = map(fn(v) { activate(layer.activation, v) }, z)
+  };
+  if length(values) != 1 { throw "Expected scalar neural output" } else { null };
+  {prediction: values[0], tape: tape}
+}
+
+fn predict(model: List, x: List) -> Number { forward(model, x, false).prediction }
+
+// dL/dz = upstream * activation'(z). Compute W^T dL/dz using the original
+// weights at every layer, including the derivative with respect to the input.
+fn gradients(model: List, x: List, target: Number) -> Record {
+  let pass = forward(model, x, true);
+  let error = pass.prediction - target;
+  var upstream = [error];
+  var layers = [];
+  for frame in reverse(pass.tape) {
+    let layer = frame.layer;
+    let delta = map(fn(p) { p[0] * slope(layer.activation, p[1]) }, zip(upstream, frame.z));
+    let dw = map(fn(d) { map(fn(v) { v * d }, frame.x) }, delta);
+    layers = append(layers, {weights: dw, bias: delta});
+    let rows = zip(layer.weights, delta);
+    upstream = map(fn(i) {
+      sum(map(fn(p) { p[0][i] * p[1] }, rows))
+    }, range(length(frame.x)))
+  };
+  {prediction: pass.prediction, loss: error * error / 2, layers: reverse(layers), input: upstream}
+}
+
+fn train(model: List, x: List, target: Number, rate: Number) -> Record {
+  if rate <= 0 { throw "Expected positive neural learning rate" } else { null };
+  let g = gradients(model, x, target);
+  fn subtract(p) { map(fn(v) { v[0] - rate * v[1] }, zip(p[0], p[1])) }
+  fn update(p) {
+    let [layer, grad] = p;
+    let weights = map(subtract, zip(layer.weights, grad.weights));
+    let bias = subtract([layer.bias, grad.bias]);
+    {weights: weights, bias: bias, activation: layer.activation}
+  }
+  {model: map(update, zip(model, g.layers)), prediction: g.prediction, loss: g.loss}
+}
+
+export {dense, predict, gradients, train};

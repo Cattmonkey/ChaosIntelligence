@@ -1,0 +1,271 @@
+// A small first-order target for the shared chaos.program/1 front end.
+// This compiler AND the evaluator below are programs in the source subset.
+// The target has no FFI, lookup of ambient globals or mutable references.
+fn literal(x) { ["const", x] }
+
+fn calculate(op, a, b) {
+  if op == "+" { a + b }
+  else if op == "-" { a - b }
+  else if op == "*" { a * b }
+  else if op == "%" { a % b }
+  else if op == "==" { a == b }
+  else if op == "!=" { a != b }
+  else if op == "<" { a < b }
+  else if op == ">" { a > b }
+  else { throw "Unsupported core operator" }
+}
+
+fn branch(test, yes, no) {
+  if test == ["const", true] { yes }
+  else if test == ["const", false] { no }
+  else { ["branch", test, yes, no] }
+}
+
+fn binary(op, x, y) {
+  if x[0] == "const" && y[0] == "const" && type_of(x[1]) == "Int" && type_of(y[1]) == "Int" &&
+      (op == "+" || op == "-" || op == "*") {
+    let result = calculate(op, x[1], y[1]);
+    if result < -9007199254740991 || result > 9007199254740991 { ["op", op, x, y] }
+    else { literal(result) }
+  } else if op == "&&" { ["and", x, y] }
+  else if op == "||" { ["or", x, y] }
+  else if contains(["+", "-", "*", "%", "==", "!=", "<", ">"], op) { ["op", op, x, y] }
+  else { throw "Unsupported core operator" }
+}
+
+fn parameters(ps, i, names) {
+  if i == length(ps) { names } else {
+    let p = ps[i];
+    if p.type != "Any" || has(p, "mode") || has(p, "pattern") || contains(names, p.name) || p.name == "input" {
+      throw "Expected distinct untyped positional parameters"
+    } else { parameters(ps, i + 1, append(names, p.name)) }
+  }
+}
+
+fn primitives() {
+  {append: 2, length: 1, has: 2, get: 3, set: 3, type_of: 1, contains: 2, floordiv: 2, max: 1,
+   keys: 1, join: 2, json_stringify: 1}
+}
+
+fn declare(ds, i, scope) {
+  if i == length(ds) { scope } else {
+    let d = ds[i];
+    if d.kind != "def" || d.function.kind != "fn" || d.function.returns != "Any" ||
+        has(scope, d.name) || d.name == "input" {
+      throw "Expected distinct core functions"
+    } else {
+      let args = parameters(d.function.parameters, 0, []);
+      declare(ds, i + 1, set(scope, d.name, length(args)))
+    }
+  }
+}
+
+rec {
+  fn sequence(xs, i, scope, locals) {
+    let stmt = if i == length(xs) { throw "Expected a core result expression" } else { xs[i] };
+    if i + 1 == length(xs) { lower(stmt, scope, locals) }
+    else if stmt.kind == "let" && stmt.type == "Any" && !contains(locals, stmt.name) {
+      let expr = lower(stmt.value, scope, locals);
+      ["bind", stmt.name, expr, sequence(xs, i + 1, scope, append(locals, stmt.name))]
+    } else { throw "Expected immutable bindings followed by one expression" }
+  }
+  fn operands(xs, i, scope, locals, code) {
+    if i == length(xs) { code } else {
+      operands(xs, i + 1, scope, locals, append(code, lower(xs[i], scope, locals)))
+    }
+  }
+  fn fields(xs, i, scope, locals, code) {
+    if i == length(xs) { code } else {
+      let row = xs[i];
+      let pair = [row.key, lower(row.value, scope, locals)];
+      fields(xs, i + 1, scope, locals, append(code, pair))
+    }
+  }
+  fn lower(n, scope, locals) {
+    let k = n.kind;
+    if k == "literal" && type_of(n.value) != "Record" { literal(n.value) }
+    else if k == "name" && contains(locals, n.name) { ["load", n.name] }
+    else if k == "block" { sequence(n.statements, 0, scope, locals) }
+    else if k == "do" { lower(n.body, scope, locals) }
+    else if k == "list" { ["list", operands(n.items, 0, scope, locals, [])] }
+    else if k == "record" { ["record", fields(n.fields, 0, scope, locals, [])] }
+    else if k == "index" {
+      ["field", lower(n.object, scope, locals), lower(n.index, scope, locals)]
+    } else if k == "subscript" {
+      ["at", lower(n.object, scope, locals), lower(n.index, scope, locals)]
+    } else if k == "binary" {
+      binary(n.operator, lower(n.left, scope, locals), lower(n.right, scope, locals))
+    } else if k == "unary" && n.operator == "!" {
+      branch(lower(n.operand, scope, locals), literal(false), literal(true))
+    } else if k == "unary" && n.operator == "-" {
+      let term = lower(n.operand, scope, locals);
+      if term[0] == "const" && type_of(term[1]) == "Int" { literal(-term[1]) }
+      else { ["neg", term] }
+    } else if k == "if" {
+      let test = lower(n.condition, scope, locals);
+      let yes = lower(n["then"], scope, locals);
+      let no = lower(n["else"], scope, locals);
+      branch(test, yes, no)
+    } else if k == "throw" { ["fail", lower(n.value, scope, locals)] }
+    else if k == "call" && n.callee.kind == "name" {
+      let name = n.callee.name;
+      if contains(locals, name) || get(scope, name, 0 - 1) != length(n.arguments) {
+        throw "Unknown core function or arity"
+      } else { ["call", name, operands(n.arguments, 0, scope, locals, [])] }
+    } else { throw "Unsupported core syntax or name" }
+  }
+}
+
+fn bodies(ds, i, scope, code) {
+  if i == length(ds) { code } else {
+    let d = ds[i];
+    let f = d.function;
+    let names = parameters(f.parameters, 0, []);
+    let body = lower(f.body, scope, append(names, "input"));
+    bodies(ds, i + 1, scope, set(code, d.name, [names, body]))
+  }
+}
+
+// Preserve declaration order. Only a rec group may see later siblings.
+fn module_code(xs, i, scope, code) {
+  if i == length(xs) { throw "Expected a final expression or export" } else {
+    let s = xs[i];
+    if s.kind == "def" || s.kind == "rec" {
+      let ds = if s.kind == "def" { [s] } else { s.definitions };
+      let visible = declare(ds, 0, scope);
+      module_code(xs, i + 1, visible, bodies(ds, 0, visible, code))
+    } else if s.kind == "export" && i + 1 == length(xs) {
+      {version: 1, functions: code, exports: s.names, entry: literal(null)}
+    } else {
+      {version: 1, functions: code, entry: sequence(xs, i, scope, ["input"])}
+    }
+  }
+}
+
+fn compile(root) {
+  if root.kind != "block" { throw "Expected program_ir(...).root" }
+  else { module_code(root.statements, 0, primitives(), {}) }
+}
+
+fn builtin(name, args) {
+  if name == "append" { append(args[0], args[1]) }
+  else if name == "length" { length(args[0]) }
+  else if name == "has" { has(args[0], args[1]) }
+  else if name == "get" { get(args[0], args[1], args[2]) }
+  else if name == "set" { set(args[0], args[1], args[2]) }
+  else if name == "type_of" { type_of(args[0]) }
+  else if name == "contains" { contains(args[0], args[1]) }
+  else if name == "floordiv" { floordiv(args[0], args[1]) }
+  else if name == "max" { max(args[0]) }
+  else if name == "keys" { keys(args[0]) }
+  else if name == "join" { join(args[0], args[1]) }
+  else if name == "json_stringify" { json_stringify(args[0]) }
+  else { throw "Unknown core primitive" }
+}
+
+fn bind_args(names, args, i, env) {
+  if length(names) != length(args) { throw "Core arity mismatch" }
+  else if i == length(names) { env }
+  else { bind_args(names, args, i + 1, set(env, names[i], args[i])) }
+}
+
+rec {
+  fn values_of(xs, i, fs, env, out) {
+    if i == length(xs) { out }
+    else { values_of(xs, i + 1, fs, env, append(out, execute(xs[i], fs, env))) }
+  }
+  fn record_of(xs, i, fs, env, out) {
+    if i == length(xs) { out } else {
+      let pair = xs[i];
+      record_of(xs, i + 1, fs, env, set(out, pair[0], execute(pair[1], fs, env)))
+    }
+  }
+  fn execute(code, fs, env) {
+    let op = code[0];
+    if op == "const" { code[1] }
+    else if op == "load" { env[code[1]] }
+    else if op == "branch" {
+      if execute(code[1], fs, env) { execute(code[2], fs, env) }
+      else { execute(code[3], fs, env) }
+    } else if op == "and" { execute(code[1], fs, env) && execute(code[2], fs, env) }
+    else if op == "or" { execute(code[1], fs, env) || execute(code[2], fs, env) }
+    else if op == "neg" { -execute(code[1], fs, env) }
+    else if op == "bind" {
+      execute(code[3], fs, set(env, code[1], execute(code[2], fs, env)))
+    } else if op == "op" {
+      calculate(code[1], execute(code[2], fs, env), execute(code[3], fs, env))
+    } else if op == "at" { execute(code[1], fs, env)[execute(code[2], fs, env)] }
+    else if op == "field" { execute(code[1], fs, env).[execute(code[2], fs, env)] }
+    else if op == "list" { values_of(code[1], 0, fs, env, []) }
+    else if op == "record" { record_of(code[1], 0, fs, env, {}) }
+    else if op == "fail" { throw execute(code[1], fs, env) }
+    else if op == "call" {
+      let args = values_of(code[2], 0, fs, env, []);
+      if has(fs, code[1]) {
+        let f = fs[code[1]];
+        execute(f[1], fs, bind_args(f[0], args, 0, {input: env.input}))
+      } else { builtin(code[1], args) }
+    } else { throw "Unknown core instruction" }
+  }
+}
+
+fn run(image, value) {
+  if image.version != 1 { throw "Expected core image v1" }
+  else { execute(image.entry, image.functions, {input: value}) }
+}
+
+// Generate v2 Chaos from the lowered program. Keep lexical scopes at expression
+// boundaries. Recursive declarations share a single forward-reference group.
+rec {
+  fn texts(xs, i, named, acc) {
+    if i == length(xs) { join(", ", acc) } else {
+      let x = xs[i];
+      let item = if named { json_stringify(x[0]) + ": " + emit(x[1]) } else { emit(x) };
+      texts(xs, i + 1, named, append(acc, item))
+    }
+  }
+  fn statements(c) {
+    if c[0] == "bind" { "let " + c[1] + " = " + emit(c[2]) + "; " + statements(c[3]) }
+    else { emit(c) }
+  }
+  fn emit(c) {
+    let op = c[0];
+    if op == "const" { json_stringify(c[1]) }
+    else if op == "load" { c[1] }
+    else if op == "branch" {
+      "(if (" + emit(c[1]) + ") { " + statements(c[2]) + " } else { " + statements(c[3]) + " })"
+    } else if op == "bind" { "(do { " + statements(c) + " })" }
+    else if op == "op" { "(" + emit(c[2]) + " " + c[1] + " " + emit(c[3]) + ")" }
+    else if op == "neg" { "(-" + emit(c[1]) + ")" }
+    else if op == "and" { "(" + emit(c[1]) + " && " + emit(c[2]) + ")" }
+    else if op == "or" { "(" + emit(c[1]) + " || " + emit(c[2]) + ")" }
+    else if op == "at" { "(" + emit(c[1]) + ")[" + emit(c[2]) + "]" }
+    else if op == "field" { "(" + emit(c[1]) + ").[" + emit(c[2]) + "]" }
+    else if op == "list" { "[" + texts(c[1], 0, false, []) + "]" }
+    else if op == "record" { "{" + texts(c[1], 0, true, []) + "}" }
+    else if op == "fail" { "(throw " + emit(c[1]) + ")" }
+    else if op == "call" { c[1] + "(" + texts(c[2], 0, false, []) + ")" }
+    else { throw "Unknown core instruction" }
+  }
+}
+
+fn functions(fs, names, i, lines) {
+  if i == length(names) { join("\n", lines) } else {
+    let name = names[i];
+    let f = fs[name];
+    let line = "  fn " + name + "(" + join(", ", f[0]) + ") { " + statements(f[1]) + " };";
+    functions(fs, names, i + 1, append(lines, line))
+  }
+}
+
+fn rewrite(root) {
+  let image = compile(root);
+  let fs = image.functions;
+  let names = keys(fs);
+  let defs = if length(names) == 0 { "" } else { "rec {\n" + functions(fs, names, 0, []) + "\n}\n" };
+  let finish = if has(image, "exports") { "export {" + join(", ", image.exports) + "};" }
+               else { emit(image.entry) };
+  defs + finish + "\n"
+}
+
+export {compile, run, rewrite};

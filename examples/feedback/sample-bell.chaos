@@ -1,0 +1,5 @@
+// A trusted host registers the named circuit compiled from bell.chaos.
+// Counts use classical bit order c[1]c[0], so 00 and 01 both have c[1] = 0.
+let receipt = tool("quantum.sample", {circuit: input.circuit, shots: input.shots});
+let zeros = get(receipt.counts, "00", 0) + get(receipt.counts, "01", 0);
+{receipt: receipt, observedZero: zeros / receipt.shots, idealZero: input.correctedZero}

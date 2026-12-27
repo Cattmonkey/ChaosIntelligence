@@ -16,6 +16,7 @@ def print_help():
   chaos repl                Interactive language session (.ask for model help)
   chaos check FILE          Check syntax and module dependencies
   chaos fmt FILE            Print formatted source without overwriting
+  chaos bootstrap [FILE]    Rebuild and check the self-hosted core compiler
   chaos ask 'question'      Call the built-in language Agent
   chaos ask 'how?' --topic getting-started
   chaos assist --help       Use the same programming assistant as the IDE

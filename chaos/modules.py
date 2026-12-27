@@ -23,6 +23,8 @@ STDLIB = {
     'std/conditions': 'let condition=condition; let condition_info=condition_info; let handler_bind=handler_bind; let restart_bind=restart_bind; let restart_case=restart_case; let signal_condition=signal_condition; let error_condition=error_condition; let invoke_debugger=invoke_debugger; let compute_restarts=compute_restarts; let find_restart=find_restart; let invoke_restart=invoke_restart; let restart_info=restart_info; export {condition,condition_info,handler_bind,restart_bind,restart_case,signal_condition,error_condition,invoke_debugger,compute_restarts,find_restart,invoke_restart,restart_info};',
     'std/swarm': resources.files('chaos').joinpath('stdlib/swarm.chaos').read_text(encoding='utf-8'),
     'std/feedback': resources.files('chaos').joinpath('stdlib/feedback.chaos').read_text(encoding='utf-8'),
+    'std/bootstrap': resources.files('chaos').joinpath('stdlib/bootstrap.chaos').read_text(encoding='utf-8'),
+    'std/neural': resources.files('chaos').joinpath('stdlib/neural.chaos').read_text(encoding='utf-8'),
     'std/context': """
 fn completed_close(value) {
   let kind = type_of(value);

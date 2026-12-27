@@ -1,6 +1,6 @@
-# 三个可复算的反馈程序
+# 反馈计算与可替换后端
 
-从源码仓库根目录运行，只需本地 Chaos 环境。三个程序都使用经典 CPU 上的软件计算，运行时无需模型密钥、网络或外部设备。
+从源码仓库根目录运行下面三个程序，只需本地 Chaos 环境。它们使用经典 CPU 上的软件计算，运行时无需模型密钥、网络或外部设备。要用同一段读出程序接收外部数字记录，或将动态电路交给本机 Aer 模拟器，见[注册计算后端](#注册计算后端)。
 
 ```sh
 ./bin/chaos run examples/feedback/bell.chaos
@@ -54,3 +54,73 @@
 [online-readout.chaos](online-readout.chaos) 对合成振子 `x[t+1] = 1.2 x[t] - x[t-1]` 做单步预测。用当期与延迟输入组成两个特征，先用旧权重预测，再读下一个样本。在训练段用归一化最小均方算法更新权重。可替换的计算函数只接收上一帧的特征副本和当前样本，不能从这些参数直接读取未来观测。
 
 [readout.chaos](readout.chaos) 提供按需拉取的 `frames` 和统计误差的 `score`。训练初值为 (1, 0)，共 10 步。另起初值 (0.25, -0.5) 并重置状态，保留冻结的权重，留出段共 6 步。均方误差约为 0.00000552。用当前读数直接预测下一步的误差约为 0.25499。这些数值只描述该组合成数据。调用方仍需确保自定义后端不会从闭包读取未来信息。
+
+## 注册计算后端
+
+[宿主示例](run_backends.py)使用 [Chaos 的计算工具](../../chaos/compute_backends.py)注册两个可替换接口。第一次运行只需要本地 SDK。在仓库根目录执行以下命令。
+
+```sh
+python3 -m examples.feedback.run_backends
+```
+
+运行结果的 `synthetic.holdout.mse` 应约为 `5.52e-6`，与上面的纯语言程序一致。要一起验证动态电路，在同一个 Python 环境中安装可选依赖并加上 `--aer`。这里列出本地验收用的版本，安装后演示可离线运行。
+
+```sh
+python3 -m pip install qiskit==2.6.3 qiskit-qasm3-import==0.6.0 qiskit-aer==0.18.4
+python3 -m examples.feedback.run_backends --aer
+```
+
+### 让同一个读出层消费数字记录
+
+[recorded-readout.chaos](recorded-readout.chaos) 逐行调用 `tool("signal.read", index)`。每行是一个样本和当时的两个特征。训练段用第 0 至 11 行，留出段用第 12 至 19 行，两段各有两个初始样本。每段只读每行一次。计算本次预测后才读取下一行，不把下一个样本提前交给特征函数。数据提供者仍需保证各行仅使用当时可见的信息。
+
+要换数据源，在宿主里提供 `read(index, context)`，返回长度为 `width` 的列表或元组。这个回调只接收非负索引和执行上下文。工具会检查索引小于 `count` 且坐标为有限实数，再把副本作为 Chaos 列表返回。以下示例绑定已有的数字记录，每个项目只授予需要的工具。
+
+```python
+from chaos import Framework, Registry, Settings
+from chaos.compute_backends import signal_tool
+from examples.feedback.run_backends import recording, source
+
+rows = (*recording(1, 0, 12), *recording(0.25, -0.5, 8))
+registry = Registry()
+registry.register_tool(signal_tool(lambda i, ctx: rows[i], count=len(rows), width=3))
+with Framework(':memory:', registry=registry, settings=Settings(':memory:')) as app:
+    app.create_project('forecast', source=source('recorded-readout.chaos'),
+                       files={'readout.chaos': source('readout.chaos')},
+                       capabilities=['signal.read'])
+    print(app.start('forecast', 1, None, mode='source').result())
+```
+
+此处只演示合成信号和数学模型。接口不提供设备写入或控制指令。宿主负责确保回调只读，阻塞期间设置限时并调用 `context.checkpoint()` 检查取消。
+
+### 对比理想概率与采样频率
+
+[采样程序](sample-bell.chaos) 只传电路名和次数。宿主先运行两次 `bell.chaos`，将生成的 OpenQASM 3 交给 Qiskit 编译，并在本机 Aer 上对每条电路采样 1024 次。语言程序按回执中的 `00` 和 `01` 次数计算第二位为零的频率。下表是一次本地结果，具体计数可随模拟器版本变化。
+
+| 电路名 | 计数 | 理想概率 | 实际采样频率 |
+| --- | --- | ---: | ---: |
+| `bell-1` | `00` 517 次，`01` 507 次 | 约 1 | 1 |
+| `bell-0` | `10` 517 次，`11` 507 次 | 0 | 0 |
+
+若要换成兼容后端，宿主用 `qiskit_tool(backend, circuits=approved, max_shots=2048)` 创建工具，注册到 `Registry`，并明确给项目授予 `quantum.sample`。其中 `approved` 是宿主审核过的电路名到 OpenQASM 3 源码的映射。只有本地模拟演示直接信任示例源码。生产宿主应独立维护允许的电路清单，配置身份凭据、超时和费用上限，避免把这些信息交给程序。
+
+- 后端需实现 [Qiskit BackendV2](https://quantum.cloud.ibm.com/docs/en/api/qiskit/qiskit.providers.BackendV2) 的 `run`，支持目标电路的门和动态分支，并提供 [JobV1](https://quantum.cloud.ibm.com/docs/en/api/qiskit/qiskit.providers.JobV1) 风格作业与 [Result](https://quantum.cloud.ibm.com/docs/en/api/qiskit/qiskit.result.Result) 计数回执。适配器接受参数已绑定且只含一个经典寄存器的电路。
+- `quantum.sample` 是写入型工具。每个工具实例的全部调用共享一个累计采样上限。计数器在内存中，重建实例后重新计算，不能代替供应商的账户限额。提交前扣减，提交失败、取消及异常回执都不自动重试或退回额度。
+- 等待作业时响应 Chaos 取消与预算耗尽，尝试取消尚未结束的作业。供应商可能拒绝取消，已提交的工作可能继续计费。同步驱动调用需要宿主另设超时。
+- 只有成功作业、后端名和作业号相符、单个实验成功、位串和计数合法且总次数相符才返回 `{backend, jobId, circuit, shots, counts}`。这些检查验证回执结构，不能证明实际硬件身份。这里仅在本机 Aer 通过了采样验证。
+
+## 混合计算：从测量次数估计未知角度
+
+已安装上述可选依赖后，在仓库根目录执行以下命令。
+
+```sh
+python3 -m examples.feedback.run_backends --hybrid
+```
+
+[hybrid.chaos](hybrid.chaos) 把实际模拟器回执、[神经网络训练](../learning-neural.chaos)和反馈流组合起来。单比特从零态出发，经过 [RY 旋转](https://quantum.cloud.ibm.com/docs/en/api/qiskit/qiskit.circuit.library.RYGate)后测量。角度 θ 在 0 到 π 之间时，测得 0 与 1 的概率差是 cos(θ)。程序只把观测值 `(零的次数 − 一的次数) / 总次数` 作为网络特征，预测归一化角度 θ/π。
+
+1. 训练项目只能采样 5 个角度，依次为 π 的 1/8、7/8、3/8、5/8、4/8。每条电路采样 4096 次。第一次读到计数后便保存结果，`F.run` 重用这 5 条记录训练两轮，共执行 10 次 `N.train`。网络有两个 softsign 隐藏单元和一个线性输出。
+2. 验证项目有独立的工具注册表与采样额度，只收到冻结的模型、待测电路代号和采样次数。它用另一组模拟器种子重新采样两个未见角度，并调用 `N.predict`。宿主收到预测后才关联目标值。
+3. 检查 `hybrid.holdout` 中的计数、特征及预测，再核对 `hybrid.holdoutMse`。一次本地运行中，目标 0.25、0.75 得到预测 0.24495、0.73317，均方误差由初始常数预测 0.5 的 0.0625 降到约 0.0001543。
+
+七个电路固定，训练只改变经典网络的权重和偏置。两个留出样本用于验证数据流与学习行为，无法据此推断一般精度或量子加速。这个例子全部运行在本地 CPU 模拟器上。

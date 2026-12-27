@@ -1,0 +1,45 @@
+// Turn a learned affine policy into a normal Chaos function. No provider key.
+import "std/neural" as N;
+import "std/bootstrap" as Core;
+import "std/feedback" as F;
+import "policy.chaos" as Policy;
+
+if type_of(input) == "Int" {
+  Policy.predict(input)
+} else {
+  // The local agent passes on observations. It never sees the private tests,
+  // the source package or a capability to modify the running application.
+  agent sensor { provider: "local", mode: "review", tools: [] }
+  let observations = sensor([[0, 1], [1, 4], [-1, -2]]).result;
+  fn learn(ctx) {
+    let row = observations[ctx.turn - 1];
+    let step = N.train(ctx.state, [row[0]], row[1], 0.5);
+    process_step(step.model, step.loss, ctx.turn == length(observations))
+  }
+  let fit = await F.run(learn, [N.dense([[0]], [0])], length(observations));
+  let weight = round(fit.state[0].weights[0][0]);
+  let bias = round(fit.state[0].bias[0]);
+  let module = "policy.chaos";
+  // Only the pure deployment unit is a candidate, not this training driver.
+  let base = program_from({
+    kind: "program", entry: "check.chaos",
+    files: {"check.chaos": "import \"policy.chaos\" as P; P.predict(input)",
+            "policy.chaos": program_info(current_program()).files[module]},
+    languageVersions: {"check.chaos": 2, "policy.chaos": 2}
+  });
+  fn propose(signal) {
+    // The first attempt uses a zero intercept. Only a failed check enables
+    // the full fitted model. The compiler consumes a real parsed module.
+    let b = if signal.turn == 1 { 0 } else { bias };
+    let text = "fn predict(x) { x * " + str(weight) + " + " + str(b) + " } export {predict};";
+    let p = program_edit(base, module, [{op: "replace_source", source: text}]);
+    Core.rewrite(program_ir(p, module).root)
+  }
+  let cases = [{input: 14, expect: 43}, {input: -3, expect: -8}, {input: 2, expect: 7}];
+  let verdict = await F.refine(base, module, propose, cases, 2);
+  if !verdict.passed { throw verdict.history } else { null };
+  let artifact = Core.compile(program_ir(verdict.candidate, module).root);
+  {active: Policy.predict(14), checked: verdict.report.checks[0].actual,
+   coefficients: [weight, bias], history: verdict.history,
+   source: program_info(verdict.candidate).files[module], exports: artifact.exports}
+}

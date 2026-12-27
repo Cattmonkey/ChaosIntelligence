@@ -1,0 +1,17 @@
+// Each pull reads a recorded observation and the two features at that instant.
+// R.frames asks for these features before it pulls the next label.
+import "readout.chaos" as R;
+
+fn recorded(offset: Int, count: Int, weights: List, train: Bool) {
+  var row = null;
+  fn observe(index: Int) {
+    row = tool("signal.read", offset + index);
+    if length(row) != 3 { throw "Expected sample and two features" } else { row[0] }
+  }
+  fn features(previous, current) { [row[1], row[2]] }
+  R.frames(features, observe, count, weights, train)
+}
+
+let training = await R.score(recorded(0, 10, [0, 0], true));
+let holdout = await R.score(recorded(12, 6, training.weights, false));
+{training: training, holdout: holdout}

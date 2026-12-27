@@ -8,6 +8,7 @@ Chaos 是图灵完备、语义自洽、可组合的智能体函数语言。用�
 
 | 能力 | 入口与合同 |
 | --- | --- |
+| 0.155.0 核心编译与学习 | [一阶子集的自举](SELF_PROGRAMMING.md#核心编译器的自动自举)、[神经网络和模拟计算](FEEDBACK.md)、[抽象语义与 Lean 证明](SEMANTICS.md#可复核的图灵完备性证明) |
 | 计算与数据 | 一等函数、递归／互递归、闭包、let／var、尾调用、严格 Bool 条件、循环、模式、List／Tuple／Record／Set／HashMap、数值与契约，见[语言参考](LANGUAGE.md)及[组合契约](CONTRACTS.md) |
 | 对象与高阶组合 | C3 类、方法、描述符、运算与迭代协议、泛型函数、apply／partial／compose；函数形成时保留名称快照，已有 Cell 共享，见[高级编程](ADVANCED.md) |
 | 宏与模块 | 受限纯宏展开、卫生模板、封闭 import／export、Program 库组合；已编译对象可独立链接、携带显式宏接口和挂载到不同命名空间，见[宏](MACROS.md)及[编译设计](COMPILER_RUNTIME_DESIGN.md) |
@@ -45,6 +46,6 @@ Chaos 是图灵完备、语义自洽、可组合的智能体函数语言。用�
 
 一次发布验证明确的源码版本、支持范围和真实运行证据：计算核心、高阶 Agent／Bot 组合、效果与生命周期、指导与长期状态、公共入口、分发和数据保全。确定性模型／工具与软件 Robot 夹具证明的是协议路径；付费模型质量、物理设备达成和性能分别验证。
 
-抽象图灵完备论证依赖无界时间／存储模型；实现始终有预算。两计数器机示例及可替换指令表提供编码和有限执行见证，不是对全部程序正确性或终止性的机械化证明。
+[机械化证明](SEMANTICS.md#可复核的图灵完备性证明)覆盖无界抽象核心和任意有限图灵机的翻译。实际执行受预算限制。[自动自举](SELF_PROGRAMMING.md#核心编译器的自动自举)已覆盖一阶子集。
 
-通用机器码 AOT、跨目标运行时 ABI、独立 GC、通用异步 continuation、自举与更广生态兼容是可选的独立技术方向。它们当前未完成，也不因图灵完备、有限测试通过或本页列出而成为下一次发布的必做条件。差异查阅[Python／Lisp 对照](PYTHON_LISP_CAPABILITIES.md)，实现基础查阅[运行时设计](COMPILER_RUNTIME_DESIGN.md)。
+通用机器码 AOT、跨目标运行时 ABI、独立 GC、通用异步 continuation、全语言自举与更广生态兼容是可选的独立技术方向。它们当前未完成，也不因图灵完备、有限测试通过或本页列出而成为下一次发布的必做条件。差异查阅[Python／Lisp 对照](PYTHON_LISP_CAPABILITIES.md)，实现基础查阅[运行时设计](COMPILER_RUNTIME_DESIGN.md)。

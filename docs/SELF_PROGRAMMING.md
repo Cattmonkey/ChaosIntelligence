@@ -6,6 +6,47 @@
 
 若要在编程中反复提出修改、运行固定用例并拒绝回退，先运行[反馈与宏改进示例](FEEDBACK.md)。其中 `std/feedback.refine` 组合本页已有的 Program 操作，候选通过后仍由调用方选择是否采用。
 
+## 核心编译器的自动自举
+
+运行 `./bin/chaos bootstrap`，内置的 [Chaos 编译器和解释器](https://github.com/Cattmonkey/ChaosIntelligence/blob/main/chaos/stdlib/bootstrap.chaos)会重写自己。每次构建从安装包附带的源码开始，无需联网、密钥或设备。命令行进度写入交互终端，标准输出是 JSON。
+
+```sh
+./bin/chaos bootstrap
+./bin/chaos bootstrap --output rebuilt.chaos
+./bin/chaos bootstrap examples/bootstrap.chaos --output increment.chaos
+./bin/chaos increment.chaos
+```
+
+第一条仅核验。第二条导出可再次导入的编译器模块。第三条还编译[纸带加一程序](../examples/bootstrap.chaos)，实际运行并核对指定输入。第四条应返回 `{"pc":2,"a":0,"b":41}`。`--output` 只创建新文件，重复执行时请换文件名。也可传 `-` 从标准输入读源码。Windows 仓库入口为 `.\bin\chaos.cmd`。
+
+1. 共享前端生成 v2 程序树。Chaos 函数 `compile` 解析作用域与实参数量、折叠小整数运算，把分支、短路、调用和局部绑定降到指令树。`rewrite` 从指令树生成新源码。CLI 复用已有格式化器和可执行镜像加载器。
+2. 用生成的编译器重新编译初始源码，再用第二代编译器编译它自己的源码。三份生成结果必须逐字节相等，报告中的 `stages` 给出三个 SHA-256。这个检查可对照 [GCC 的多阶段自举比较](https://gcc.gnu.org/install/build.html)理解。原始源码保留注释和开发者布局，散列通常与生成结果不同。
+3. 对内置探针和可选用户程序，核对原始程序、Chaos 指令解释器、生成源码的可执行镜像三种结果，同时检查用户程序再次重写达到不动点。探针期望 `[42,false,21,0]`。库必须用 `--export 函数名 --input-json '[20,11]'` 指定真实导出与参数数组。普通文件用 `--input-json` 绑定 `input`，省略时为 `null`。
+
+### 在语言内调用
+
+```chaos example=bootstrap-core
+import "std/bootstrap" as B;
+let p = program_from({
+  kind: "program", entry: "x.chaos",
+  files: {"x.chaos": "fn twice(x) {x * 2} twice(input + 2 * 3)"},
+  languageVersions: {"x.chaos": 2}
+});
+let root = program_ir(p).root;
+let image = B.compile(root);
+let text = B.rewrite(root);
+let next = program_edit(p, "x.chaos", [{op: "replace_source", source: text}]);
+[B.run(image, 15), text == B.rewrite(program_ir(next).root)]
+```
+
+得到 `[42,true]`。这里把 `2 * 3` 折叠为 `6`。输入应是可信的 v2 `program_ir` 根节点，`run` 使用本模块生成的指令树和普通 JSON 数据。直接调用库只负责转换或运行。CLI 另做自举和差分检查。若要进入项目版本，先用 `program_probe` 回归，再按下文的授权与版本检查采用。
+
+**自举范围**为单文件一阶函数子集，含顶层 `fn`、`rec`、无注解位置参数、局部 `let`、`if`、`do`、`throw`、列表、记录、索引、短路、整数运算和一组纯内建函数。标量字面量支持布尔值、字符串、空值和绝对值不超过 9007199254740991 的整数。每个块以表达式结束。程序最后也可导出一组函数。当前不接收导入、可变变量、宏、Agent 声明、异步或设备效果。生成新版本后，旧调用栈和安装文件保持原状。
+
+函数名不能与核心内建函数或 `input` 冲突。形参和局部变量不能遮蔽 `input`，局部变量不能重复使用可见的形参或外层局部变量名。支持的纯调用有 `append`、`length`、`contains`、`has`、`get`（三个参数）、`set`、`keys`、`type_of`、`floordiv`、`max`、`join` 和 `json_stringify`。
+
+完整语言仍由宿主提供词法分析、解析、链接和执行引擎。自举复用它们，确定性重建和给定输入的差分测试不能保证任意优化正确。图灵完备性的[机械化证明](SEMANTICS.md#可复核的图灵完备性证明)针对抽象纯核心。实际求值始终有资源限制。
+
 ## 程序值与真实反射
 
 ```chaos example=program-definition
@@ -127,7 +168,7 @@ HTTP 使用 `/api/v1/programs/schema`、`/api/v1/programs/validate`、`/api/v1/p
 
 编译与宏展开、候选运行和纯测试计入共享预算，取消可传递。为了不把自修改错误地录制成可重放技能，本轮在技能录制期间拒绝 Program 执行、测试和采用，并使该次录制不能封存。原 Agent/Team 工具录制不变。
 
-当前调试器可停在父程序调用/等待处，子程序通过独立调用来源事件观察，尚不支持跨解释器单步进入。此机制改变 Chaos 程序、Agent/Team 组合及用户宏模块，不会修改宿主解释器、模型权重或绕过版本发布；语言内核尚未实现自举。自治策略、停止条件和评价标准由程序明确编写。
+当前调试器可停在父程序调用/等待处，子程序通过独立调用来源事件观察，尚不支持跨解释器单步进入。此机制改变 Chaos 程序、Agent/Team 组合及用户宏模块，不会修改宿主解释器、模型权重或绕过版本发布。核心子集的自举见本页开头。自治策略、停止条件和评价标准由程序明确编写。
 
 ## 0.23：自动继续下一轮
 
@@ -140,7 +181,7 @@ HTTP 使用 `/api/v1/programs/schema`、`/api/v1/programs/validate`、`/api/v1/p
 
 ## 0.25：自我迭代的环境证据
 
-函数式不自动等于自修改；这里通过 Program 值、候选纯执行、版本化采用、Process 轮次和 AgentSession 持久角色实现。新增[Computer/Observation](COMPUTERS.md)让角色得到当前运行的真实视觉证据并显式构造行动。图片本身不授予电脑控制权；纯 program_probe 不执行浏览器动作。立即执行的 program_adopt、Session 和外部动作保留各自提交边界。0.45 的 process_evolve 可把源码采用与 Process 检查点纳入同一事务；外部动作失败仍须依据真实回执协调，不宣称跨外部世界事务回滚。下一轮重新取得电脑租约，采用新源码；具名会话可继续同一服务保留的页面，解释器自举和活栈迁移仍未实现。
+函数式不自动等于自修改；这里通过 Program 值、候选纯执行、版本化采用、Process 轮次和 AgentSession 持久角色实现。新增[Computer/Observation](COMPUTERS.md)让角色得到当前运行的真实视觉证据并显式构造行动。图片本身不授予电脑控制权；纯 program_probe 不执行浏览器动作。立即执行的 program_adopt、Session 和外部动作保留各自提交边界。0.45 的 process_evolve 可把源码采用与 Process 检查点纳入同一事务；外部动作失败仍须依据真实回执协调，不宣称跨外部世界事务回滚。下一轮重新取得电脑租约，采用新源码；具名会话可继续同一服务保留的页面，全语言解释器自举和活栈迁移仍未实现。
 
 
 ## 能观察并改写自身策略的 dot
@@ -175,4 +216,4 @@ HTTP 使用 `/api/v1/programs/schema`、`/api/v1/programs/validate`、`/api/v1/p
 
 原生成源码表继续保留四字段。模块全图先通过原64源／1000000字符配额的批量预检，再执行初始化与默认值；不能覆盖固定项目文件。额外 generatedSourceContexts 是纯逻辑文件／虚拟文件映射和版本数据，IDE 在只读源视图中分析完整自有文件包，标准库由原解析器解析，不写项目、快照或编辑草稿。受信自定义 source_handler 的外部副作用不承诺回滚。
 
-这不代表完整外语兼容、reader 宏、通用跨边界 continuation、活栈迁移、自举、AOT 或自研 GC 已完成。
+这不代表完整外语兼容、reader 宏、通用跨边界 continuation、活栈迁移、全语言自举、AOT 或自研 GC 已完成。

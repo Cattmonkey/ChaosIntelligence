@@ -92,6 +92,31 @@ block        ::= "{" program "}"
 
 ## 4. 抽象计算完备性的构造论证
 
+### 可复核的图灵完备性证明
+
+[Lean 证明与核验脚本](https://github.com/Cattmonkey/ChaosIntelligence/tree/main/proofs)给出了直接构造。对任意有限状态、有限字母表的确定性双向单带图灵机，编译器生成一棵只使用条件、自然数运算和尾调用的有限 Chaos 函数树。一个程序适用于任意有限输入。结论针对无界自然数和执行时间的抽象语义，独立于模型、工具和硬件。
+
+取空白符为 0，字母表大小为 k，k 至少为 2。用两个 k 进制整数 A、B 保存读写头左边和从当前格向右的纸带，最近的格子放在最低位。当前符号为 `B % k`，去掉当前格的右侧为 `t = floordiv(B, k)`。写入 w 后一次尾调用同时更新状态号和以下两个参数。
+
+| 移动方向 | 新 A | 新 B |
+| --- | --- | --- |
+| 向左 | `floordiv(A,k)` | `A % k + k * (w + k * t)` |
+| 向右 | `w + k * A` | `t` |
+| 停留 | `A` | `w + k * t` |
+
+Lean 中的源机器用符号列表定义，目标用整数运算定义。`Tape.step_correct` 验证单步对应，`Tape.input_output` 验证停机及逐格输出的双向等价。还证明了发散、有限预算下的对应和分段续跑。用三进制编码时，符号 1 和 2 分别代表二进制的 0 和 1。运行[加一示例](../examples/bootstrap.chaos)，二进制 111 变为 1000，读写头回到首位，B 从 26 变为 41。
+
+在源码仓库安装 `proofs/lean-toolchain` 指定的 Lean 版本，运行以下命令。第一条在临时目录重建证明并检查 15 项主要结论没有公理依赖。第二条用实际解释器、格式化结果和可执行镜像核对生成的样例。
+
+```sh
+python3 -B proofs/verify.py
+python3 -B -m unittest discover -s tests -p test_mechanized_core.py -v
+```
+
+同一棵函数树还可通过 `python3 -B proofs/verify.py --emit-core increment` 生成[自举编译器](SELF_PROGRAMMING.md)能处理的源码。测试把四套程序的 26 组样例交给指令解释器和重写后的可执行镜像，两条路径都与 Lean 源机结果对照。源码打印、解析、生产运行时和设备效果未做端到端形式化验证。机器证明不提供停机判定算法。
+
+### 独立的两计数器构造
+
 抽象语言可表达两寄存器机的配置 `C=(pc,a,b)`。每条指令可编码为 `step(pc,a,b)` 的条件分支：
 
 1. `INC r; GOTO j`：把对应寄存器加一，尾调用 `step(j,a',b')`。
@@ -104,7 +129,7 @@ block        ::= "{" program "}"
 
 `examples/counter-machine.chaos` 保留下面的转移示例，同时导出 `run(program,a=0,b=0,pc=0,fuel=10000)` 以替换指令表。合法指令是 `{op:"inc",register:"a"或"b",next:位置}`、`{op:"decjz",register:"a"或"b",zero:位置,nonzero:位置}` 与 `{op:"halt"}`；所有指令（包括未到达行）在模拟前验证。返回记录含 status、pc、a、b、steps；fuel 用尽得到 fuel_exhausted，属于程序自行选择的有限前缀。可显式增加 fuel，或用返回配置继续下一段；真实宿主步数／时间预算仍独立生效，ResourceLimit 不被伪装成停机结果。
 
-在采用上述两寄存器机通用计算能力这一标准前提下，这个有限编码与逐步对应给出抽象核心可模拟通用计算的构造。有限程序的运行和测试只验证具体编码、分支与组合路径，不能单独证明全部程序的语义保持或终止性；本文尚未提供证明助手机械化验证的定理。发布验收仍按[语言核心合同](LANGUAGE_CONTRACT.md#h-一次发布的有限验收)逐项核验。
+`Chaos.Counter` 对上述指令表另行证明了翻译正确性。通用性结论直接来自前面的纸带构造。发布验收仍按[语言核心合同](LANGUAGE_CONTRACT.md#h-一次发布的有限验收)逐项核验。
 
 [反馈解释器](../examples/feedback-machine.chaos)通过同一个 `executor(program)` 预检指令表，再用每轮一条指令的转移驱动 [std/feedback](FEEDBACK.md)。单段和多段执行都在 halt 处停下，halt 本身不消耗步数。若预算耗尽，保留 `pc,a,b,steps`，下一段从该配置继续。由上面的单步对应归纳，确定性转移的任意分段都保持最终配置与累计步数。这一构造只需要普通函数和整数计算。
 
@@ -168,7 +193,7 @@ Kahn 排序与正反向可达遍历为线性复杂度（排序初始化另有排
 
 普通可处理异常由 try/catch 接收；finally 为正常值、普通异常和语言控制信号提供清理。资源限制和已交付的取消不可被 catch 吞掉，也不执行 finally。显式 CancelShield 可在局部取消交付前完成其内部 finally；运行级硬控制和预算不被延迟，见[取消保护](CANCELLATION.md)。跨图节点的资源控制失败也不能转化为可捕获的普通业务错误。返回、break 与 continue 是控制信号。
 
-没有注解的参数与返回值契约为 Any。data 契约只检查模块与类型身份、标签和参数数量，实例仍是可由普通记录构造的协议值。宏展开属于受限的纯编译阶段；生成器和语言级 async/await 使用同一挂起、任务与效果运行时。普通 fn、async fn、fn* 与 async fn* 的本体均可显式选择 [auto-flow／native-flow](NATIVE_FLOW.md) 的便携／LLVM 控制 CFG，动态调用、等待、生成器发送／委托与资源协议仍沿原语言语义执行；Task 和流保持冷构造，由调用者显式等待或消费。具体生命周期见 [挂起与任务](EFFECTS.md)，卫生与阶段限制见 [宏](MACROS.md)。完整静态类型推导、通用 AOT／跨目标 ABI 与自举尚未完成。
+没有注解的参数与返回值契约为 Any。data 契约只检查模块与类型身份、标签和参数数量，实例仍是可由普通记录构造的协议值。宏展开属于受限的纯编译阶段；生成器和语言级 async/await 使用同一挂起、任务与效果运行时。普通 fn、async fn、fn* 与 async fn* 的本体均可显式选择 [auto-flow／native-flow](NATIVE_FLOW.md) 的便携／LLVM 控制 CFG，动态调用、等待、生成器发送／委托与资源协议仍沿原语言语义执行；Task 和流保持冷构造，由调用者显式等待或消费。具体生命周期见 [挂起与任务](EFFECTS.md)，卫生与阶段限制见 [宏](MACROS.md)。完整静态类型推导、通用 AOT／跨目标 ABI 与全语言自举尚未完成。
 
 ## 9. 嵌入与扩展边界
 

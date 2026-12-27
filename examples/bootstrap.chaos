@@ -1,0 +1,20 @@
+// Ternary tape. Blank = 0, binary zero = 1, binary one = 2.
+// Scan right, then propagate the carry to the left. 111 becomes 1000.
+fn increment(pc, left, right, base) {
+  let head = right % base;
+  let tail = floordiv(right, base);
+  if pc == 0 {
+    if head == 0 {
+      increment(1, floordiv(left, base), left % base + base * right, base)
+    } else {
+      increment(0, head + base * left, tail, base)
+    }
+  } else if head == 2 {
+    let next = left % base + base * (1 + base * tail);
+    increment(1, floordiv(left, base), next, base)
+  } else {
+    {pc: 2, a: left, b: 2 + base * tail}
+  }
+}
+let tape = if input == null { 2 + 2 * 3 + 2 * 3 * 3 } else { input };
+increment(0, 0, tape, 1 + 2)
