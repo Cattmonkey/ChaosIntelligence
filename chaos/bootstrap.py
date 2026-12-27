@@ -132,8 +132,11 @@ def bootstrap(source=None, *, value=None, export=None, progress=None):
     return compiler, report
 
 
-def main(argv):
-    parser = argparse.ArgumentParser(prog="chaos bootstrap", description=__doc__)
+def main(argv, *, project_root=None, project_mode=False):
+    prog = "chaos project bootstrap" if project_mode else "chaos bootstrap"
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
+    if project_mode:
+        parser.add_argument("--directory", help="Local project directory")
     parser.add_argument("file", nargs="?", help="also compile and check one pure core program, or - for stdin")
     parser.add_argument("--input-json", help="one JSON test input for the program")
     parser.add_argument("--export", help="check a library export with a JSON array of arguments")
@@ -144,6 +147,20 @@ def main(argv):
     if args.output is not None and args.output.suffix != ".chaos":
         parser.error("--output must name a new .chaos file")
     try:
+        if project_mode:
+            from .project import select_project
+            project = select_project(args.directory, project_root)
+
+            def program_path(path):
+                path = Path(path)
+                if path.suffix != ".chaos" or any(part in (".chaos", ".git") for part in path.parts):
+                    raise ValueError("Expected a project .chaos source file")
+                return project.path(path.as_posix())
+
+            if args.file and args.file != "-":
+                args.file = program_path(args.file)
+            if args.output is not None:
+                args.output = program_path(args.output)
         if args.output is not None and args.output.exists():
             raise ValueError("Output already exists")
         source = None
