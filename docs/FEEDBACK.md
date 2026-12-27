@@ -2,12 +2,13 @@
 
 假设你希望 `amplify!(read())` 把读数乘三，又要求传感器只读一次。把 `read()` 写三遍，计算出的数可能正确，读取次数却已改变。Chaos 可以把这两条要求写进测试，生成不同的宏定义，在同一个程序包里试验，最后保留有证据的候选。
 
-## 五个离线入口
+## 离线入口
 
-在包含源码的仓库根目录运行。Windows 可将 `./bin/chaos` 换为 `.\bin\chaos.cmd`（如已安装命令，也可直接使用 `chaos`）。五个例子都无需密钥或外部设备。
+在包含源码的仓库根目录运行。Windows 可将 `./bin/chaos` 换为 `.\bin\chaos.cmd`（如已安装命令，也可直接使用 `chaos`）。以下例子都无需密钥或外部设备。
 
 ```sh
 ./bin/chaos run examples/learning-language/main.chaos
+./bin/chaos run examples/learning-core/main.chaos
 ./bin/chaos run examples/feedback-machine.chaos
 ./bin/chaos run examples/feedback/bell.chaos
 ./bin/chaos run examples/feedback/reservoir.chaos
@@ -16,6 +17,7 @@
 
 | 要验证的问题 | 打开源码 | 应见结果 |
 | --- | --- | --- |
+| 能将学习结果变成可审阅的普通函数吗 | [训练与改写](../examples/learning-core/main.chaos) 和 [初始函数](../examples/learning-core/policy.chaos) | 初始输出 14，独立测试中候选输出 43，第一轮失败，第二轮通过 |
 | 宏能否改进自己的求值方式 | [主程序](../examples/learning-language/main.chaos) 和 [初始宏](../examples/learning-language/dialect.chaos) | `before.total=14`，`after.total=42`，两者各读取一次，当前运行仍为 14 |
 | 暂停和续跑是否改变结果 | [两计数器机](../examples/feedback-machine.chaos) 和 [指令解释器](../examples/counter-machine.chaos) | 直接执行与续跑都在第 5 步停机并得到 42，另一张表用完预算仍未停机 |
 | 测量能否驱动下一条指令 | [Bell 电路](../examples/feedback/bell.chaos) | 两个分支各约 0.5，按首位纠正后第二位为零的概率约为 1，同时输出 OpenQASM 3 |
@@ -80,7 +82,46 @@ let end = await F.run(step, prefix.state, 4, offset = prefix.output);
 
 助手工具最多接收 4 份候选，运行同一个 `F.refine`。通过全部测试后，工具才会把选中的内容放入草稿。原本就通过或候选未全过时，草稿保持原状。助手仍可通过其他显式编辑工具继续工作，后续源码变化会让旧验证记录失效。最终的程序校验只检查结构，用户仍要审阅和应用提案。助手请求按已有模型配置计费。
 
+## 把观测变成函数
+
+运行 `./bin/chaos examples/learning-core/main.chaos`。本地 Agent 传递三组确定性观测，`std/neural` 学习单层线性模型。程序取整参数，为可独立部署的策略模块生成两个候选。[核心编译器](SELF_PROGRAMMING.md#核心编译器的自动自举)从程序树重写候选，`F.refine` 在同一组未参与训练的输入上检查它们。
+
+忽略偏置的第一版未通过。第二版生成 `predict(x) = x * 3 + 1`。输出中的 `history` 给出失败索引和候选散列，`source` 是最终模块源码。没有采用或写盘，`active` 因而仍为 14，`checked` 为 43。参数取整是本例选择的策略，对一般数据应重新设计测试。
+
+## 在反馈循环中训练神经网络
+
+[两层网络示例](../examples/learning-neural.chaos)用六次观测学习两个输入之差的绝对值。运行 `./bin/chaos examples/learning-neural.chaos`。对未参加训练的 `[0.75,0.25]`，预测从约 0.10 变到约 0.55，目标为 0.50。
+
+```chaos example=neural-update
+import "std/neural" as N;
+let model = [N.dense([[0]], [0])];
+let next = N.train(model, [1], 1, 0.5);
+[N.predict(model, [1]), next.loss, N.predict(next.model, [1])]
+```
+
+输出 `[0,0.5,1.0]`。一次更新同时改变权重和偏置，旧模型仍可直接作对照。
+
+| 调用 | 数据与行为 |
+| --- | --- |
+| `N.dense(weights, bias, activation="linear")` | 每行权重对应一个输出单元。激活支持 linear、softsign、relu。ReLU 在零处导数取零。 |
+| `N.predict(model, x)` | 模型为非空层列表，层宽逐层匹配，末层输出一个数。 |
+| `N.gradients(model, x, target)` | 反向传播，返回预测、半平方误差、每层的权重与偏置梯度和输入梯度。 |
+| `N.train(model, x, target, rate)` | 正学习率，单样本梯度下降，返回新模型及更新前的预测和损失。 |
+
+模型是数值记录。可将 `next.model` 作为 `process_step` 的下一状态，保存模型和已读位置，恢复时用 `F.run` 的 `offset` 接续数据。状态仍受 Process 大小限制。此实现适合小型可复核网络。
+
 ## 面向不同计算后端
+
+宿主用 `chaos.compute_backends.signal_tool` 接入定宽有限数字记录，用 `qiskit_tool` 注册事先批准的电路、兼容的 BackendV2 和总采样额度。两者复用 Registry、项目权限、取消和运行回执。分别授权 `signal.read` 和 `quantum.sample`。驱动调用可能阻塞，取消已提交的外部作业只会尽力尝试。示例没有启用云端服务。
+
+从源码仓库运行[离线宿主](../examples/feedback/run_backends.py)。第一个命令使用合成记录。第二个命令需要可选 Qiskit、QASM 导入器和 Aer，版本与安装见[后端示例](https://github.com/Cattmonkey/ChaosIntelligence/tree/main/examples/feedback)。
+
+```sh
+python3 -m examples.feedback.run_backends
+python3 -m examples.feedback.run_backends --aer --hybrid
+```
+
+[混合计算](../examples/feedback/hybrid.chaos)把单比特测量频率差作为网络输入。训练只访问五条已知角度的电路。另一个项目拿到冻结模型后，对两个未见角度重新采样，预测返回后才加入目标值。这个实验验证采样与学习接口，样本量不足以推断普遍精度或量子优势。用于生物计算探索的接口只读数值特征，未连接或控制生物设备。
 
 [OpenQASM 3](https://openqasm.com/intro.html) 和 [IBM 动态电路](https://eu-de.quantum.cloud.ibm.com/docs/en/qiskit/classical-feedforward-and-control-flow) 描述了如何将测量值送回经典控制。Bell 示例从同一组门产生数值动作和电路文本。加上 `--input-json 0` 反转触发条件，第二位归零的概率应从约 1 变到约 0。导出只覆盖示例的五个指令位置。具体设备仍需检查门集、动态控制能力与时序。
 

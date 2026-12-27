@@ -38,7 +38,7 @@ class ProjectDispatchTests(unittest.TestCase):
                               capture_output=True, timeout=25)
 
     def test_help_and_parse_errors_are_offline_outside_project(self):
-        for command in ([], ['ask'], ['assist'], ['assist', 'ask'], ['setup'], ['configure'], ['doctor']):
+        for command in ([], ['ask'], ['assist'], ['assist', 'ask'], ['setup'], ['configure'], ['doctor'], ['bootstrap']):
             with self.subTest(command=command):
                 result = self.subprocess(command + ['--help'])
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -62,6 +62,19 @@ class ProjectDispatchTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(json.loads(result.stdout)['status'], 'failed')
         self.assertEqual(list(self.outside.iterdir()), [])
+
+    def test_bootstrap_uses_bound_directory_and_never_overwrites_sources(self):
+        with patch("chaos.bootstrap.bootstrap", return_value=("42\n", {"fixedPoint": True})) as build:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                for name in ["main.chaos", ".chaos/core.chaos", ".git/new.chaos", "../other.chaos"]:
+                    self.assertEqual(main(["bootstrap", "main.chaos", "--output", name], root=self.a), 1)
+                self.assertEqual(main(["bootstrap", "--directory", str(self.b)], root=self.a), 1)
+                build.assert_not_called()
+                self.assertEqual(main(["bootstrap", "main.chaos", "--output", "built.chaos",
+                                       "--directory", str(self.b)]), 0)
+            self.assertEqual(build.call_args.args[0], "42\n")
+            self.assertEqual((self.b / "built.chaos").read_text(), "42\n")
+            self.assertFalse((self.a / "built.chaos").exists())
 
     def test_directory_selection_matches_regular_run_and_doctor_preserves_files(self):
         (self.b / 'main.chaos').write_text('40 + 2')

@@ -225,6 +225,8 @@ let point = Make(y=3, x=2);
 | `std/context` | `closing, aclosing, contextmanager, asynccontextmanager, ExitStack, AsyncExitStack, context_var, context_get, context_set, context_reset, context_bind, context, copy_context, context_copy, context_get_in, context_has, context_items, context_info, context_run` |
 | `std/conditions` | `condition, condition_info, handler_bind, restart_bind, restart_case, signal_condition, error_condition, invoke_debugger, compute_restarts, find_restart, invoke_restart, restart_info` |
 | `std/feedback` | `controller, frames, run, refine` |
+| [`std/bootstrap`](SELF_PROGRAMMING.md#核心编译器的自动自举) | `compile, run, rewrite` |
+| [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | `dense, predict, gradients, train` |
 | `std/swarm` | `create, step, frames, run` |
 | `std/evolve` | `create, run` |
 | `std/generic` | `generic_eql, generic_eql_info, generic_function, generic_method, generic_remove, generic_methods, generic_info, generic_next_available` |

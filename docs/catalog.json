@@ -132,7 +132,7 @@
       "path": "FEEDBACK.md",
       "title": "反馈计算与语言自我改进",
       "section": "语言与计算",
-      "description": "用固定测试改进宏与函数，用同一反馈协议运行计数器、量子电路和数值储备池。"
+      "description": "用固定测试改进宏与函数，训练神经网络，组合量子电路、数字信号与数值储备池。"
     },
     {
       "id": "swarm",
@@ -426,7 +426,7 @@
       "path": "SELF_PROGRAMMING.md",
       "title": "Program 与语言内自编程",
       "section": "语言与计算",
-      "description": "自身反射、结构修改、候选执行、纯测试与原子版本采用；语言实现dot机器人。"
+      "description": "核心编译器自动自举、程序反射、结构修改、纯测试与原子版本采用。"
     },
     {
       "id": "program-linking",

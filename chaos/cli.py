@@ -568,6 +568,9 @@ def main(argv=None):
     if incoming and incoming[0] == 'assist':
         from .assistant_cli import main as assistant_main
         return assistant_main(incoming[1:])
+    if incoming and incoming[0] == 'bootstrap':
+        from .bootstrap import main as bootstrap_main
+        return bootstrap_main(incoming[1:])
     if incoming and (incoming[0] == '-c' or incoming[0] == '-' or incoming[0].endswith('.chaos')):
         return main(['run', *incoming])
     if len(sys.argv)>1 and sys.argv[1]=='project':

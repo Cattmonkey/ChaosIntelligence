@@ -1,0 +1,20 @@
+// Learn the magnitude of a discrepancy between two synthetic readings.
+// A fresh model is passed from one observation to the next as feedback state.
+import "std/neural" as N;
+import "std/feedback" as F;
+
+let initial = [
+  N.dense([[0.8, -0.8], [-0.8, 0.8]], [0, 0], "relu"),
+  N.dense([[0.25, 0.25]], [0])
+];
+let samples = [[1, 0], [0, 1], [0, 0], [1, 0], [0, 1], [0, 0]];
+fn learn(ctx) {
+  let x = samples[ctx.turn - 1];
+  let step = N.train(ctx.state, x, abs(x[0] - x[1]), 0.3);
+  process_step(step.model, step.loss, ctx.turn == length(samples))
+}
+
+let last = await F.run(learn, initial, length(samples));
+let holdout = [0.75, 0.25];
+{before: N.predict(initial, holdout), after: N.predict(last.state, holdout),
+ target: abs(holdout[0] - holdout[1]), model: last.state}

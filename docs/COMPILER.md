@@ -2,6 +2,10 @@
 
 0.58 提供实际接入 `ProgramBundle` 的逐模块解析缓存，以及同源的编译报告。报告可由语言函数、系统智能体、IDE、SDK、HTTP 和 CLI 读取。本静态报告的目标是 `portable-ast`，不生成机器码；0.59 的运行期 [compile_function](NATIVE_FUNCTIONS.md) 可为受约束的整数函数生成本机代码，两者使用同一语言调用语义。原生标量及 flow 后端现在复用精确匹配的有界机器码制品；这不缓存本页的公开 AST 分析，也不改变逐模块解析和宏的预算合同，见[原生编译复用](NATIVE_FUNCTIONS.md#有界原生编译制品复用)。
 
+## 自举入口
+
+`chaos bootstrap` 用 Chaos 写成的编译器重建自身和指令解释器，加载新生成的模块执行下一轮。支持单文件一阶函数子集、三阶段字节比较和输入输出差分检查。[操作示例与支持范围](SELF_PROGRAMMING.md#核心编译器的自动自举)。
+
 ## 语言自己检查程序
 
 ```chaos example=compiler-self
@@ -103,7 +107,7 @@ IDE 源码区的“编译报告”携带完整未保存草稿和各文件方言�
 
 ## 0.75 可恢复结构控制流
 
-[可恢复的原生结构控制流](NATIVE_FLOW.md)增加显式 auto-flow/native-flow。LLVM 保存 PC 并选择结构 CFG 分支，返回宿主后执行原叶子、Env/Cell 和真实 CHECKPOINT；调试/追踪使用同一续接 IR 在当前位置切换便携派发。新模式一次调用要求稳定定义，执行中结构检查点检测到 AST 改动安全报 definition_changed；旧五个目标不变。完整 Python/Lisp、自举、通用活栈迁移、AOT/跨目标 ABI、自研 GC/CUDA 编译仍未完成。
+[可恢复的原生结构控制流](NATIVE_FLOW.md)增加显式 auto-flow/native-flow。LLVM 保存 PC 并选择结构 CFG 分支，返回宿主后执行原叶子、Env/Cell 和真实 CHECKPOINT；调试/追踪使用同一续接 IR 在当前位置切换便携派发。新模式一次调用要求稳定定义，执行中结构检查点检测到 AST 改动安全报 definition_changed；旧五个目标不变。完整 Python/Lisp、全语言自举、通用活栈迁移、AOT/跨目标 ABI、自研 GC/CUDA 编译仍未完成。
 
 
 ## 包级字面量与不可变词法整数特化

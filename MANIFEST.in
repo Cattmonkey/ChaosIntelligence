@@ -5,6 +5,7 @@ include THIRD_PARTY_NOTICES.md
 recursive-include web *.html *.js *.css
 recursive-include docs *.md *.json
 recursive-include examples *.py *.chaos
+recursive-include proofs *.lean *.json *.md *.py lean-toolchain
 
 recursive-include vendor/deepseek *
 recursive-include vendor/openui *

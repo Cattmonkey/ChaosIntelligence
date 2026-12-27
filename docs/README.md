@@ -14,6 +14,8 @@
 | 6. 运行大模型智能体 | [五个学习示例](MODEL_EXAMPLES.md)：问答 → 多角色 → 并发 → 函数工具 → Bot |
 | 7. 用函数组织复杂工作 | [Agent 函数语言](AGENT_LANGUAGE.md) · [语言参考](LANGUAGE.md) · [标准库](STDLIB.md) |
 | 8. 在编程中改进宏与函数 | [反馈计算与语言扩展](FEEDBACK.md) · [程序版本与恢复](PROGRAM_HISTORY.md) |
+| 9. 编译器如何重建自己 | [自举与程序改写](SELF_PROGRAMMING.md#核心编译器的自动自举) · [图灵完备性证明](SEMANTICS.md#可复核的图灵完备性证明) |
+| 10. 用测量结果训练网络 | [神经网络与混合计算](FEEDBACK.md#在反馈循环中训练神经网络) |
 
 project ZIP、portable SDK ZIP 与 wheel 的用途不同，选择方式见[安装](INSTALLATION.md)。项目目录不是内置 Python 的独立 exe；纯计算可离线，首次完整 IDE／模型依赖需要显式 setup。
 

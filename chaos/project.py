@@ -339,6 +339,9 @@ def main(argv=None,root=None,environment_locked=False):
     if incoming and incoming[0] == 'docs':
         from .documentation import main as documentation_main
         return documentation_main(incoming[1:])
+    if incoming and incoming[0] == 'bootstrap':
+        from .bootstrap import main as bootstrap_main
+        return bootstrap_main(incoming[1:], project_root=root, project_mode=True)
     if incoming and incoming[0] in ('ask', 'assist'):
         from . import assistant_cli, command_intelligence
         if incoming[0] == 'ask':
@@ -365,7 +368,7 @@ def main(argv=None,root=None,environment_locked=False):
     if incoming and incoming[0] in ('configure', 'setup', 'doctor'):
         from .project_deployment import main as deployment_main
         return deployment_main(root, incoming, environment_locked=environment_locked)
-    parser=argparse.ArgumentParser(prog='chaos project',description=__doc__,epilog='Also: -c SOURCE, FILE.chaos, ask QUESTION [--directory DIR --role ROLE --stream], assist --help, setup/configure/doctor [--directory DIR], docs list/show. No arguments opens the IDE.')
+    parser=argparse.ArgumentParser(prog='chaos project',description=__doc__,epilog='Also: -c SOURCE, FILE.chaos, ask QUESTION [--directory DIR --role ROLE --stream], assist --help, bootstrap [FILE] [--directory DIR], setup/configure/doctor [--directory DIR], docs list/show. No arguments opens the IDE.')
     commands=parser.add_subparsers(dest='action',required=True)
     init=commands.add_parser('init');init.add_argument('directory')
     install=commands.add_parser('install',help='Copy the clean environment into another project');install.add_argument('directory')

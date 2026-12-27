@@ -1,0 +1,85 @@
+{"transfer":
+ {"table":
+  [{"zero": 2, "register": "a", "op": "decjz", "nonzero": 1},
+   {"register": "b", "op": "inc", "next": 0},
+   {"op": "halt"}],
+  "source":
+  "fn compiled(pc:Int, a:Int, b:Int, fuel:Int, used:Int=0) -> Record {\n  if pc == 2 {\n    {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n  } else {\n    if pc == 1 {\n      if used == fuel {\n        {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n      } else {\n        compiled(0, a, (b + 1), fuel, used + 1)\n      }\n    } else {\n      if pc == 0 {\n        if a == 0 {\n          if used == fuel {\n            {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n          } else {\n            compiled(2, a, b, fuel, used + 1)\n          }\n        } else {\n          if used == fuel {\n            {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n          } else {\n            compiled(1, max([0, a - 1]), b, fuel, used + 1)\n          }\n        }\n      } else {\n        {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n      }\n    }\n  }\n}",
+  "coreSource":
+  "fn compiled(pc, a, b, fuel, used) {\n  if pc == 2 {\n    {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n  } else {\n    if pc == 1 {\n      if used == fuel {\n        {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n      } else {\n        compiled(0, a, (b + 1), fuel, used + 1)\n      }\n    } else {\n      if pc == 0 {\n        if a == 0 {\n          if used == fuel {\n            {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n          } else {\n            compiled(2, a, b, fuel, used + 1)\n          }\n        } else {\n          if used == fuel {\n            {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n          } else {\n            compiled(1, max([0, a - 1]), b, fuel, used + 1)\n          }\n        }\n      } else {\n        {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n      }\n    }\n  }\n}\ncompiled(input.pc, input.a, input.b, input.fuel, 0)\n",
+  "cases":
+  [{"input": {"pc": 2, "fuel": 0, "b": 8, "a": 4},
+    "expected": {"steps": 0, "status": "halted", "pc": 2, "b": 8, "a": 4}},
+   {"input": {"pc": 0, "fuel": 0, "b": 3, "a": 0},
+    "expected": {"steps": 0, "status": "fuel_exhausted", "pc": 0, "b": 3, "a": 0}},
+   {"input": {"pc": 0, "fuel": 1, "b": 3, "a": 0},
+    "expected": {"steps": 1, "status": "halted", "pc": 2, "b": 3, "a": 0}},
+   {"input": {"pc": 1, "fuel": 1, "b": 4, "a": 1},
+    "expected": {"steps": 1, "status": "fuel_exhausted", "pc": 0, "b": 5, "a": 1}},
+   {"input": {"pc": 0, "fuel": 8, "b": 5, "a": 4},
+    "expected": {"steps": 8, "status": "fuel_exhausted", "pc": 0, "b": 9, "a": 0}},
+   {"input": {"pc": 0, "fuel": 9, "b": 5, "a": 4},
+    "expected": {"steps": 9, "status": "halted", "pc": 2, "b": 9, "a": 0}},
+   {"input": {"pc": 0, "fuel": 80, "b": 5, "a": 37},
+    "expected": {"steps": 75, "status": "halted", "pc": 2, "b": 42, "a": 0}}]},
+ "reverse":
+ {"table":
+  [{"register": "a", "op": "inc", "next": 2},
+   {"op": "halt"},
+   {"zero": 1, "register": "b", "op": "decjz", "nonzero": 0}],
+  "source":
+  "fn compiled(pc:Int, a:Int, b:Int, fuel:Int, used:Int=0) -> Record {\n  if pc == 2 {\n    if b == 0 {\n      if used == fuel {\n        {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n      } else {\n        compiled(1, a, b, fuel, used + 1)\n      }\n    } else {\n      if used == fuel {\n        {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n      } else {\n        compiled(0, a, max([0, b - 1]), fuel, used + 1)\n      }\n    }\n  } else {\n    if pc == 1 {\n      {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n    } else {\n      if pc == 0 {\n        if used == fuel {\n          {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n        } else {\n          compiled(2, (a + 1), b, fuel, used + 1)\n        }\n      } else {\n        {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n      }\n    }\n  }\n}",
+  "coreSource":
+  "fn compiled(pc, a, b, fuel, used) {\n  if pc == 2 {\n    if b == 0 {\n      if used == fuel {\n        {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n      } else {\n        compiled(1, a, b, fuel, used + 1)\n      }\n    } else {\n      if used == fuel {\n        {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n      } else {\n        compiled(0, a, max([0, b - 1]), fuel, used + 1)\n      }\n    }\n  } else {\n    if pc == 1 {\n      {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n    } else {\n      if pc == 0 {\n        if used == fuel {\n          {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n        } else {\n          compiled(2, (a + 1), b, fuel, used + 1)\n        }\n      } else {\n        {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n      }\n    }\n  }\n}\ncompiled(input.pc, input.a, input.b, input.fuel, 0)\n",
+  "cases":
+  [{"input": {"pc": 2, "fuel": 1, "b": 0, "a": 3},
+    "expected": {"steps": 1, "status": "halted", "pc": 1, "b": 0, "a": 3}},
+   {"input": {"pc": 2, "fuel": 4, "b": 2, "a": 3},
+    "expected": {"steps": 4, "status": "fuel_exhausted", "pc": 2, "b": 0, "a": 5}},
+   {"input": {"pc": 2, "fuel": 5, "b": 2, "a": 3},
+    "expected": {"steps": 5, "status": "halted", "pc": 1, "b": 0, "a": 5}},
+   {"input": {"pc": 2, "fuel": 7, "b": 3, "a": 1208925819614629174706176},
+    "expected": {"steps": 7, "status": "halted", "pc": 1, "b": 0, "a": 1208925819614629174706179}}]},
+ "loop":
+ {"table": [{"register": "a", "op": "inc", "next": 0}],
+  "source":
+  "fn compiled(pc:Int, a:Int, b:Int, fuel:Int, used:Int=0) -> Record {\n  if pc == 0 {\n    if used == fuel {\n      {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n    } else {\n      compiled(0, (a + 1), b, fuel, used + 1)\n    }\n  } else {\n    {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n  }\n}",
+  "coreSource":
+  "fn compiled(pc, a, b, fuel, used) {\n  if pc == 0 {\n    if used == fuel {\n      {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n    } else {\n      compiled(0, (a + 1), b, fuel, used + 1)\n    }\n  } else {\n    {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n  }\n}\ncompiled(input.pc, input.a, input.b, input.fuel, 0)\n",
+  "cases":
+  [{"input": {"pc": 0, "fuel": 0, "b": 0, "a": 0},
+    "expected": {"steps": 0, "status": "fuel_exhausted", "pc": 0, "b": 0, "a": 0}},
+   {"input": {"pc": 0, "fuel": 64, "b": 2, "a": 1},
+    "expected": {"steps": 64, "status": "fuel_exhausted", "pc": 0, "b": 2, "a": 65}}]},
+ "increment":
+ {"source":
+  "fn compiled(pc:Int, a:Int, b:Int, fuel:Int, used:Int=0) -> Record {\n  if pc == 2 {\n    if (b % 3) == 2 {\n      {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n    } else {\n      if (b % 3) == 1 {\n        {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n      } else {\n        if (b % 3) == 0 {\n          {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n        } else {\n          {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n        }\n      }\n    }\n  } else {\n    if pc == 1 {\n      if (b % 3) == 2 {\n        if used == fuel {\n          {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n        } else {\n          compiled(1, floordiv(a, 3), ((a % 3) + (3 * (1 + (3 * floordiv(b, 3))))), fuel, used + 1)\n        }\n      } else {\n        if (b % 3) == 1 {\n          if used == fuel {\n            {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n          } else {\n            compiled(2, a, (2 + (3 * floordiv(b, 3))), fuel, used + 1)\n          }\n        } else {\n          if (b % 3) == 0 {\n            if used == fuel {\n              {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n            } else {\n              compiled(2, a, (2 + (3 * floordiv(b, 3))), fuel, used + 1)\n            }\n          } else {\n            {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n          }\n        }\n      }\n    } else {\n      if pc == 0 {\n        if (b % 3) == 2 {\n          if used == fuel {\n            {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n          } else {\n            compiled(0, (2 + (3 * a)), floordiv(b, 3), fuel, used + 1)\n          }\n        } else {\n          if (b % 3) == 1 {\n            if used == fuel {\n              {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n            } else {\n              compiled(0, (1 + (3 * a)), floordiv(b, 3), fuel, used + 1)\n            }\n          } else {\n            if (b % 3) == 0 {\n              if used == fuel {\n                {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n              } else {\n                compiled(1, floordiv(a, 3), ((a % 3) + (3 * (0 + (3 * floordiv(b, 3))))), fuel, used + 1)\n              }\n            } else {\n              {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n            }\n          }\n        }\n      } else {\n        {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n      }\n    }\n  }\n}",
+  "coreSource":
+  "fn compiled(pc, a, b, fuel, used) {\n  if pc == 2 {\n    if (b % 3) == 2 {\n      {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n    } else {\n      if (b % 3) == 1 {\n        {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n      } else {\n        if (b % 3) == 0 {\n          {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n        } else {\n          {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n        }\n      }\n    }\n  } else {\n    if pc == 1 {\n      if (b % 3) == 2 {\n        if used == fuel {\n          {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n        } else {\n          compiled(1, floordiv(a, 3), ((a % 3) + (3 * (1 + (3 * floordiv(b, 3))))), fuel, used + 1)\n        }\n      } else {\n        if (b % 3) == 1 {\n          if used == fuel {\n            {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n          } else {\n            compiled(2, a, (2 + (3 * floordiv(b, 3))), fuel, used + 1)\n          }\n        } else {\n          if (b % 3) == 0 {\n            if used == fuel {\n              {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n            } else {\n              compiled(2, a, (2 + (3 * floordiv(b, 3))), fuel, used + 1)\n            }\n          } else {\n            {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n          }\n        }\n      }\n    } else {\n      if pc == 0 {\n        if (b % 3) == 2 {\n          if used == fuel {\n            {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n          } else {\n            compiled(0, (2 + (3 * a)), floordiv(b, 3), fuel, used + 1)\n          }\n        } else {\n          if (b % 3) == 1 {\n            if used == fuel {\n              {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n            } else {\n              compiled(0, (1 + (3 * a)), floordiv(b, 3), fuel, used + 1)\n            }\n          } else {\n            if (b % 3) == 0 {\n              if used == fuel {\n                {status: \"fuel_exhausted\", pc: pc, a: a, b: b, steps: used}\n              } else {\n                compiled(1, floordiv(a, 3), ((a % 3) + (3 * (0 + (3 * floordiv(b, 3))))), fuel, used + 1)\n              }\n            } else {\n              {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n            }\n          }\n        }\n      } else {\n        {status: \"halted\", pc: pc, a: a, b: b, steps: used}\n      }\n    }\n  }\n}\ncompiled(input.pc, input.a, input.b, input.fuel, 0)\n",
+  "cases":
+  [{"input": {"pc": 0, "fuel": 0, "b": 26, "a": 0},
+    "expected": {"steps": 0, "status": "fuel_exhausted", "pc": 0, "b": 26, "a": 0}},
+   {"input": {"pc": 0, "fuel": 1, "b": 26, "a": 0},
+    "expected": {"steps": 1, "status": "fuel_exhausted", "pc": 0, "b": 8, "a": 2}},
+   {"input": {"pc": 0, "fuel": 2, "b": 26, "a": 0},
+    "expected": {"steps": 2, "status": "fuel_exhausted", "pc": 0, "b": 2, "a": 8}},
+   {"input": {"pc": 0, "fuel": 3, "b": 26, "a": 0},
+    "expected": {"steps": 3, "status": "fuel_exhausted", "pc": 0, "b": 0, "a": 26}},
+   {"input": {"pc": 0, "fuel": 4, "b": 26, "a": 0},
+    "expected": {"steps": 4, "status": "fuel_exhausted", "pc": 1, "b": 2, "a": 8}},
+   {"input": {"pc": 0, "fuel": 5, "b": 26, "a": 0},
+    "expected": {"steps": 5, "status": "fuel_exhausted", "pc": 1, "b": 5, "a": 2}},
+   {"input": {"pc": 0, "fuel": 6, "b": 26, "a": 0},
+    "expected": {"steps": 6, "status": "fuel_exhausted", "pc": 1, "b": 14, "a": 0}},
+   {"input": {"pc": 0, "fuel": 7, "b": 26, "a": 0},
+    "expected": {"steps": 7, "status": "fuel_exhausted", "pc": 1, "b": 39, "a": 0}},
+   {"input": {"pc": 0, "fuel": 8, "b": 26, "a": 0},
+    "expected": {"steps": 8, "status": "halted", "pc": 2, "b": 41, "a": 0}},
+   {"input": {"pc": 0, "fuel": 9, "b": 26, "a": 0},
+    "expected": {"steps": 8, "status": "halted", "pc": 2, "b": 41, "a": 0}},
+   {"input": {"pc": 0, "fuel": 2, "b": 0, "a": 0},
+    "expected": {"steps": 2, "status": "halted", "pc": 2, "b": 2, "a": 0}},
+   {"input": {"pc": 0, "fuel": 4, "b": 5, "a": 0},
+    "expected": {"steps": 4, "status": "halted", "pc": 2, "b": 2, "a": 2}},
+   {"input": {"pc": 0, "fuel": 98, "b": 79766443076872509863360, "a": 0},
+    "expected": {"steps": 98, "status": "halted", "pc": 2, "b": 119649664615308764795042, "a": 0}}]}}

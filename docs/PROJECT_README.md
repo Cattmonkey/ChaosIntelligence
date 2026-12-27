@@ -19,6 +19,15 @@
 
 setup 显式安装当前项目环境的依赖，需要可访问的 Python 包来源；不向全局 Python 安装。IDE 打印实际地址并打开浏览器。文档在该地址的 `/docs`，模型设置在 `/control`；按 `Ctrl+C` 结束前台服务，关闭浏览器不会结束服务。
 
+## 在项目内重建核心编译器
+
+```sh
+./chaos bootstrap main.chaos --output rebuilt.chaos
+./chaos rebuilt.chaos
+```
+
+初始程序的结果为 `42`。这个命令会重建三次并核对源码，耗时比普通执行长。输入、输出都以项目目录为起点。输出只能写到新的 `.chaos` 文件，不能写入 `.chaos/` 或 `.git/`。省略输入文件时检查编译器自身。支持范围为一阶纯函数子集，见 `./chaos docs show self-programming`。
+
 ## 配置一次，以后复用
 
 `./chaos setup --models` 在真实终端询问共享地址、隐藏输入的密钥及各层模型；已有自定义设置保留。默认规划、执行、复核分别使用已配置提供方的 gpt-6-astra、gpt-6-sol、gpt-6.1-sol 模型 ID，实际供应商权限仍需验证。
