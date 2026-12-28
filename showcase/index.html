@@ -6,6 +6,13 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#071215">
 <meta name="description" content="Chaos Intelligence 是一门智能体函数式编程语言。查看多角色程序，播放《第五次更新》，逐轮检验一次真实的本地神经网络实验。">
+<link rel="canonical" href="https://chaosl.starsatai.com/">
+<meta property="og:title" content="Chaos Intelligence · 像调用函数一样调用智能体">
+<meta property="og:description" content="从智能体协作到虚拟机并行验收，读五个 Chaos 程序，亲手回放一次神经网络实验。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://chaosl.starsatai.com/">
+<meta property="og:image" content="https://chaosl.starsatai.com/poster.jpg">
+<meta property="og:locale" content="zh_CN">
 <title>Chaos Intelligence · 像调用函数一样调用智能体</title>
 <style>
 :root{
@@ -78,7 +85,7 @@ figure .hint{font:12px/1.6 var(--sans);letter-spacing:.03em;color:var(--steel);m
 .sect{border-top:1px solid var(--line);padding-block:clamp(72px,7vw,110px)}
 .sect-header{justify-content:space-between;align-items:end;gap:28px;margin-bottom:42px}
 .sect-header p{max-width:450px;font-size:15px}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);margin:10px 0 40px}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--line);margin:10px 0 40px}
 .tabs button{display:flex;justify-content:center;align-items:center;gap:12px;padding:18px 4px;color:var(--grey);border-bottom:2px solid transparent;margin-bottom:-1px}
 .tabs button:hover{background:#0b1c20}
 .tabs button[aria-selected=true]{color:var(--aqua);border-color:currentColor;background:linear-gradient(0deg,#68e6ce0c,transparent)}
@@ -238,7 +245,7 @@ footer .links{gap:28px;flex-wrap:wrap}
   .figure-bottom .control{padding:8px}
   .sect{padding-block:56px}
   .tabs{margin-bottom:26px}
-  .tabs button{gap:8px;flex-direction:column;font-size:14px;padding:12px 0}
+  .tabs button{gap:8px;flex-direction:column;font-size:clamp(11px,3.65vw,14px);padding:12px 0;white-space:nowrap}
   .capability{display:block}
   .capability p{margin:14px 0}
   .shell{margin-top:20px}
@@ -301,6 +308,7 @@ footer .links{gap:28px;flex-wrap:wrap}
   <symbol id="file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v5h5M9 12h6m-6 4h3"/></symbol>
   <symbol id="copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 6V3H3v12h3"/></symbol>
   <symbol id="agents" viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="M6 15l4-7m4 0 4 7M8 18h8"/></symbol>
+  <symbol id="fleet" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="13" rx="2"/><path d="M12 16v5M7 21h10M6 7l3 3-3 3m6-1h5"/></symbol>
   <symbol id="goal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
   <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
   <symbol id="ui" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13v3m4-2v2m4-4v4"/></symbol>
@@ -321,7 +329,7 @@ footer .links{gap:28px;flex-wrap:wrap}
   <section class="hero">
     <div class="hero-grid wrap">
       <div class="hero-copy">
-        <div class="kicker">智能体函数式编程语言 <span>/ 0.157.0</span></div>
+        <div class="kicker">智能体函数式编程语言 <span>/ 0.158.0</span></div>
         <h1>像调用函数一样<br><em>调用智能体</em></h1>
         <p>用 Chaos 写下谁来规划、谁来执行、怎样验收。让模型负责理解和创作，让代码决定下一步。</p>
         <div class="row actions">
@@ -361,6 +369,7 @@ footer .links{gap:28px;flex-wrap:wrap}
       <button id="t1" role="tab" aria-selected="false" aria-controls="p1" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#goal"/></svg>目标 Bot</button>
       <button id="t2" role="tab" aria-selected="false" aria-controls="p2" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#code"/></svg>程序改写</button>
       <button id="t3" role="tab" aria-selected="false" aria-controls="p3" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#ui"/></svg>生成报告</button>
+      <button id="t4" role="tab" aria-selected="false" aria-controls="p4" tabindex="-1"><svg class="ico" aria-hidden="true"><use href="#fleet"/></svg>多机协作</button>
     </div>
     <article class="capability" role="tabpanel" id="p0" aria-labelledby="t0" tabindex="0">
       <div>
@@ -429,6 +438,24 @@ footer .links{gap:28px;flex-wrap:wrap}
   <i>ui_node</i>(<em>"RuntimeGraph"</em>, [<em>"这份报告如何运行"</em>, <em>"radial"</em>, <em>"run"</em>, <em>"dark"</em>])
 }</code></pre></div>
         <div class="receipt"><span>OPENUI</span>工作组数据为演示输入，运行网络来自执行记录。</div>
+      </div>
+    </article>
+    <article class="capability" role="tabpanel" id="p4" aria-labelledby="t4" tabindex="0" hidden>
+      <div>
+        <h3>一条命令，两台测试机</h3>
+        <p>上线前，一台机器打开测试页，另一台运行预设的终端检查。智能体可以先看屏幕，判断是否继续。程序分别核对网页标题、地址和命令输出。</p>
+        <a class="text-link" href="https://github.com/Cattmonkey/ChaosIntelligence/blob/main/examples/noca-fleet.chaos">查看双机程序<svg class="ico" aria-hidden="true"><use href="#out"/></svg></a>
+      </div>
+      <div class="shell">
+        <div class="file row"><span class="row"><svg class="ico" aria-hidden="true"><use href="#file"/></svg>noca-fleet.chaos</span><small>调用示意</small></div>
+        <div class="snippet"><pre><code><strong>import</strong> <em>"std/fleet"</em> <strong>as</strong> Fleet;
+
+<strong>let</strong> batch = Fleet.<i>run</i>(
+  jobs, <i>inspect</i>, <i>verify</i>, stream = <strong>true</strong>
+);
+<strong>let</strong> report = <strong>await</strong> batch;
+[report.web.accepted, report.build.accepted]</code></pre></div>
+        <div class="receipt"><span>NOCA LITE</span><a href="https://github.com/Cattmonkey/ChaosIntelligence/blob/main/docs/COMPUTERS.md#从一个终端调度多台虚拟机">需要专用测试机和显式授权 · 配置指南 ↗</a></div>
       </div>
     </article>
   </section>

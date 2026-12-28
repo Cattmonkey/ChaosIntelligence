@@ -142,7 +142,13 @@ class SuspensionSyntaxFrame:
             if self.kind == 'await':
                 current = e.suspension.current.task if e.suspension.current else None
                 self.phase = 'await_return'
-                if ((getattr(self.operand,'stack_operation',None) is not None or getattr(self.operand,'agent_operation',False) or getattr(self.operand,'compute_operation',False)) and self.operand.state == 'created' and self.operand.parent_task_id == (current.id if current else None)):
+                scoped_computer = (getattr(self.operand, 'scoped_computer_operation', False)
+                                   and current is not None
+                                   and (current.group is not None or current.scope_group is not None))
+                if ((scoped_computer or getattr(self.operand,'stack_operation',None) is not None
+                     or getattr(self.operand,'agent_operation',False) or getattr(self.operand,'compute_operation',False))
+                        and self.operand.state == 'created'
+                        and self.operand.parent_task_id == (current.id if current else None)):
                     from .contexts import _await
                     return self.leaf(_await(e,self.operand,True,all_results=True))
                 from .execution_frames import request_proxy

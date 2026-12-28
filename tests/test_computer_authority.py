@@ -34,11 +34,22 @@ let narrow=limited(fn(){o});let a=computer_action(narrow,{action:"click",ref:"e1
 
     def test_deferred_request_retains_construction_ceiling_and_capture_roots(self):
         e,host=self.evaluator()
+        before=[]
+        def snapshot(task):
+            before.append((task.state, task.capture_roots))
+        e.env.bind('snapshot',Native('snapshot',snapshot,e,captures=()))
         result=e.run('''let c=await computer_open();let task=limited(fn(){computer_observe(c)});
+snapshot(task);
 let code=try{await task}catch e{e.code};[code,computer_info(c).status,task,c]''')
         self.assertEqual(result[:2],['capability_error','open']);self.assertEqual([op for op,_ in host.calls],['open'])
-        task=result[2];self.assertTrue(task.capture_roots)
-        self.assertEqual(task.capture_roots[0].capabilities,frozenset())
+        (state, roots), = before
+        self.assertEqual(state, 'created')
+        self.assertTrue(roots)
+        self.assertEqual(roots[0].capabilities, frozenset())
+        task=result[2]
+        self.assertEqual(task.state, 'failed')
+        self.assertTrue(task.runner.execution_retired)
+        self.assertEqual(task.capture_roots, ())
         self.assertFalse(result[3].busy)
 
     def test_shared_lease_constructor_properties_and_close_alias(self):

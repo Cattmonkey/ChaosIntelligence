@@ -4,10 +4,12 @@
 
 [播放或下载 60 秒短片](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/showcase/film.mp4) · [简体中文字幕](film.zh.vtt) · [源码入口](index.html) · [返回项目](../README.md)
 
+[打开线上交互首页](https://chaosl.starsatai.com/) · [虚拟机配置与验收](../docs/COMPUTERS.md#从一个终端调度多台虚拟机)
+
 ## 亲手试一试
 
 1. [下载主分支 ZIP](https://github.com/Cattmonkey/ChaosIntelligence/archive/refs/heads/main.zip)，解压后双击 `showcase/index.html`。如果已经克隆仓库，可以直接打开它。GitHub 文件预览只显示 HTML 源码。
-2. 拖动首页的洛伦兹轨迹，或暂停动画。切换四个源码页签，分别查看智能体协作、目标、程序改写和报告。
+2. 拖动首页的洛伦兹轨迹，或暂停动画。切换五个源码页签，分别查看智能体协作、目标、程序改写、报告和多机协作。
 3. 观看《第五次更新》，再点图中的第 4、5 轮。比较候选误差和保留误差，看看学习率何时减半。
 
 页面、视频与字幕可以离线使用，无需 Python、模型服务或密钥。单独拷贝时请把 `index.html`、`film.mp4`、`poster.jpg`、`film.zh.vtt` 放在同一目录。文档和源码的 GitHub 链接需要联网。

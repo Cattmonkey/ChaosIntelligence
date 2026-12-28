@@ -246,6 +246,22 @@ def planner(request, context):
 
 `edit_program(..., capabilities=None)` 继续使用原 `/projects/{id}/program` 接口。省略权限参数保留现有授权；显式列表可与源码／IR 在原 `Store.save` 版本事务中一起保存，空列表撤销授权。版本冲突或非法字段拒绝整个提交，不先改代码再补权限。普通 `save_project` 参数和接口地址不变。
 
+### 给程序注册专用虚拟机
+
+```python
+from chaos import Framework, Registry, noca_computer
+
+registry = Registry()
+registry.register_computer(noca_computer(
+    "desk", sandbox="qa-desk", vm="vm-desk",
+    executable="/opt/noca/bin/noca", desktop=["scroll"],
+))
+with Framework(registry=registry) as app:
+    print(app.capabilities()["computers"]["desk"])
+```
+
+示例仅查询本地能力，路径和目标名请换成宿主的实际值。也可用 `load_computer_registry(path)` 读取与 CLI 相同的文件。默认只读，示例只增加滚动。项目须显式授予 `computer.control`。详见 [NOCA 运行与验收](COMPUTERS.md#从一个终端调度多台虚拟机)及 [`std/fleet`](STDLIB.md#多台电脑并发与验收)。
+
 ## 2. 构建多智能体应用
 
 ```python

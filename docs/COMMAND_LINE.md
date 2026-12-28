@@ -44,6 +44,10 @@ chaos project ask '解释模块导入的写法' --directory /absolute/path/my-pr
 
 选择设置文件不等于关闭兼容环境变量。非空 `CHAOS_MODEL_URL` 激活 text 提供方及文本角色的临时连接／模型覆盖，配套值来自 `CHAOS_MODEL_KEY`／`CHAOS_MODEL_NAME`。Settings 在每次解析路由时统一应用，普通 Agent、函数工具 Agent、Session 和 IDE 助手沿用同一规则；更具体的智能体覆盖仍优先。临时值不写入配置文件，移除变量后恢复持久配置。配置页显示保存值；若要完全使用保存值，先移除这三个变量。详见[模型配置](MODEL_CONFIGURATION.md#用脚本保存到当前项目)。
 
+### 从终端选择测试机
+
+目录包的 `./chaos run` 和 `./chaos ide`、源码的 `./bin/chaos run` 和 `./bin/chaos serve` 都支持 `--computers "$HOME/chaos-lab.json"`。这个文件由宿主明确提供，建议用绝对路径。命令行运行还需 `--capability computer.control`，网页则在项目权限中授权。参见[NOCA 双机验收](COMPUTERS.md#从一个终端调度多台虚拟机)和[移动设备配置](MOBILE_COMPUTERS.md#包与命令行配置)。
+
 ## 文件、表达式与管道
 
 ```sh

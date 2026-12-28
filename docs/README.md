@@ -5,6 +5,7 @@
 - **想让智能体协作**，从[规划、写作、复核](../examples/learning-models/pipeline.chaos)读起。运行前先[配置模型](MODEL_CONFIGURATION.md)，实际调用可能计费。
 - **想看程序怎样改进自己**，比较[改宏时的测试](FEEDBACK.md#在编程时改进宏)和[训练网络时的五轮验证](FEEDBACK.md#查看五轮验证结果)。前者检查行为，后者比较误差。
 - **想做一个能随时接手的 Bot**，先跑[离线互动示例](REALTIME.md#从运行到追加指导)，再把[目标和计划](AGENT_MODES.md)接入[持续进程](PROCESSES.md)。
+- **想从终端同时检查多台机器**，从[NOCA 双机示例](COMPUTERS.md#从一个终端调度多台虚拟机)开始，了解[任务分发与验收](STDLIB.md#多台电脑并发与验收)。
 
 支持范围见[语言契约](LANGUAGE_CONTRACT.md)、[路线图](LANGUAGE_ROADMAP.md)和 [Python／Lisp 能力对照](PYTHON_LISP_CAPABILITIES.md)。
 

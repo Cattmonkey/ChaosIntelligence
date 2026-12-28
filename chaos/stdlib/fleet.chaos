@@ -1,0 +1,60 @@
+// One batch of independent, host-registered targets. No worker starts until
+// every lease is held. Closing a batch never undoes actions already sent.
+import "std/context" as Context;
+
+async fn invoke(group: TaskGroup, callback: Function, first, second) {
+  let value = callback(first, second);
+  json_copy(if type_of(value) == "Task" { await group.spawn(value) } else { value })
+}
+
+fn decision(value: Bool) { value }
+
+async fn run(jobs: Record, work: Function, verify: Function, *, stream: Bool = false) -> Record {
+  let names = keys(jobs);
+  if length(names) < 1 || length(names) > 4 {
+    throw "Fleet requires 1..4 registered Computer bindings"
+  } else { null };
+  staticmethod(work);
+  staticmethod(verify);
+  let inputs = json_copy(jobs);
+  // Constructing an attach Task validates its name without contacting a target.
+  let leases = map(computer_attach, names);
+  let outputs = async with Context.AsyncExitStack() as stack {
+    var machines = {};
+    for i in range(length(names)) {
+      let computer = await stack.enter_async_context(await leases[i]);
+      machines = set(machines, names[i], computer);
+      if stream { await progress_emit("progress", {binding: names[i], stage: "attached"}) } else { null };
+    };
+    async with task_group() as group {
+      var tasks = {};
+      for name in names {
+        let job = invoke(group, work, machines[name], json_copy(inputs[name]));
+        tasks = set(tasks, name, group.spawn(job));
+      };
+      var results = {};
+      for name in names { results = set(results, name, await tasks[name]) };
+      results
+    }
+  };
+  // Verification runs after release. A false decision is data, never a retry.
+  async with task_group() as checks {
+    var pending = {};
+    for name in names {
+      let check = invoke(checks, verify, inputs[name], json_copy(outputs[name]));
+      pending = set(pending, name, checks.spawn(check));
+    };
+    var reports = {};
+    for name in names {
+      let accepted = decision(await pending[name]);
+      if stream {
+        let stage = if accepted { "accepted" } else { "rejected" };
+        await progress_emit("progress", {binding: name, stage: stage});
+      } else { null };
+      reports = set(reports, name, {accepted: accepted, result: outputs[name]});
+    };
+    json_copy(reports)
+  }
+}
+
+export {run};

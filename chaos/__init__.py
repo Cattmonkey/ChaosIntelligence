@@ -44,8 +44,9 @@ __all__ += ['RobotSpec', 'SerialOpenBot', 'RobotTransportError', 'openbot_robot'
 
 from .computer_adapters import ComputerSpec
 from .mobile_mcp import MobileMCP, mobile_mcp_computer
+from .noca import noca_computer
 from .computer_config import load_computer_registry
-__all__ += ['ComputerSpec','MobileMCP','mobile_mcp_computer','load_computer_registry']
+__all__ += ['ComputerSpec','MobileMCP','mobile_mcp_computer','noca_computer','load_computer_registry']
 
 from .service import ServiceSpec, ServiceManager, ServiceError
 __all__ += ['ServiceSpec', 'ServiceManager', 'ServiceError']

@@ -210,6 +210,8 @@ let point = Make(y=3, x=2);
 
 ## 标准模块完整导出索引
 
+下表列出 29 个标准模块，模块内未导出的辅助函数属于实现细节。
+
 `std/feedback` 组合观测、决策和状态推进。相同的转移可用于惰性流或持久 Process。它还提供固定测试驱动的源码改进函数 `refine`。参见[调用协议与离线实验](FEEDBACK.md)。
 
 | 模块路径 | 完整导出 |
@@ -230,6 +232,7 @@ let point = Make(y=3, x=2);
 | [`std/layers`](GPU_COMPUTE.md#卷积与-transformer) | `conv1d, conv2d, transpose, attention, norm, transformer, encoder` |
 | [`std/torch`](GPU_COMPUTE.md#用-pytorch-训练同一个模型) | `predict, gradients, train, batch, features, backward` |
 | `std/swarm` | `create, step, frames, run` |
+| [`std/fleet`](#多台电脑并发与验收) | `run` |
 | `std/evolve` | `create, run` |
 | `std/generic` | `generic_eql, generic_eql_info, generic_function, generic_method, generic_remove, generic_methods, generic_info, generic_next_available` |
 | `std/hash` | `hash, hash_map, hash_get, hash_set, hash_remove, hash_has, hash_items, hash_keys, hash_values, hash_info` |
@@ -374,7 +377,43 @@ let point = Make(y=3, x=2);
 
 ## 电脑观察标准函数
 
-computer_open、computer_connect、computer_release、computer_reconcile、computer_info、computer_observe、observation_info、computer_action、action_info、computer_act、computer_close、observation_input 见[签名与语义](COMPUTERS.md)。Computer 调用返回行动的冷 Task，JSON 描述不能恢复活资源。
+computer_open、computer_connect、computer_release、computer_reconcile、computer_info、computer_observe、observation_info、computer_action、action_info、computer_act、computer_close、observation_input 见[签名与语义](COMPUTERS.md)。`await computer_attach(name)` 按宿主注册名取得 Computer 的独占租约，需要 `computer.control`。调用 Computer 值返回行动的冷 Task，JSON 描述不能恢复活资源。
+
+## 多台电脑并发与验收
+
+`import "std/fleet" as F;` 导入 `F.run(jobs: Record, work: Function, verify: Function, *, stream: Bool = false)`。调用只创建冷 Task，启动后才接入目标。下面的程序检查两台电脑的页面标题，不发送键鼠输入。
+
+```chaos
+import "std/fleet" as F;
+
+async fn inspect(computer: Computer, job) {
+  let observation = observation_info(await computer_observe(computer, false));
+  {title: observation.title, observationId: observation.id}
+}
+
+fn verify(job, evidence) {
+  evidence.title == job.expectedTitle
+}
+
+let jobs = {alpha: {expectedTitle: "Inbox"}, beta: {expectedTitle: "Notes"}};
+await F.run(jobs, inspect, verify, stream = true)
+```
+
+[完整示例](../examples/computer-fleet.chaos)从 `input` 读取任务。在项目根目录执行 `./bin/chaos run examples/computer-fleet.chaos` 只返回 `"Task"`，可离线检查导入。要实际观察，请在可信的 `computers.json` 中配置两个能返回页面标题的目标，并把名称和预期标题换成实际值。
+
+```sh
+./bin/chaos run examples/computer-fleet.chaos --computers computers.json \
+  --capability computer.control --stream \
+  --input-json '{"alpha":{"expectedTitle":"Inbox"},"beta":{"expectedTitle":"Notes"}}'
+```
+
+1. **取得租约**。`jobs` 包含 1 至 4 个绑定名，每个值都是有界 JSON。运行时检查数据和名称，再按输入顺序调用 `computer_attach`。若目标未注册、被占用或权限不足，已取得的租约会释放，所有 `work` 都不会启动。
+2. **并发执行**。每个 `work(computer, job)` 收到对应的句柄和独立任务副本。返回值必须可由 `json_copy` 复制。请提取观察编号、标题等证据，勿返回活句柄。任务组结束后按相反顺序释放租约。
+3. **独立验收**。所有租约释放后，并发调用 `verify(job, result)`，传入原任务数据和结果副本。两个回调均可同步返回或返回一个冷 Task。验收必须得到严格的 Bool。报告按输入顺序保留每个目标的 `{accepted, result}`，即便 `accepted` 为 `false` 也保留证据。应核对观测值与目标条件，避免直接采信模型的成功声明。
+
+`stream = true` 让支持进度事件的宿主产生 `bot.progress`，命令行加 `--stream` 可逐行读取。`payload.data` 只含 `binding` 和 `stage`，阶段为 `attached`、`accepted` 或 `rejected`。验收事件按输入顺序发布，最终报告以 `run.result` 为准。
+
+回调抛错或返回类型错误会使整批失败。任务组负责取消并等待其余成员，已经产生的外部效果不会回滚，也不会自动重试。同一次 Run 最多取得 4 个 Computer，关闭后仍计入额度，最多保留 64 条观察。各任务共享运行环境，设备隔离由宿主提供。
 
 ## 程序历史（0.26）
 

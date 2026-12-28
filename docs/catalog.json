@@ -454,7 +454,7 @@
       "path": "COMPUTERS.md",
       "title": "Computer、观察与视觉行动",
       "section": "语言参考",
-      "description": "受控环境值、真实图像输入、行动身份、持久证据与同源可视化。"
+      "description": "浏览器、NOCA Lite 虚拟机、std/fleet 多机调度、视觉输入、终端回执与证据。"
     },
     {
       "id": "program-history",

@@ -7,7 +7,7 @@ import json
 from dataclasses import dataclass, field, replace
 from .language import LanguageError
 from .session_protocol import data
-from .computer_schema import validate_action,validate_url,error
+from .computer_schema import validate_action,validate_observed_action,validate_url,error
 from .modes import identifier
 
 
@@ -288,6 +288,12 @@ def resolve(evaluator,request):
                 raise LanguageError('Computer effect requires '+required,code='capability_error')
             return (yield from perform())
     task=evaluator.suspension.task(execute(),capture_roots=(request,))
+    # A grouped worker must drain its own in-flight operation before the
+    # enclosing Computer scope can release its lease. Ownership is decided
+    # at await time; handing the Task to another worker still lends it.
+    task.scoped_computer_operation = (
+        request.computer is not None and request.computer.context_active
+        and request.operation in ('observe', 'act', 'reconcile'))
     task.capabilities=intersect(task.capabilities,captured);task.runner.capabilities=task.capabilities
     return task
 
@@ -335,9 +341,7 @@ def builtins(evaluator):
     def observation_info(value):return owned(value,evaluator,Observation).document
     def computer_action(observation,spec):
         owned(observation,evaluator,Observation);spec=validate_action(spec,registered=observation.document.get('backend')=='registered')
-        supported=observation.document.get('actions')
-        if supported is not None and spec['action']not in supported:error('Action is not supported by this observed binding')
-        if 'ref' in spec and not any(t['ref']==spec['ref']for t in observation.document['targets']):error('Action ref is absent from this observation')
+        validate_observed_action(spec,observation.document)
         return ComputerAction(evaluator,observation,_json(spec),capabilities=ceiling(evaluator,observation))
     def action_info(value):
         owned(value,evaluator,ComputerAction)

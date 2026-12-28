@@ -29,7 +29,8 @@ class RegisteredComputerSurfacesTests(unittest.TestCase):
         self.assertEqual(branches[1]['required'],['spec','registered'])
         self.assertEqual(branches[1]['properties']['registered'],{'const':True})
         self.assertEqual(len(schemas['ComputerActionSpec']['oneOf']),5)
-        self.assertEqual(len(schemas['RegisteredComputerActionSpec']['oneOf']),9)
+        self.assertEqual({v['properties']['action']['const'] for v in schemas['RegisteredComputerActionSpec']['oneOf']},
+                         {'navigate','click','type','press','scroll','input','launch','button','swipe','point','terminal'})
     @unittest.skipUnless(shutil.which('node'),'Node unavailable')
     def test_mobile_snippet_requires_current_explicit_ref_and_checks_image_geometry(self):
         script=r'''const fs=require('fs'),vm=require('vm'),assert=require('assert');global.window={};global.document={querySelector:()=>null};global.stringifyJSON=JSON.stringify;global.parseJSON=JSON.parse;vm.runInThisContext(fs.readFileSync(process.argv[1]+'/web/computers.js','utf8'));const c=window.ChaosComputerContracts;let o={backend:'registered',viewport:{width:390,height:844}};assert(c.overlaySafe(o,{width:780,height:1688}));assert(!c.overlaySafe(o,{width:1688,height:780}));let s=c.snippet({action:'input',ref:'historic-ref',text:'hello'},o,{});assert(s.includes('target_ref: String'));assert(!s.includes('historic-ref'));process.stdout.write(s);'''

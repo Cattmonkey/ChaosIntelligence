@@ -626,7 +626,7 @@ def main(argv=None):
         parser.add_argument('--interactive',action='store_true',help='POSIX terminal guidance for this locally owned run; implies stream')
         parser.add_argument('--devices',help='Trusted serial/Linux HID device configuration JSON file')
         parser.add_argument('--robots',help='Trusted registered Robot configuration JSON file; does not grant robot.control')
-        parser.add_argument('--computers',help='Trusted named Computer/Mobile MCP configuration JSON file; does not grant computer.control')
+        parser.add_argument('--computers',help='Trusted Mobile MCP or NOCA Lite Computer bindings (JSON). Requires a separate computer.control grant.')
         parser.add_argument('--capability',action='append',default=[],help='Explicitly grant a named capability to this workspace project')
     if sys.argv[1]=='fmt':
         parser.add_argument('--line-width',type=int,default=88,help='Target line width, 40..240')

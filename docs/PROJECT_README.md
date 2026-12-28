@@ -92,6 +92,10 @@ cd "/absolute/path/my-project"
 
 `run`、`check`、`fmt` 和 `repl` 可在命令后指定项目内文件，例如 `./chaos run hello.chaos`。不指定文件时读取 `chaos.project.json` 的 entry；`repl --empty` 不预加载入口。IDE 的默认运行按钮也执行 entry，选中另一个文件不改变入口。启动器绑定它所在的工程；操作其他完整工程时使用那个工程自己的 `chaos.py`，不能用 `--directory` 切换。
 
+## 从终端使用多台电脑
+
+运行 `./chaos run .chaos/runtime/chaos/examples/noca-fleet.chaos` 离线检查双机程序，未传输入时返回 `"Task"`。用 `./chaos docs show computers` 查看外部 NOCA Lite、Pillow、宿主授权和测试机配置。配置后，运行程序或打开 IDE 时分别使用 `./chaos run main.chaos --computers "$HOME/chaos-lab.json" --capability computer.control --stream` 或 `./chaos ide --computers "$HOME/chaos-lab.json"`。IDE 中还需在项目权限里显式授权。仅加载可信配置。
+
 ## 在界面里体验实时交互
 
 先保存当前程序。打开本项目服务地址的 `/docs`，找到“实时交互与界面／无界面开发”中的“从运行到追加指导”，将其中的 `live-progress.chaos` 或 `interactive-progress.chaos` 下载到自己的工程。示例无需模型密钥；按教程把代码用于入口并运行，在底部“运行结果”和“执行事件”观察公开进度。

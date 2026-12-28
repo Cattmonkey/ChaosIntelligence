@@ -13,7 +13,7 @@
 <p align="center">
   <a href="#start"><strong>先运行一行</strong></a> ·
   <a href="#film"><strong>看 60 秒短片</strong></a> ·
-  <a href="showcase/README.md">交互演示</a> ·
+  <a href="https://chaosl.starsatai.com/">交互演示</a> ·
   <a href="docs/README.md">文档中心</a> ·
   <a href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest">下载使用包</a> ·
   <a href="#支持项目">支持项目</a>
@@ -34,6 +34,16 @@
 | 已安装命令行 | `chaos -c '40 + 2'` | `chaos -c '40 + 2'` |
 
 想看程序学习？在**源码目录**运行 `./bin/chaos examples/learning-neural.chaos`。六次观测后，对一组新输入的预测从 `0.10` 变为约 `0.55`，目标是 `0.50`。这个[两层网络](examples/learning-neural.chaos)只用 Chaos 标准库。
+
+## 能让一个程序同时检查两台机器吗？
+
+用 [`std/fleet`](docs/STDLIB.md#多台电脑并发与验收) 把任务分给已注册的电脑。一台打开测试网页，另一台运行预设的终端检查。两台分别交回证据，由函数核对页面标题、地址、退出码和输出。
+
+```sh
+./bin/chaos run examples/noca-fleet.chaos
+```
+
+源码版 0.158.0 起，不传输入只返回 `"Task"`，可以离线试用。按[配置步骤](docs/COMPUTERS.md#从一个终端调度多台虚拟机)连接独立的 NVIDIA NOCA Lite 测试机后，再执行[双机检查](examples/noca-fleet.chaos)，或让[视觉智能体翻页查找样本号](examples/noca-reader.chaos)。默认只读，动作需宿主开放及项目授权。
 
 <a id="film"></a>
 

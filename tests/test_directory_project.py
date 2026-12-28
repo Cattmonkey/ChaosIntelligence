@@ -32,6 +32,28 @@ class DirectoryProjectTests(unittest.TestCase):
             if time.monotonic()>=deadline:self.fail('project synchronization did not reach the expected state')
             time.sleep(.02)
 
+    def test_trusted_computers_are_explicit_for_project_launcher_and_ide(self):
+        self.create()
+        self.source('let c=await computer_attach("desk");computer_info(c).profile')
+        bindings=self.root.parent/'host.json'
+        binding=dict(transport='noca-lite',name='desk',sandbox='test',vm='lab',
+                     executable=str(self.root.parent/'noca'))
+        bindings.write_text(json.dumps({'computers':[binding]}))
+        with working_directory(self.root.parent),patch('chaos.noca.NocaCLI.__call__',side_effect=AssertionError('unexpected I/O')):
+            common=['--computers','host.json','--directory',str(self.root)]
+            output=io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(main(['run',*common,'--capability','computer.control']),0)
+            self.assertEqual(json.loads(output.getvalue()),'noca-lite/0.0.2')
+            with patch('chaos.project.serve',return_value=0) as serve:
+                self.assertEqual(main(['ide',*common]),0)
+                registry=serve.call_args.kwargs['registry']
+            with DirectoryIDE(self.root,registry=registry) as ide:
+                self.assertEqual(ide.app.capabilities()['computers']['desk']['actions'],[])
+                self.assertNotIn('computer.control',ide.app.get_project('workspace')['capabilities'])
+            with DirectoryIDE(self.root) as ide:
+                self.assertNotIn('desk',ide.app.capabilities()['computers'])
+
     def test_init_preserves_nonempty_host_and_uses_exact_packaged_launcher(self):
         self.root.mkdir(parents=True);self.root.joinpath('host.py').write_text('untouched')
         templates=project_files();result=init_project(self.root)
