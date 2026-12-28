@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest"><strong>Download</strong></a> ·
-  <a href="#research-film">Watch the film</a> ·
+  <a href="#film">The Fifth Update</a> · <a href="showcase/README.md">Interactive demo</a> ·
   <a href="#start-in-your-own-directory">Quick start</a> ·
   <a href="docs/MODEL_EXAMPLES.md">Agent examples</a> ·
   <a href="docs/README.md">Documentation</a> ·
@@ -24,34 +24,29 @@ Use one `.chaos` source file through the native `chaos` CLI, the browser IDE, or
 | A report that explains its own data | Return UI components, tables, charts, or slides as program values. |
 | An observable intelligent system | Follow public execution events and inspect project structure alongside recorded activity. |
 
-<a id="research-film"></a>
+<a id="film"></a>
 
-## 3 minutes 34 seconds: Beyond the Curves
+## Would you accept the fifth update?
 
-<img src="docs/assets/research-film/poster.jpg" alt="Beyond the Curves: five scientists and three engineers, all fictional agents" width="100%">
+[![The Fifth Update — a one-minute experiment in Chaos](showcase/preview.gif)](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/showcase/film.mp4)
 
-**A research team, expressed as a callable program.**
+[Watch or download the film](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/showcase/film.mp4) · [Interactive walkthrough](showcase/README.md) · [Chinese captions](showcase/film.zh.vtt) · [Earlier films](#research-film)
 
-Five scientists and three engineers—all agents. A convincing fit leads them through independent validation, sensitivity to initial conditions, and a new experiment with a simplified neural excitability model. Hypotheses become function calls; evidence shapes the next question.
+A model gets four readings and predicts whether the signal is rising or falling. Each training step proposes new weights. A Chaos function checks the candidate against two separate validation sequences. In round five, mean squared error rose from `0.04186` to `0.05935`. The program kept round four's weights.
 
-https://github.com/user-attachments/assets/b3def22d-53de-4867-9644-0367949d7a06
+```chaos
+let accept = error < old.error;
+```
 
-[Download the 1080p film](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.154.4/Chaos-Intelligence-Beyond-the-Curves-1080p.mp4) · [Reproduce the research](examples/research-lab/README.md) · [Cast, data, and production notes](docs/assets/research-film/README.md)
+From a **source checkout** with Python 3.9+, try the first two commands offline. For the third, use source version 0.157.0 or later with [PyTorch installed](docs/INSTALLATION.md#gpu-与-mac-m-系列). On Windows PowerShell use `.\bin\chaos.cmd`. The [project ZIP](#start-in-your-own-directory) uses a different launcher and its version may lag behind `main`.
 
-The fictional agents are dramatized; scientific figures come from actual numerical experiments. Chaos executes integration and error calculations, while NumPy/SciPy provide regression and independent references. [Experiments and model-call acceptance](docs/assets/research-film/README.md). Mandarin narration and captions.
+```sh
+./bin/chaos -c '40 + 2'
+./bin/chaos examples/learning-neural.chaos
+./bin/chaos run examples/torch-controller.chaos
+```
 
-<details>
-<summary>Watch the existing 2-minute-35-second product introduction</summary>
-
-The language, the IDE, and the systems you can compose with them. **Mandarin narration and captions.**
-
-https://github.com/user-attachments/assets/2aa53c85-8d36-4e21-8322-2bdc9188f17a
-
-[Download the 1080p film](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.154.4/Chaos-Intelligence-Brand-Film-1080p.mp4) · [Chinese subtitles](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.154.4/captions.zh-CN.srt)
-
-The film combines actual product screens with labeled capability illustrations. Business figures in the reports are demonstration inputs.
-
-</details>
+The [small dense model](examples/learning-neural.chaos) runs entirely in Chaos. The [film experiment](examples/torch-controller.chaos) combines convolution, transposition, a Transformer encoder and a dense readout. The film illustrates agent calls and replays one Apple MPS run on synthetic data. Rounds 1 and 4 passed the check. [Inspect the measurements](docs/FEEDBACK.md#查看五轮验证结果).
 
 ## A small language example
 
@@ -144,6 +139,37 @@ Prefer the terminal? Use `./chaos -c '40 + 2'` or `./chaos repl --empty`. An ins
 Device and GPU features depend on the relevant hardware, dependencies, configuration, and permissions. Current physical-machine acceptance is based on macOS with Python 3.9/3.13; platform launchers do not imply that every feature has been tested on every operating system.
 
 Chaos has its own language semantics and documented computational core. Complete Python/Lisp compatibility, general-purpose machine-code AOT, and an independent garbage collector are not claimed. See the [language contract](docs/LANGUAGE_CONTRACT.md) for supported behavior and boundaries.
+
+## Earlier films
+
+<a id="research-film"></a>
+
+### 3 minutes 34 seconds: Beyond the Curves
+
+<img src="docs/assets/research-film/poster.jpg" alt="Beyond the Curves: five scientists and three engineers, all fictional agents" width="100%">
+
+**A research team, expressed as a callable program.**
+
+Five scientists and three engineers—all agents. A convincing fit leads them through independent validation, sensitivity to initial conditions, and a new experiment with a simplified neural excitability model. Hypotheses become function calls; evidence shapes the next question.
+
+https://github.com/user-attachments/assets/b3def22d-53de-4867-9644-0367949d7a06
+
+[Download the 1080p film](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.154.4/Chaos-Intelligence-Beyond-the-Curves-1080p.mp4) · [Reproduce the research](examples/research-lab/README.md) · [Cast, data, and production notes](docs/assets/research-film/README.md)
+
+The fictional agents are dramatized; scientific figures come from actual numerical experiments. Chaos executes integration and error calculations, while NumPy/SciPy provide regression and independent references. [Experiments and model-call acceptance](docs/assets/research-film/README.md). Mandarin narration and captions.
+
+<details>
+<summary>Watch the existing 2-minute-35-second product introduction</summary>
+
+The language, the IDE, and the systems you can compose with them. **Mandarin narration and captions.**
+
+https://github.com/user-attachments/assets/2aa53c85-8d36-4e21-8322-2bdc9188f17a
+
+[Download the 1080p film](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.154.4/Chaos-Intelligence-Brand-Film-1080p.mp4) · [Chinese subtitles](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.154.4/captions.zh-CN.srt)
+
+The film combines actual product screens with labeled capability illustrations. Business figures in the reports are demonstration inputs.
+
+</details>
 
 ## Learn, build, and contribute
 

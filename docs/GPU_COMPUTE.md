@@ -1,8 +1,16 @@
 # GPU 与 Mac M 系列计算
 
-0.61 将批量数值计算接入语言内置函数和原有 Task 调度器。可选 PyTorch 后端使用 Apple Silicon 的 MPS／Metal GPU，或可用的 CUDA 设备；结果报告真实设备。普通函数可作为批量计算输入，普通异步函数可进一步成为 AgentTool 或 Team 角色。源码、Program、SDK、HTTP、CLI 与 IDE 使用相同接口。
+先根据计算目标选择入口。返回 Task 的操作需要 `await` 取得结果，实际设备以完成记录中的 `device` 为准。
 
-`gpu_map` 可选择[融合 Metal 编译](GPU_METAL.md)，支持[受限的局部状态与控制流](GPU_CONTROL_FLOW.md)。`std/torch` 可对全连接层、[卷积与 Transformer](#卷积与-transformer) 组成的网络执行前向计算和自动微分。小批量计算可能受传输及调度开销影响，建议用实际数据对照 CPU 耗时。
+| 目标 | 入口 | 依赖 |
+| --- | --- | --- |
+| 对一批数执行同一个纯函数、矩阵相乘 | `gpu_map`、`gpu_matmul` | CPU 可离线运行。GPU 路径需要 PyTorch |
+| 单样本全连接学习 | [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | 普通同步 Chaos 函数，不需要 PyTorch |
+| 批量预测、训练、特征提取或自定义反向梯度 | [`std/torch`](#用-pytorch-训练同一个模型) | CPU、MPS、CUDA 都需要 PyTorch |
+| 组合卷积、注意力、层归一化和编码块 | [`std/layers`](#卷积与-transformer) | 只创建参数记录可离线完成，运行网络交给 `std/torch` |
+| 决定是否采用一次训练结果 | [`std/feedback`](FEEDBACK.md#查看五轮验证结果) | 由用户编写验证函数，计算依赖随模型选择 |
+
+`gpu_map` 的[融合 Metal 编译](GPU_METAL.md)支持[受限的局部状态与控制流](GPU_CONTROL_FLOW.md)。训练网络走 PyTorch 的自动微分路径。小批量计算可能受传输及调度开销影响，建议用实际数据对照 CPU 耗时。
 
 ## 批量函数与矩阵
 
@@ -52,11 +60,17 @@ let result = await task;
 基础安装仍支持 Python 3.9。可选的 `gpu` 依赖需要 Python 3.10+。从源码目录运行时，请在同一个环境安装和启动。
 
 ```sh
-python3 -m pip install -e '.[gpu]'
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[gpu]'
+./bin/chaos -c 'await gpu_devices()'
 ./bin/chaos examples/gpu-compute.chaos
 ./bin/chaos examples/torch-neural.chaos
 ./bin/chaos examples/torch-layers.chaos
+./bin/chaos examples/torch-controller.chaos
 ```
+
+上面是 macOS／Linux 的源码流程。完整目录包、Windows 和 wheel 的安装方法见[安装与部署](INSTALLATION.md#gpu-与-mac-m-系列)。先看 `backend` 是否为 `torch`，再看 `mps` 或 `cuda` 是否可用。有 PyTorch 但没有 GPU 时仍能运行训练示例。
 
 从 wheel 安装时在[本地包路径](INSTALLATION.md)后附加 `[gpu]`。如已指定 `CHAOS_PYTHON`，请为该解释器安装依赖。Mac 使用包含 MPS 支持的 PyTorch，CUDA 环境须安装与设备和驱动匹配的 PyTorch 发行包。见 [PyTorch 安装入口](https://pytorch.org/get-started/locally/)。
 
@@ -173,7 +187,9 @@ map(fn(row) { take(4, row) }, result.values)
 
 运行 `./bin/chaos examples/torch-controller.chaos`。[这个程序](../examples/torch-controller.chaos)把卷积、转置、因果编码块和全连接读出放在同一个模型中。每轮先用两条模拟读数训练，再用另两条验证读数比较均方误差。误差下降时才保留候选模型，否则保留原模型、将学习率减半。最后用一条未参与更新或选择的读数做预测。
 
-示例的五轮运行中有两轮被采用，验证均方误差从 1 降至约 0.04186。这是两条验证序列上的结果，实际任务需要独立的数据和评价标准。
+在一次 Mac M 系列运行中，第 1、4 轮被采用，验证均方误差从 1 降至约 0.04186。第 5 轮退步，保留第 4 轮权重。见[复现实验和逐轮误差表](FEEDBACK.md#查看五轮验证结果)，可用 `F.frames` 记录自己的试验。
+
+### 只检查参数和任务创建
 
 初始化和任务创建可离线检查。相同结构和种子生成相同的初始参数。运行以下代码只创建任务，随后取消，无需安装 PyTorch。
 

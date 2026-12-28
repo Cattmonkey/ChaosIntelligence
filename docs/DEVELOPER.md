@@ -8,18 +8,18 @@ Chaos 可以作为独立语言使用，也可以通过公共 Python SDK 嵌入�
 - 将语言嵌入 Python：先完成下方“嵌入最小程序”，再注册工具和 provider；完整接口见[SDK](SDK.md)。
 - 修改运行时：创建下方源码开发环境，测试同一解释器、CLI、服务和打包路径。
 
-目录项目通过根目录的 `chaos.py` 调用原运行时。它与宿主 Python 中 `vendor/chaos` 的嵌入方式不同；不要把根启动脚本当作 SDK 模块，也不要复制另一份求值器实现目录 IDE。配置来源与公开环境变量示例见[模型配置](MODEL_CONFIGURATION.md)。
+目录包的 `./chaos`（Windows 为 `.\chaos.cmd`）调用本项目的 `chaos.py`，由它选择运行时。嵌入宿主时请导入 SDK，避免把这个根启动脚本当作模块。
 
 | 工程入口 | 创建或使用的内容 |
 | --- | --- |
-| 在解压后的 project 包中执行 `python3 chaos.py install TARGET` | 向目标工程安装干净运行环境及三个模板，不复制分发目录的配置、源码或历史；已有工程文件不冲突即可保留 |
-| `python -m chaos project init TARGET` | 只创建 `chaos.py`、`chaos.project.json`、`main.chaos` 三个模板，依赖已有 Chaos 安装；不会复制内置运行时或安装依赖 |
-| 在目标工程执行 `python3 chaos.py run`／`python3 chaos.py` | 从稳定启动器选择本工程运行时，执行源码或进入目录 IDE |
-| 在目标工程执行 `python3 chaos.py replace NEW.zip` | 校验并自检完整 project／portable ZIP，选择新环境，保留用户源码与数据 |
+| 解压完整 project 包后执行 `./chaos install TARGET` | 给目标工程安装干净运行环境及五个模板，不复制分发目录的个人设置、用户程序或历史 |
+| 安装 CLI 后执行 `chaos project init TARGET` | 只创建 `chaos`、`chaos.cmd`、`chaos.py`、`chaos.project.json`、`main.chaos`，运行时和依赖来自宿主安装 |
+| 在目标工程执行 `./chaos run` 或 `./chaos` | 执行默认入口或进入目录 IDE |
+| 在完整目录包中执行 `./chaos replace NEW.zip` | 校验并自检完整 project／portable ZIP，选择新环境，保留用户源码与数据 |
 
-`TARGET` 和 `NEW.zip` 换成实际路径；含空格时加引号。Windows 使用 `py -3`。旧项目没有 replace 命令时，从解压后的新版 project 包执行 install 到旧工程，可迁移与原包一致的官方启动器。已有入口若声明并实现当前环境协议，则保持入口字节不变；不支持协议的定制入口不会被覆盖。具体操作和恢复见[安装](INSTALLATION.md)与[更新](UPDATES.md)。
+把 `TARGET` 和 `NEW.zip` 换成实际路径，含空格时加引号。若旧项目不支持 `replace`，可从新版 project 包执行 `install` 迁移官方启动器。支持当前环境协议的入口保持不变，不兼容且经过定制的入口会拒绝覆盖。具体操作见[安装](INSTALLATION.md)与[更新](UPDATES.md)。
 
-初始环境为 `.chaos/runtime` 与 `.chaos/deps`；替换后由 `.chaos/environment.json` 选择 `.chaos/environments/env-…/` 下成对的 `runtime` 和 `deps`。通过 `python3 chaos.py status` 查看活动路径，不在宿主程序里固定引用初始运行目录。用户源码、`.chaos/settings.json`、`.chaos/project.sqlite3`、`.chaos/cli.sqlite3` 和任务数据仍留在工程原位置，不进入版本环境。
+初始环境为 `.chaos/runtime` 与 `.chaos/deps`。替换后由 `.chaos/environment.json` 选择 `.chaos/environments/env-…/` 下成对的 `runtime` 和 `deps`。用 `./chaos status` 查看活动路径，宿主程序不能假定初始运行目录仍在使用。用户源码、`.chaos/settings.json`、`.chaos/project.sqlite3`、`.chaos/cli.sqlite3` 和任务数据始终留在工程内。
 
 根启动器使用显式的 `chaos.environment/1` 协议选择环境，启动前确认路径并持有使用锁；替换检查相容协议、Python 要求、完整包与候选语言运行，成功后才原子切换指针。依赖按需求、解释器和平台指纹匹配，不能把某个版本的 deps 目录当成跨系统通用依赖。回退恢复上一运行时及其依赖，不撤销源码、配置或业务效果。保留的基础目录用于兼容，不意味着它永远是活动运行时。
 
@@ -463,7 +463,7 @@ Context 的生命周期事件与表达式跟踪需求需区分；普通平台调
 
 ## 异步 GPU 数值后端
 
-`gpu_compute.py` 在 AST 线程验证 owner、纯算术 Function、卫生参数绑定、精度与规模，捕获不可变数值 IR 和 tuple 数据；不执行函数来猜测纯度。新内部 GPU Effect 在原有最多四个效果 worker 中运行，不能把 Evaluator／Env／Function 或宿主 handler 传入数值 worker。PyTorch 延迟加载，analysis 与显式 CPU 路径不导入后端。
+`gpu_compute.py` 在 AST 线程验证 owner、纯算术 Function、卫生参数绑定、精度与规模，捕获不可变数值 IR 和 tuple 数据；不执行函数来猜测纯度。新内部 GPU Effect 在原有最多四个效果 worker 中运行，不能把 Evaluator／Env／Function 或宿主 handler 传入数值 worker。PyTorch 延迟加载。分析源码、构建冷任务以及显式使用 `gpu_map`／`gpu_matmul` 的 CPU 路径都不导入 PyTorch。`std/torch` 的 CPU 后端同样通过 PyTorch 计算，不能用基础 CPU 映射测试代替网络测试。
 
 Task 的私有 compute_operation 将新建冷操作纳入 await ownership 和录制范围；已 spawn 的借用 Task 不被等待者自动取消。每周期创建额度、可取消的设备锁、取消后同步清理和有限输出校验应共同测试；不要通过全局 Torch 设置、empty_cache 或 GC 设置改变其他程序。CPU/MPS/CUDA 非逐位浮点等价，矩阵按公开样本容差验收。共享 NativeSpec 定义参数及 awaited 记录字段，IDE、无界面 API 和函数工具共用这些合同。见[GPU 指南](GPU_COMPUTE.md)。
 
@@ -473,7 +473,14 @@ Task 的私有 compute_operation 将新建冷操作纳入 await ownership 和录
 
 `torch_ops.py` 沿固定的字段顺序把参数转换为设备张量，同一顺序把梯度或更新后的参数还原为记录。添加层时，数值参数以普通元组存放，嵌套层用具名元组，元数据只用标量。只把这些计划交给计算线程。神经网络层不能在计算线程中调用语言函数。每个任务的图在返回数据后释放。
 
-验收使用 `tests/test_torch_layers.py` 中的独立差分与手算结果，并通过 `tests/test_transformer.py` 对照 PyTorch 编码层的输出、输入梯度及参数更新。设备间比较采用容差。示例和资源预算见[卷积与 Transformer](GPU_COMPUTE.md#卷积与-transformer)。
+改动数值后端时，在已装 [gpu 可选依赖](INSTALLATION.md#gpu-与-mac-m-系列)的源码环境中运行以下测试。每条命令只选择一组测试，便于区分调度、梯度和层形状问题。
+
+```sh
+python -m unittest discover -s tests -p 'test_torch*.py' -v
+python -m unittest discover -s tests -p 'test_transformer.py' -v
+```
+
+`test_torch_layers.py` 使用独立差分与手算结果，`test_transformer.py` 对照 PyTorch 编码层的输出、输入梯度及参数更新。硬件缺失时检查哪些测试被跳过，跨设备比较使用容差。再用[五轮控制器](FEEDBACK.md#查看五轮验证结果)核对拒绝候选后的行为。下一轮应当沿用旧权重，并将学习率减半。示例和资源预算见[卷积与 Transformer](GPU_COMPUTE.md#卷积与-transformer)。
 
 ## 隔离 Metal 编译进程
 

@@ -1,6 +1,14 @@
 # 用反馈改进程序与语言扩展
 
-假设你希望 `amplify!(read())` 把读数乘三，又要求传感器只读一次。把 `read()` 写三遍，计算出的数可能正确，读取次数却已改变。Chaos 可以把这两条要求写进测试，生成不同的宏定义，在同一个程序包里试验，最后保留有证据的候选。
+当程序得到一个更好的结果，下一轮应该改变什么？Chaos 把决定权留给编程者。
+
+| 允许变化的内容 | 程序怎样决定 | 如何验证 |
+| --- | --- | --- |
+| 下一步的状态 | `F.run` 或 `F.frames` 把一轮的返回值传给下一轮 | [停下来再续跑](../examples/feedback-machine.chaos)，检查和连续执行是否相同 |
+| 网络的权重 | 训练函数返回一份候选模型，程序选择保留哪一份 | [查看五轮验证结果](#查看五轮验证结果)，找出三次被拒绝的更新 |
+| 函数或宏的源码 | `F.refine` 比较候选，通过测试后再决定是否采用 | [改进宏](#在编程时改进宏)，同时检查计算结果和工具调用次数 |
+
+例如，`amplify!(read())` 应把读数乘三，又要求传感器只读一次。把 `read()` 写三遍，计算结果可能正确，读取次数却已改变。把这两条要求都写进测试，才能区分两个实现。
 
 ## 离线入口
 
@@ -110,9 +118,49 @@ let next = N.train(model, [1], 1, 0.5);
 
 模型是数值记录。可将 `next.model` 作为 `process_step` 的下一状态，保存模型和已读位置，恢复时用 `F.run` 的 `offset` 接续数据。状态仍受 Process 大小限制。此实现适合小型可复核网络。
 
-若每轮收到一批观测，可导入 `import "std/torch" as T;`，在异步转移函数中执行 `let next = await T.batch(ctx.state, inputs, targets = labels, rate = 0.1);`。用 `process_step(next.model, next.loss, done)` 保存新权重并报告更新前的平均损失。随后可以直接用 `N.predict` 读取这份模型，恢复预测的环境无需安装 PyTorch。参见[提取特征与批量训练](GPU_COMPUTE.md#用-pytorch-训练同一个模型)。
+若每轮收到一批观测，可在异步转移函数中用 `await T.batch(model, inputs, targets = labels, rate = 0.1)` 生成候选。返回记录记为 `step`，其中 `step.loss` 是更新前的平均半平方误差。纯全连接网络可直接用 `N.predict(step.model, x)` 复核。带卷积或 Transformer 的模型需要通过 `std/torch` 运行，见[层的输入布局与梯度](GPU_COMPUTE.md#卷积与-transformer)。
 
-[卷积与 Transformer 反馈示例](../examples/torch-controller.chaos)在每轮训练之后，用单独的验证集决定是否接受新参数。扩展层需要通过 `std/torch` 运行。该示例使用模拟传感器数据，无模型服务调用，也不操作真实设备。
+## 查看五轮验证结果
+
+[控制器示例](../examples/torch-controller.chaos)用四个读数判断趋势。`[0, 1, 2, 3]` 对应 `+1`，逆序对应 `−1`。它把两条序列用于训练，用另两条变化更缓的序列选择模型，最后用不参与这两步的一条新序列预测。所有读数来自模拟，不调用模型服务或真实设备。
+
+安装[可选 PyTorch 依赖](INSTALLATION.md#gpu-与-mac-m-系列)后，在源码仓库执行 `./bin/chaos examples/torch-controller.chaos`。先看 `accepted`，再比较 `errorBefore` 和 `errorAfter`。它们是验证集的均方误差，与训练函数报告的半平方误差不同。
+
+下面是一次 `mps:0` 运行的结果，误差保留五位小数。初始验证误差为 `1`。只有候选误差严格下降时才换权重，否则沿用当前权重并将下一轮学习率减半。
+
+| 轮次 | 这轮学习率 | 候选误差 | 保留的误差 | 决定 |
+| --- | --- | --- | --- | --- |
+| 1 | 0.25 | 0.06863 | 0.06863 | 接受 |
+| 2 | 0.25 | 0.58820 | 0.06863 | 拒绝 |
+| 3 | 0.125 | 0.16800 | 0.06863 | 拒绝 |
+| 4 | 0.0625 | 0.04186 | 0.04186 | 接受 |
+| 5 | 0.0625 | 0.05935 | 0.04186 | 拒绝 |
+
+最后输出中的 `rate = 0.03125` 是第六轮会用的值。`prediction ≈ 0.99405` 是保留模型对 `[0, 1, 1.5, 2]` 给出的数值，不能当作准确率。这个实验只演示选择规则，评估真实任务还需要独立测试集。
+
+### 自己取得每一轮的记录
+
+复制示例后，在 `learn` 末尾用下面的表达式替换原来的 `process_step(...)`，让每轮输出公开分数、决策和当时使用的学习率。
+
+```chaos
+process_step(state, {turn: ctx.turn, rate: old.rate, loss: step.loss,
+  candidate: error, kept: state.error, accepted: accept})
+```
+
+保留 `let start = ...;`，从 `let last = await F.run(...)` 开始到文件末尾替换为以下代码，运行副本即可得到五条记录。每轮消费一次 `F.frames`，无需重复训练。
+
+```chaos
+var history = [];
+async for frame in F.frames(learn, start, 5) {
+  await progress_emit("progress", frame.output);
+  history = append(history, frame.output)
+};
+history
+```
+
+将副本命名为 `rounds.chaos`。在源码目录运行 `./bin/chaos run rounds.chaos --stream`，可以在[连续事件](REALTIME.md#从运行到追加指导)中找到五条公开进度，成功时最后一条 `run.result` 携带完整列表。去掉 `--stream` 则只输出最终列表。
+
+`F.run` 和 `F.frames` 只在本次运行中传递状态。这里的记录没有保存权重，无法直接用来续训。跨重启续跑需通过[持续进程](PROCESSES.md)等机制保存模型、学习率、验证分数和已读位置。
 
 ## 面向不同计算后端
 

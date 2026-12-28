@@ -1,10 +1,8 @@
 # 用户指南
 
-目录包的日常入口为 `./chaos`，Windows PowerShell 使用 `.\chaos.cmd`；已安装 CLI 则使用 `chaos`。当前运行时需要 Python 3.9+，命令会自动寻找解释器。旧目录没有这两个入口时，将下文 `./chaos` 换成 `python3 chaos.py`（Windows 为 `py -3 chaos.py`）；换版保留原有根目录文件。
+完整 project ZIP 解压后，在根目录执行 `./chaos run`，初始程序返回 `42`。Windows PowerShell 使用 `.\chaos.cmd run`。首次使用网页时执行 `./chaos setup`，再用 `./chaos` 打开本项目。运行时需要 Python 3.9+，旧目录没有平台命令时可用 `python3 chaos.py` 或 `py -3 chaos.py`。
 
-从完整 project ZIP 解压出的目录开始：`./chaos run` 执行程序，首次 `./chaos setup` 后用 `./chaos` 打开 IDE。需要 Python 3.9+；Windows 将下文的 `python3` 换为 `py -3`。还没有项目时，先按[快速开始](GETTING_STARTED.md)运行返回 `42` 的默认程序；要放入已有工程，按[安装说明](INSTALLATION.md)使用 `install`，不覆盖解压整个项目包。
-
-本页前半部分使用目录入口 `chaos.py`。后半部分的 `chaos ...` 是已安装的 CLI；它也可访问独立 HTTP 服务，但默认配置、数据库和运行历史与目录入口不同。模型连接、工具和长期任务可在基础程序运行成功后逐步配置。
+手里是 GitHub 源码的读者，从[快速开始](GETTING_STARTED.md)的命令表选择入口。要把语言放进已有工程，按[安装说明](INSTALLATION.md)使用 `install`。下文的 `./chaos` 总是绑定当前目录包。后半部分的 `chaos` 是已安装的独立 CLI，配置、数据库和运行历史取决于命令及目标工程。
 
 ## 先选对交互入口
 
@@ -74,7 +72,19 @@
 ./chaos run double.chaos --input-json 21 --persistent
 ```
 
-结果为42；fmt 输出文本，不覆盖源文件。默认 run 使用内存库，`--persistent` 明确使用 `.chaos/cli.sqlite3`；IDE 使用 `.chaos/project.sqlite3`。它们共用源码与设置，不自动共享运行历史。IDE 的磁盘同步是周期性的；暂时语法错误会等待修正，冲突或入口改变会报告并停止自动同步，保留双方供合并。
+两次运行都返回 `42`。`fmt` 只输出排版后的文本。普通运行使用内存库，`--persistent` 将运行记录写入 `.chaos/cli.sqlite3`，IDE 使用 `.chaos/project.sqlite3`。它们共用源码与项目设置，各自保存历史。IDE 周期性同步磁盘，遇到语法错误会等待修正，遇到版本冲突或入口变化会暂停并报告。
+
+## 让程序在多轮尝试中学习
+
+先决定下一轮需要保留什么。改变一次计算的输入、更新一组模型参数、替换项目里的一个函数，对应三种不同操作。
+
+| 目标 | 从哪个例子开始 | 如何核对 |
+| --- | --- | --- |
+| 不装第三方数值库，训练一个小网络 | [单样本训练](../examples/learning-neural.chaos) | `before` 和 `after` 是同一条新输入在两份权重下的预测，可与 `target` 比较 |
+| 比较不同候选权重，退步时保留旧模型 | [卷积与 Transformer 控制器](../examples/torch-controller.chaos) | 先安装[可选依赖](INSTALLATION.md#gpu-与-mac-m-系列)，再看 `device`、`accepted`、`errorBefore` 和 `errorAfter` |
+| 把学到的线性关系写成可审阅的函数 | [从观测到源码](FEEDBACK.md#把观测变成函数) | 对照候选源码、失败用例和当前输出。采用新版本需要另行授权和验证 |
+
+前两个示例各是一个完整的源文件。从网页文档打开示例链接，保存到项目根目录，用 `./chaos run learning-neural.chaos` 或 `./chaos run torch-controller.chaos` 临时运行。第三个示例有多个模块，应按教程保留目录结构。以上训练都使用模拟数据，不要求配置大模型。要逐轮核对哪些参数被接受，见[查看五轮验证结果](FEEDBACK.md#查看五轮验证结果)。
 
 ## 网页中编辑和运行
 

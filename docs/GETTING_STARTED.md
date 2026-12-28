@@ -1,8 +1,18 @@
 # 快速开始
 
-这条路径从一个完整项目目录开始，执行程序再打开同目录 IDE。需要 Python 3.9+；纯语言核心无需网络、模型密钥、浏览器组件或 Codex App。
+Chaos 可以把普通函数、智能体和有状态的反馈循环写在同一个程序里。先运行一个离线表达式，再把它保存成文件。网页、模型服务、显卡和 Codex App 都可以稍后再考虑。当前运行时需要 Python 3.9+，语言命令会自动查找解释器。
 
-日常命令以语言名 `chaos` 为入口：已安装 CLI 用 `chaos`，本教程的免安装 project ZIP 用 `./chaos`（Windows PowerShell 用 `.\chaos.cmd`）。源码仓库用 `./bin/chaos -c '40 + 2'`。当前运行时需要 Python 3.9+，入口自动寻找解释器；旧目录包或需显式选择解释器时，可将本教程的 `./chaos` 换为 `python3 chaos.py`。源码 CLI 与目录项目的配置和启动方式见[安装说明](INSTALLATION.md#从源码安装)。
+先在终端确认手里的目录。下表的每条命令都应返回 `42`。
+
+| 手里的内容 | macOS／Linux | Windows PowerShell |
+| --- | --- | --- |
+| 完整 project ZIP，根目录有 `main.chaos` | `./chaos -c '40 + 2'` | `.\chaos.cmd -c '40 + 2'` |
+| GitHub 源码，根目录有 `bin/`、`examples/` | `./bin/chaos -c '40 + 2'` | `.\bin\chaos.cmd -c '40 + 2'` |
+| 已安装 CLI | `chaos -c '40 + 2'` | `chaos -c '40 + 2'` |
+
+想看一次真正的参数更新？在源码目录运行 `./bin/chaos examples/learning-neural.chaos`。程序用六次模拟观测学习两个数之差的绝对值。对于没见过的 `[0.75, 0.25]`，目标为 `0.5`，预测会从 `0.1` 变为约 `0.55`。可直接阅读[示例代码](../examples/learning-neural.chaos)和[训练过程](FEEDBACK.md#在反馈循环中训练神经网络)，无需安装 PyTorch。
+
+后续各节用 **project ZIP** 示范，Windows 将 `./chaos` 换为 `.\chaos.cmd`。源码与已安装 CLI 都能运行下面的单文件程序，设置和启动 IDE 的命令有所不同，见[安装说明](INSTALLATION.md)。旧目录没有平台启动命令时，可用 `python3 chaos.py` 或 `py -3 chaos.py`。
 
 ## 1. 解压或安装到自己的工程
 
@@ -12,8 +22,6 @@
 cd "/absolute/path/my-project"
 ./chaos run
 ```
-
-macOS／Linux 使用 `./chaos`，Windows PowerShell 将文中 `./chaos` 换为 `.\chaos.cmd`。包不包含 Python，需要先有 Python 3.9+。
 
 如果已经有自己的工程，在刚解压的分发目录执行：
 
@@ -78,14 +86,14 @@ double(input)
 | `check` | 解析语法，检查模块依赖和导出；不执行程序 |
 | `run` | 解释执行，最终结果写到 stdout；出错返回非零状态 |
 | `fmt` | 将入口文件格式化后写到 stdout，不覆盖文件；在 IDE 中格式化后保存可写回 |
-| 原 CLI 的 `ir` | 已安装 `chaos` 时，以 `chaos ir hello.chaos` 导出 JSON 程序结构；不是本轮目录启动器命令 |
+| `ir` | 用源码 CLI 执行 `./bin/chaos ir hello.chaos`，或用已安装的 `chaos ir hello.chaos` 导出 JSON 程序结构。目录入口不提供此命令 |
 | `repl --empty` | 不预加载入口的交互求值；`.env` 查看绑定，`.reset` 重置，`.quit` 退出 |
 
 目录入口的 `repl` 若省略 `--empty`，会先求值项目入口；模型或设备程序应使用 `run`。在 REPL 中输入 `.help` 可看离线提示，配置模型后输入 `.ask 问题` 获得帮助；它不自动发送当前变量或源码，也不执行模型回复。
 
 无需启动网页也可查文档：`./chaos docs list` 列出主题，`./chaos docs show getting-started` 输出本页 Markdown；两者不调用模型。
 
-解析和 IR 生成不等于生成机器码。原 `chaos compile` 提供同源编译分析报告；可选原生编译后端的范围见[编译指南](COMPILER.md)。构建 Python wheel 是打包运行环境，详见 [开发者指南](DEVELOPER.md)。
+想看编译器怎样分析程序？源码 CLI 用 `./bin/chaos compile hello.chaos` 查看分析报告。要了解哪些函数能生成机器码，见[编译指南](COMPILER.md)。构建 wheel 用于分发运行环境，详见[开发者指南](DEVELOPER.md)。
 
 ## 4. 打开网页
 
@@ -106,7 +114,7 @@ setup 显式从配置的包来源安装依赖，先写入项目内临时目录�
 
 网页和磁盘文件通过原 Workspace 协议双向周期同步，存在短暂延迟；外部编辑器必须先保存文件。双端冲突时保留双方并报告，停止自动同步，避免旧版本覆盖新代码。根据冲突报告合并后再继续。运行和保存仍使用原项目版本，详细边界见[实时同步](REALTIME.md)。
 
-把整个项目移到新目录后，仍从该目录的 `chaos.py` 启动；无需修改导入路径。已安装的依赖应与目标 Python／平台兼容。单独运行已安装的 `chaos run file.chaos` 仍是原独立入口，不应把它误认为目录项目的实时同步。
+移动工程时保留隐藏的 `.chaos/` 和工作区元数据，从新目录运行 `./chaos`。换系统或 Python 后先用 `./chaos doctor` 复查依赖。独立执行 `chaos run file.chaos` 时，命令行直接读取文件，不会连接 IDE。
 
 完整的目录命令速查、入口文件与数据位置见[用户指南](USER_GUIDE.md)。
 
@@ -160,7 +168,8 @@ macOS／Linux 的真实终端还可以运行 `./chaos run interactive-progress.c
 
 ## 8. 继续学习
 
-- 要编写更多程序，阅读 [语言参考](LANGUAGE.md)、[标准库](STDLIB.md) 和 [高级编程](ADVANCED.md)。
+- 要编写更多程序，阅读[语言参考](LANGUAGE.md)、[标准库](STDLIB.md)和[高级编程](ADVANCED.md)。
+- 要让程序比较多轮结果，学习[反馈循环](FEEDBACK.md)和[卷积与 Transformer 示例](GPU_COMPUTE.md#让反馈程序决定是否采用新参数)。
 - 要保存、运行、导入和同步项目，阅读 [用户指南](USER_GUIDE.md)。
 - 要组合真实模型与函数工具，阅读[模型智能体示例](MODEL_EXAMPLES.md)，再按[控制平面](HARNESS.md)理解工具与后台任务边界。
 - 要把 Chaos 嵌入其他应用，阅读 [开发者指南](DEVELOPER.md) 和 [SDK](SDK.md)。

@@ -11,47 +11,52 @@
 </picture>
 
 <p align="center">
-  <a href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest"><strong>下载使用包</strong></a> ·
-  <a href="#research-film"><strong>观看《曲线之外》</strong></a> ·
-  <a href="docs/GETTING_STARTED.md"><strong>十分钟开始</strong></a> ·
-  <a href="docs/README.md"><strong>文档中心</strong></a> ·
-  <a href="#支持项目"><strong>支持项目</strong></a>
+  <a href="#start"><strong>先运行一行</strong></a> ·
+  <a href="#film"><strong>看 60 秒短片</strong></a> ·
+  <a href="showcase/README.md">交互演示</a> ·
+  <a href="docs/README.md">文档中心</a> ·
+  <a href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest">下载使用包</a> ·
+  <a href="#支持项目">支持项目</a>
 </p>
 
-## 把智能体当函数，把想法写成程序。
+**Chaos 是一门能把智能体当作函数调用的编程语言。** 在同一个 `.chaos` 文件里，你可以让智能体起草方案，用普通函数验证结果，再把通过验证的版本交给下一轮。终端、网页 IDE 和 SDK 都能运行这份程序。
 
-**Chaos 是一门以函数为基础、把智能体作为可调用值的编程语言。** 计算与流程写成函数，理解与生成交给智能体；让它们在同一个程序里传递数据、协作执行、返回结果。
+<a id="start"></a>
 
-一份 `.chaos` 源码，从终端到网页 IDE，再到已有工程。你可以从一个小函数开始，逐步构建有目标、能交互、可观察的智能系统。
+## 先运行一行
 
-<a id="research-film"></a>
+准备好 Python 3.9+，在对应目录打开终端。三种入口都返回 `42`，无需联网或模型密钥。
 
-## 3 分 34 秒，《曲线之外》
+| 你拿到的是什么 | macOS / Linux | Windows PowerShell |
+| --- | --- | --- |
+| [仓库源码](https://github.com/Cattmonkey/ChaosIntelligence/archive/refs/heads/main.zip)，有 `bin/` 和 `examples/` | `./bin/chaos -c '40 + 2'` | `.\bin\chaos.cmd -c '40 + 2'` |
+| [项目包](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest)，有 `main.chaos` | `./chaos -c '40 + 2'` | `.\chaos.cmd -c '40 + 2'` |
+| 已安装命令行 | `chaos -c '40 + 2'` | `chaos -c '40 + 2'` |
 
-<img src="docs/assets/research-film/poster.jpg" alt="曲线之外：五位科学家与三位工程师，都是虚构智能体" width="100%">
+想看程序学习？在**源码目录**运行 `./bin/chaos examples/learning-neural.chaos`。六次观测后，对一组新输入的预测从 `0.10` 变为约 `0.55`，目标是 `0.50`。这个[两层网络](examples/learning-neural.chaos)只用 Chaos 标准库。
 
-**一个研究团队，就是一段可调用的程序。**
+<a id="film"></a>
 
-5 位科学家、3 位工程师，都是智能体。一张漂亮的拟合图，引出独立验证、初值敏感性与一次新的神经兴奋实验：提出假设，调用函数，用证据修正下一步。
+## 第五次更新，你会接受吗？
 
-https://github.com/user-attachments/assets/b3def22d-53de-4867-9644-0367949d7a06
+[![《第五次更新》预告，智能体协作、合成信号、网络层与逐轮验证](showcase/preview.gif)](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/showcase/film.mp4)
 
-[下载 1080p 影片](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.154.4/Chaos-Intelligence-Beyond-the-Curves-1080p.mp4) · [复现片中的研究](examples/research-lab/README.md) · [角色、数据与制作说明](docs/assets/research-film/README.md)
+[▶ 观看或下载 60 秒短片](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/showcase/film.mp4) · [打开交互演示的方法](showcase/README.md) · [中文字幕](showcase/film.zh.vtt) · [复核五轮数据](docs/FEEDBACK.md#查看五轮验证结果) · [更多影片](#research-film)
 
-人物为虚构智能体的剧情演绎；科学图来自实际数值实验。Chaos 执行积分与误差，NumPy／SciPy 完成回归与独立参考。[实验与调用验收](docs/assets/research-film/README.md)。
+让模型读四个数，判断信号是上升还是下降。每次训练后，程序都用另两条序列检查新模型。第四轮的验证误差是 `0.04186`，第五轮变成 `0.05935`。决定留下哪一版的代码只有一行。
 
-<details>
-<summary>观看已有的 2 分 35 秒产品介绍</summary>
+```chaos
+let accept = error < old.error;
+```
 
-**让智能，成为语言。** 从能调用的智能体，到围绕目标工作的 Bot，再到可交互的报告与运行网络。
+[完整示例](examples/torch-controller.chaos)把卷积、转置、Transformer 编码器和全连接层组合起来。安装[可选 PyTorch 后端](docs/INSTALLATION.md#gpu-与-mac-m-系列)后，在 **0.157.0 或更新版本的源码目录**运行以下命令。发行包与主分支可能不同步，可先检查版本。
 
-https://github.com/user-attachments/assets/2aa53c85-8d36-4e21-8322-2bdc9188f17a
+```sh
+./bin/chaos --version
+./bin/chaos run examples/torch-controller.chaos
+```
 
-[下载 1080p 原片](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.154.4/Chaos-Intelligence-Brand-Film-1080p.mp4) · [中文字幕](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.154.4/captions.zh-CN.srt) · [宣传封面与素材说明](docs/assets/brand-film/README.md)
-
-中文配音、原创配乐与真实界面。角色协作和设备连接使用标注的能力示意；报告数字为演示输入，设备与 GPU 按配置、授权和支持范围启用。
-
-</details>
+影片中的角色协作是调用示意。训练部分回放一次 Apple MPS 实跑，五轮采用了第 1、4 轮的权重。数据为合成样本，误差只描述这组验证数据。复现实验无需大模型服务。
 
 ### 用它做什么？
 
@@ -108,7 +113,7 @@ fn add_one(x: Int) -> Int { x + 1 }
 twice(add_one, 40)
 ```
 
-结果是 `42`。函数可以作为参数，最后一个表达式就是程序结果。保存为 `hello.chaos`，执行 `./chaos run hello.chaos`。**纯计算无需网络与模型密钥。** [函数组合 →](docs/FUNCTION_COMPOSITION.md)
+结果是 `42`。函数可以作为参数，最后一个表达式就是程序结果。保存为 `hello.chaos`，在源码目录执行 `./bin/chaos run hello.chaos`，项目包中执行 `./chaos run hello.chaos`。**纯计算无需网络与模型密钥。** [函数组合 →](docs/FUNCTION_COMPOSITION.md)
 
 ### 2. 调用智能体，就像调用函数
 
@@ -124,7 +129,7 @@ agent teacher {
 teacher("闭包是什么？")
 ```
 
-在项目 `/control` 或 `./chaos configure --models` 中保存自己的模型配置，角色继承相应设置，密钥留在源码之外。声明不会请求模型，最后一行调用才执行；本例不授予工具权限，真实调用可能产生供应商费用。[配置模型 →](docs/MODEL_CONFIGURATION.md)
+在项目包的 `/control` 页面或 `./chaos configure --models` 中保存自己的模型配置，角色继承相应设置，密钥留在源码之外。声明不会请求模型，最后一行调用才执行；本例不授予工具权限，真实调用可能产生供应商费用。[配置模型 →](docs/MODEL_CONFIGURATION.md)
 
 从这里继续组合：[规划 → 写作 → 复核](examples/learning-models/pipeline.chaos) · [并发分析](examples/learning-models/parallel.chaos) · [函数计算，模型解释](examples/learning-models/function-tools.chaos) · [目标 Bot](examples/learning-models/goal-bot.chaos)。完整步骤见[五个大模型示例教程](docs/MODEL_EXAMPLES.md)。
 
@@ -210,6 +215,37 @@ ui_artifact("page", "系统实时网络",
 ```
 
 更新先校验与试运行，再切换环境，保留项目源码、配置与数据；`./chaos rollback` 可恢复上一环境及配套依赖。若 `dependenciesReady` 为 `false`，按提示运行 `./chaos setup --yes`。不要把新版 ZIP 直接覆盖解压到旧工程。[更新与回退 →](docs/UPDATES.md)
+
+</details>
+
+## 更多影片
+
+<a id="research-film"></a>
+
+### 3 分 34 秒，《曲线之外》
+
+<img src="docs/assets/research-film/poster.jpg" alt="曲线之外：五位科学家与三位工程师，都是虚构智能体" width="100%">
+
+**一个研究团队，就是一段可调用的程序。**
+
+5 位科学家、3 位工程师，都是智能体。一张漂亮的拟合图，引出独立验证、初值敏感性与一次新的神经兴奋实验：提出假设，调用函数，用证据修正下一步。
+
+https://github.com/user-attachments/assets/b3def22d-53de-4867-9644-0367949d7a06
+
+[下载 1080p 影片](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.154.4/Chaos-Intelligence-Beyond-the-Curves-1080p.mp4) · [复现片中的研究](examples/research-lab/README.md) · [角色、数据与制作说明](docs/assets/research-film/README.md)
+
+人物为虚构智能体的剧情演绎；科学图来自实际数值实验。Chaos 执行积分与误差，NumPy／SciPy 完成回归与独立参考。[实验与调用验收](docs/assets/research-film/README.md)。
+
+<details>
+<summary>观看已有的 2 分 35 秒产品介绍</summary>
+
+**让智能，成为语言。** 从能调用的智能体，到围绕目标工作的 Bot，再到可交互的报告与运行网络。
+
+https://github.com/user-attachments/assets/2aa53c85-8d36-4e21-8322-2bdc9188f17a
+
+[下载 1080p 原片](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.154.4/Chaos-Intelligence-Brand-Film-1080p.mp4) · [中文字幕](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.154.4/captions.zh-CN.srt) · [宣传封面与素材说明](docs/assets/brand-film/README.md)
+
+中文配音、原创配乐与真实界面。角色协作和设备连接使用标注的能力示意；报告数字为演示输入，设备与 GPU 按配置、授权和支持范围启用。
 
 </details>
 

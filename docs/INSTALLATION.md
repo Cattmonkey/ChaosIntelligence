@@ -359,9 +359,39 @@ Python 3.10+ 可为实际取得的 wheel 安装 native extra，例如 `python -m
 
 ## GPU 与 Mac M 系列
 
-Python 3.10+ 可用 `python -m pip install '/absolute/path/chaos_intelligence-X.Y.Z-py3-none-any.whl[gpu]'`，将路径和版本换成实际取得的 wheel。源码开发使用 `python -m pip install -e '.[gpu]'`。如已指定 `CHAOS_PYTHON`，请用同一解释器安装依赖。
+先选路径。CPU 上的 `gpu_map`、`gpu_matmul` 以及[单样本全连接训练](FEEDBACK.md#在反馈循环中训练神经网络)只需基础 Python 3.9+。使用 `std/torch` 时，无论 CPU、CUDA 还是 MPS 都需要 PyTorch。当前 `gpu` 可选依赖为 `torch>=2.2,<3`，适用于 Python 3.10 及以上，具体可用版本取决于系统和设备。
 
-`await gpu_devices()` 在后台检测可用设备，实际执行设备见任务返回的 `device`。基础 Python 3.9 继续支持 `gpu_map` 和 `gpu_matmul` 的 CPU 路径。[`std/torch`](GPU_COMPUTE.md#用-pytorch-训练同一个模型) 在 CPU、CUDA 和 MPS 上均需要 PyTorch。无需第三方数值库的单样本学习见 [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络)。
+请使用独立虚拟环境。下面的命令均用同一个解释器安装和启动，选择其中一种安装方式即可。
+
+| 所在位置 | 在激活的虚拟环境执行 |
+| --- | --- |
+| GitHub 源码根目录 | `python -m pip install -e '.[gpu]'` |
+| 已取得 wheel | `python -m pip install '/absolute/path/chaos_intelligence-X.Y.Z-py3-none-any.whl[gpu]'`，替换实际文件名与路径 |
+| 完整目录包，已有语言运行时 | `python -m pip install 'torch>=2.2,<3'`，驱动或平台有特别要求时按 [PyTorch 安装指引](https://pytorch.org/get-started/locally/)选择发行包 |
+
+以下以完整目录包为例。在**工程外**创建专用环境，再从项目根目录运行语言命令。`CHAOS_PYTHON` 仅为当前终端选择解释器，下次在新终端使用时需要重新指定。已有虚拟环境时直接使用其路径即可。
+
+macOS／Linux：
+
+```sh
+python3 -m venv "$HOME/.venvs/chaos-gpu"
+export CHAOS_PYTHON="$HOME/.venvs/chaos-gpu/bin/python"
+"$CHAOS_PYTHON" -m pip install 'torch>=2.2,<3'
+./chaos -c 'await gpu_devices()'
+```
+
+Windows PowerShell：
+
+```powershell
+py -3 -m venv "$HOME\.venvs\chaos-gpu"
+$env:CHAOS_PYTHON = "$HOME\.venvs\chaos-gpu\Scripts\python.exe"
+& $env:CHAOS_PYTHON -m pip install 'torch>=2.2,<3'
+.\chaos.cmd -c 'await gpu_devices()'
+```
+
+返回 `backend = "torch"` 说明可加载后端。Mac M 系列查看 `mps`，NVIDIA 设备查看 `cuda`。检测结果只反映可用设备，最终以训练结果中的 `device` 为准。换了解释器后若还需网页依赖，请先用 `./chaos doctor` 复查。`./chaos setup` 准备的标准依赖不含 PyTorch。
+
+源码用户可运行 `./bin/chaos examples/torch-controller.chaos`。目录包用户按[项目内的试用步骤](PROJECT_README.md#试用神经网络)复制示例后运行。设备选择、输入布局和自动微分见[GPU 计算](GPU_COMPUTE.md)。
 
 ## 可选融合 Metal 编译
 
