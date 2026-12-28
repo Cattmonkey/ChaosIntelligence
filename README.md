@@ -13,7 +13,7 @@
 <p align="center">
   <a href="#start"><strong>先运行一行</strong></a> ·
   <a href="#film"><strong>看 60 秒短片</strong></a> ·
-  <a href="showcase/README.md">交互演示</a> ·
+  <a href="https://chaosl.starsatai.com/">交互演示</a> ·
   <a href="docs/README.md">文档中心</a> ·
   <a href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest">下载使用包</a> ·
   <a href="#支持项目">支持项目</a>

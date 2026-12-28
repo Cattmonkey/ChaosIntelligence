@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest"><strong>Download</strong></a> ·
-  <a href="#film">The Fifth Update</a> · <a href="showcase/README.md">Interactive demo</a> ·
+  <a href="#film">The Fifth Update</a> · <a href="https://chaosl.starsatai.com/">Interactive demo</a> ·
   <a href="#start-in-your-own-directory">Quick start</a> ·
   <a href="docs/MODEL_EXAMPLES.md">Agent examples</a> ·
   <a href="docs/README.md">Documentation</a> ·
