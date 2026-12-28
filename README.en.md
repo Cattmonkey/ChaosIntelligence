@@ -17,6 +17,8 @@
 
 Use one `.chaos` source file through the native `chaos` CLI, the browser IDE, or the Python SDK. Keep exact computation in code and give models the parts that need interpretation or generation.
 
+[Try three interactive experiments](https://chaosl.starsatai.com/#compute). Estimate an unknown angle from simulated quantum measurements, explore fading memory with synthetic signals, or review five neural training rounds recorded on a Mac GPU. The first two are software simulations.
+
 | Build | With Chaos |
 | --- | --- |
 | A reusable research or engineering workflow | Pass functions and agents as values; connect planning, execution, and review explicitly. |

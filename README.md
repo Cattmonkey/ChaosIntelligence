@@ -21,6 +21,10 @@
 
 **Chaos 是一门能把智能体当作函数调用的编程语言。** 在同一个 `.chaos` 文件里，你可以让智能体起草方案，用普通函数验证结果，再把通过验证的版本交给下一轮。终端、网页 IDE 和 SDK 都能运行这份程序。
 
+[**量子计算仿真**](https://chaosl.starsatai.com/#quantum) 从模拟测量结果估计未知角度　·　[**生物智能探索**](https://chaosl.starsatai.com/#bio) 用合成信号观察记忆消退　·　[**底层神经网络引擎**](https://chaosl.starsatai.com/#neural) 训练模型并检验更新
+
+[在浏览器里体验三个实验](https://chaosl.starsatai.com/#compute)。前两项是软件模拟，第三项回放 Mac GPU 上的训练记录。
+
 <a id="start"></a>
 
 ## 先运行一行
