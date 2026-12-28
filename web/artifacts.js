@@ -22,7 +22,28 @@
   add('Heading',({props:p})=>h('h'+(p.level||2),{},p.text));add('Text',({props:p})=>h('p',{className:'ui-text'},p.text));
   add('Card',({props:p,renderNode:r})=>h('section',{className:'ui-card'},h('h3',{},p.title),...children(p.children,r)));
   add('Metric',({props:p})=>h('section',{className:'ui-metric'},h('span',{},p.label),h('strong',{},p.value),h('small',{},p.detail)));
-  add('Table',({props:p})=>{const [sort,set]=R.useState(null);const rows=[...(p.rows||[])];if(sort!==null)rows.sort((a,b)=>String(a[sort]??'').localeCompare(String(b[sort]??''),undefined,{numeric:true}));return h('div',{className:'ui-table-scroll'},h('table',{},h('thead',{},h('tr',{},...(p.columns||[]).map((c,i)=>h('th',{key:i,scope:'col'},h('button',{onClick:()=>set(sort===i?null:i),'aria-pressed':sort===i},c))))),h('tbody',{},...rows.map((row,i)=>h('tr',{key:i},...row.map((cell,j)=>h('td',{key:j},cell===null?'—':String(cell))))))))});
+  add('Table',({props:p})=>{
+    const [sort,setSort]=R.useState(null);
+    const columns=Array.isArray(p?.columns)?p.columns:[];
+    const rows=Array.isArray(p?.rows)?p.rows.filter(Array.isArray):[];
+    const scope=JSON.stringify([state.run?.id,state.definition?.hash,columns]);
+    const label=value=>value==null||typeof value==='object'?'—':String(value);
+    const active=sort?.scope===scope?sort:null;
+    const headers=columns.map((column,i)=>{
+      const selected=active?.column===i;
+      const direction=selected?active.direction:undefined;
+      return h('th',{key:i,scope:'col','aria-sort':direction},
+        h('button',{type:'button','data-sort':i,'aria-pressed':selected,
+          'data-dir':selected?(direction==='ascending'?'up':'down'):undefined,
+          onClick:()=>setSort({...ChaosArtifactTable.next(active,i),scope})},
+          label(column),h('span',{className:'ui-sort-arrow','aria-hidden':true})));
+    });
+    const values=(row,j)=>typeof row[j]==='object'?null:row[j];
+    const body=ChaosArtifactTable.ordered(rows,active,values).map((row,i)=>
+      h('tr',{key:i},...row.map((cell,j)=>h('td',{key:j},label(cell)))));
+    return h('div',{className:'ui-table-scroll'},h('table',{},
+      h('thead',{},h('tr',{},...headers)),h('tbody',{},...body)));
+  });
   add('BarChart',({props:p})=>{const vals=p.values||[],max=Math.max(1,...vals.map(Math.abs));return h('figure',{className:'ui-chart'},h('figcaption',{},p.title),...(p.labels||[]).map((label,i)=>h('div',{className:'ui-chart-row',key:i},h('span',{},label),h('span',{className:'ui-chart-track'},h('span',{className:'ui-chart-bar',style:{width:Math.abs(vals[i]||0)/max*100+'%'}})),h('output',{},String(vals[i]??0))))) });
   add('Tab',({props:p,renderNode:r})=>h('section',{className:'ui-tab'},...children(p.children,r)));
   add('Tabs',({props:p,renderNode:r})=>{const [active,set]=R.useState(0),items=p.items||[];return h('section',{className:'ui-tabs'},h('div',{role:'tablist'},...items.map((n,i)=>h('button',{key:i,role:'tab','aria-selected':i===active,onClick:()=>set(i)},n.props?.title||'Tab'))),h('div',{role:'tabpanel'},items[active]?r(items[active]):null))});

@@ -141,7 +141,7 @@ def _bootstrap_protocol(data):
         return False
 
 
-def _replace(project, files, bootstrap=None):
+def _replace(project, files, bootstrap=None, *, expected_version=None):
     root = project.root;before = selection(root);manifest = _manifest(files)
     if bootstrap is None:
         # An old copied launcher cannot understand environment.json. Fail before staging.
@@ -152,7 +152,10 @@ def _replace(project, files, bootstrap=None):
             raise PackageError('Upgrade the project entry point with the new package: python NEW/chaos.py install PROJECT')
     from .updater import compare_versions
     current = json.loads((environment(root) / 'runtime/manifest.json').read_text(encoding='utf-8'))
-    if compare_versions(manifest['version'], current['version']) < 0:
+    order = compare_versions(manifest['version'], current['version'])
+    if expected_version is not None and (manifest['version'] != expected_version or order <= 0):
+        raise PackageError('Expected a newer project ZIP matching the published version')
+    if order < 0:
         raise PackageError('Refusing an older package; use rollback for the previous environment')
     parent = root / '.chaos/environments'
     if parent.is_symlink():raise PackageError('Environment directory cannot be a symlink')
@@ -185,10 +188,10 @@ def _replace(project, files, bootstrap=None):
     return result
 
 
-def replace(project, source, *, locked=False):
+def replace(project, source, *, locked=False, expected_version=None):
     from .project import project_lock
     with (nullcontext() if locked else environment_lock(project.root, exclusive=True)), project_lock(project):
-        return _replace(project, _read_runtime(source))
+        return _replace(project, _read_runtime(source), expected_version=expected_version)
 
 
 def rollback(project, *, locked=False):

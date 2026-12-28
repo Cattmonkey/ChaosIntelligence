@@ -3,17 +3,30 @@ import argparse
 import json
 from pathlib import Path
 import sys
-from .framework import Framework, RunFailed
-from .language import LanguageError, serializable
-from .modules import ProgramBundle, load_file_bundle
-from .program import parse_program, format_program
-from .session import Session
-from .server import main as serve_main
 from .version import __version__
+
+
+# Keep the CLI's replaceable service, loader and framework entry points. Even
+# --help and --version reach this module in an installed or portable runtime.
+def serve_main():
+    from .server import main
+    return main()
+
+
+def load_file_bundle(filename, root=None):
+    from .modules import load_file_bundle as load
+    return load(filename, root)
+
+
+def Framework(*args, **kwargs):
+    from .framework import Framework as Runtime
+    return Runtime(*args, **kwargs)
 
 
 def artifact_main(argv):
     """Explicit build/validate/run over the one portable artifact implementation."""
+    from .language import LanguageError
+    from .modules import ProgramBundle
     from .compilation_artifact import compile_artifact, load_artifact, MAX_ARTIFACT_BYTES
     parser=argparse.ArgumentParser(prog='chaos artifact',description='Build or revalidate portable flow templates; run is explicit pure evaluation')
     sub=parser.add_subparsers(dest='action',required=True)
@@ -48,10 +61,11 @@ def artifact_main(argv):
             if args.action=='validate':result=bundle.summary()
             else:
                 value=json.loads(args.input_json,parse_constant=nonfinite)
+                from .framework import Framework
                 result=Framework.evaluate(bundle,bindings={'input':value})
         print(json.dumps(result,ensure_ascii=False,allow_nan=False,sort_keys=True,separators=(',',':')))
         return 0
-    except (OSError,ValueError,LanguageError,RunFailed,RuntimeError,RecursionError)as error:
+    except (OSError,ValueError,LanguageError,RuntimeError,RecursionError)as error:
         value=error.record()if isinstance(error,LanguageError)else str(error)
         print(json.dumps({'error':value},ensure_ascii=False),file=sys.stderr);return 1
 
@@ -59,6 +73,8 @@ def artifact_main(argv):
 def compile_main(argv):
     """Compile one closed source snapshot; report only, no filesystem writes."""
     from .compiler import compile_bundle
+    from .language import LanguageError
+    from .modules import ProgramBundle
     parser=argparse.ArgumentParser(prog='chaos compile',description='Compile and inspect module identities, cache work and conservative effects without running the program')
     parser.add_argument('file',help='UTF-8 .chaos entry; - reads standard input')
     parser.add_argument('--root',help='Directory containing the entry and relative imports')
@@ -74,6 +90,7 @@ def compile_main(argv):
 
 def symbols_main(argv):
     """Pure refactor of an explicitly supplied portable Program JSON; stdout only."""
+    from .language import LanguageError
     from .symbols import references, rename
     parser=argparse.ArgumentParser(prog='chaos symbols',description='Query or rename source symbols in a closed Program JSON without writing files')
     parser.add_argument('action',choices=('references','rename'))
@@ -112,6 +129,9 @@ def symbols_main(argv):
 
 
 def repl(file=None, root=None, config=None):
+    from .language import LanguageError, serializable
+    from .modules import ProgramBundle
+    from .session import Session
     bundle=load_file_bundle(file,root) if file else None
     session=Session(files=bundle.files if bundle else {},entry=bundle.entry if bundle else 'repl.chaos')
     if bundle:session.evaluate(bundle.files[bundle.entry])
@@ -165,6 +185,7 @@ def repl(file=None, root=None, config=None):
 
 
 def workspace_main(argv):
+    from .language import LanguageError
     from .workspace import Workspace
     from .client import Client, TransportError
     import time
@@ -505,6 +526,8 @@ def ui_main(argv):
     parser.add_argument('--requirements', help='JSON array of structural requirements')
     parser.add_argument('--output', help='Write the result to this UTF-8 file')
     args = parser.parse_args(argv)
+    from .framework import Framework
+    from .language import LanguageError
     try:
         if args.action == 'runtime':
             if not args.file:parser.error('runtime requires a project id')
@@ -547,6 +570,16 @@ def ui_main(argv):
         return 1
 
 
+def start_bundle(app, bundle, value, *, capabilities=()):
+    """Bind a complete source bundle to the local workspace and start it once."""
+    project = app.get_project('workspace')
+    project.update(source=bundle.files[bundle.entry], files=bundle.files, entry=bundle.entry)
+    if capabilities:
+        project['capabilities'] = sorted(set(project['capabilities']) | set(capabilities))
+    saved = app.save_project(project, from_view='source')
+    return app.start('workspace', saved['version'], value, mode='source')
+
+
 def main(argv=None):
     # Entry adapters all re-enter this same command implementation.
     if argv is not None:
@@ -560,6 +593,9 @@ def main(argv=None):
     if incoming and incoming[0] in ('-h', '--help', 'help'):
         from .command_intelligence import print_help
         return print_help()
+    if incoming and incoming[0] == 'quickstart':
+        from .quickstart import main as quickstart
+        return quickstart(incoming[1:])
     if incoming and incoming[0] == 'examples':
         from .example_cli import main as examples_main
         return examples_main(incoming[1:])
@@ -638,6 +674,8 @@ def main(argv=None):
         parser.add_argument('--indent-size',type=int,default=2,help='Indentation spaces, 1..8')
         parser.add_argument('--language-version',type=int,choices=(1,2),default=2,help='Input source dialect')
     args=parser.parse_args()
+    from .language import LanguageError
+    from .modules import ProgramBundle
     try:
         if args.command=='repl':return repl(args.file,args.root,args.config)
         inline = args.command == 'run' and args.source is not None
@@ -675,6 +713,7 @@ def main(argv=None):
         if args.command=='check':
             print(json.dumps({**bundle.summary(),'version':__version__},ensure_ascii=False));return 0
         if args.command=='ir':
+            from .program import parse_program
             print(json.dumps(parse_program(source,bundle.entry),ensure_ascii=False,indent=2))
             return 0
         value=json.loads(args.input_json,parse_constant=lambda _:(_ for _ in ()).throw(ValueError('Nonfinite input')))
@@ -684,8 +723,10 @@ def main(argv=None):
             elif trace_count[0]==2000:print(json.dumps({'trace':'truncated','limit':2000}),file=sys.stderr)
             trace_count[0]+=1
         from .settings import Settings
-        from .device_serial import load_device_registry
-        registry=load_device_registry(args.devices) if args.devices else None
+        registry = None
+        if args.devices:
+            from .device_serial import load_device_registry
+            registry = load_device_registry(args.devices)
         if args.robots:
             from .robot_config import load_robot_registry
             registry=load_robot_registry(args.robots,registry)
@@ -693,10 +734,7 @@ def main(argv=None):
             from .computer_config import load_computer_registry
             registry=load_computer_registry(args.computers,registry)
         with Framework(args.db,trace_handler=trace if args.trace else None,settings=Settings(args.config),registry=registry) as app:
-            project=app.get_project('workspace');project.update(source=source,files=bundle.files,entry=bundle.entry)
-            if args.capability:project['capabilities']=sorted(set(project['capabilities']) | set(args.capability))
-            project=app.save_project(project,from_view='source')
-            run=app.start('workspace',project['version'],value,mode='source')
+            run = start_bundle(app, bundle, value, capabilities=args.capability)
             if args.interactive:
                 from .process_console import attach_run
                 return attach_run(run)
@@ -711,7 +749,7 @@ def main(argv=None):
     except KeyboardInterrupt:
         if args.command=='run' and (args.stream or args.interactive):return 130
         raise
-    except (OSError,ValueError,LanguageError,RunFailed,RuntimeError,RecursionError) as error:
+    except (OSError,ValueError,LanguageError,RuntimeError,RecursionError) as error:
         value=error.record() if isinstance(error,LanguageError) else str(error)
         print(json.dumps({'error':value},ensure_ascii=False),file=sys.stderr);return 1
 

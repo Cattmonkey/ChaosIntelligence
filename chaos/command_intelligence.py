@@ -10,6 +10,7 @@ def print_help():
     print("""Chaos — functional agent programming language
 
   chaos run FILE.chaos       Run a language program (JSON result)
+  chaos quickstart [--open]  Generate an editable offline agent experiment
   chaos examples            List built-in programs
   chaos examples show NAME  Read an example entry without running it
   chaos run --example report --html report.html
@@ -39,7 +40,7 @@ Model calls require configured credentials and may incur provider charges.
 ask and Agent programs use the existing Settings / Harness / permissions.
 REPL evaluates pure code; .ask explicitly uses a hosted model run for help.
 Model/robot workflows run as hosted programs.
-Directory packages: python chaos.py -c '40 + 2', run, ask or repl;
+Directory packages: ./chaos -c '40 + 2' (Windows: .\\chaos.cmd), run, ask or repl;
 no arguments still opens the project IDE.
 """)
     return 0

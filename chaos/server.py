@@ -793,7 +793,7 @@ def make_server(host='127.0.0.1', port=8765, db=None, *, framework=None, setting
                     self.respond(200, {'accepted': app.cancel(parts[2])})
                 return
             static = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'), '/language.js': ('language.js', 'text/javascript'), '/sync.js': ('sync.js','text/javascript'), '/json.js': ('json.js','text/javascript'), '/style.css': ('style.css', 'text/css')}
-            static.update({'/artifacts.js':('artifacts.js','text/javascript'),'/artifacts.css':('artifacts.css','text/css'),'/vendor/openui-bundle.min.js':('vendor/openui-bundle.min.js','text/javascript')})
+            static.update({'/artifact-table.js':('artifact-table.js','text/javascript'),'/artifacts.js':('artifacts.js','text/javascript'),'/artifacts.css':('artifacts.css','text/css'),'/vendor/openui-bundle.min.js':('vendor/openui-bundle.min.js','text/javascript')})
             static.update({'/runtime-network.js':('runtime-network.js','text/javascript'),'/runtime-network.css':('runtime-network.css','text/css')})
             static.update({'/theme.css': ('theme.css', 'text/css'), '/docs/theme.css': ('theme.css', 'text/css')})
             static.update({'/control':('control.html','text/html'),'/control.html':('control.html','text/html'),'/control.js':('control.js','text/javascript'),'/control.css':('control.css','text/css'),'/activity.js':('activity.js','text/javascript'),'/activity.css':('activity.css','text/css'),'/dsh-state.js':('dsh-state.js','text/javascript')})

@@ -28,6 +28,19 @@ chaos --help
 
 `chaos project --help` 列出项目命令，`chaos project setup --help`、`chaos project ask --help` 等帮助可在工程外查看，不创建项目、不安装依赖或调用模型。完整目录包也可用 `./chaos --help` 查看入口。
 
+## 把一个实验保存到新目录
+
+0.159.0 起，执行 `quickstart [新目录] [--open] [--json]` 即可运行[函数演化实验](FEEDBACK.md#把观测变成函数)，无需连接模型或启动 IDE。以下命令各自建立一份实验。
+
+```sh
+./chaos quickstart --open
+./chaos quickstart lab-2 --json
+```
+
+- 目录包在工程内创建 `chaos-lab` 或指定的相对子目录。源码版 `./bin/chaos quickstart` 和安装版 `chaos quickstart` 默认从当前工作目录创建。上级目录须已存在，目标目录须为新目录。
+- `main.chaos`、`policy.chaos` 和 `index.html` 分别是入口、策略模块和离线报告。命令只执行内置示例。修改后用 `run` 执行保存的源码。
+- `--open` 尝试打开报告。`--json` 让成功时的标准输出只含一份 JSON，`path` 指向报告，`entry` 指向入口，`files` 列出源码。与 `--open` 同用时，`opened` 表示打开请求是否成功。进度写入标准错误。
+
 ## 浏览示例并导出页面
 
 从 0.158.0 起，三种入口共用同一套示例命令。下方使用目录包，源码版使用 `./bin/chaos`，已安装 CLI 使用 `chaos`。
@@ -42,11 +55,17 @@ chaos --help
 
 - `examples` 列出当前版本的精选示例和依赖。`--json` 按名称返回入口路径 `path`、说明 `title` 和可选依赖 `requires`。
 - `examples show 名称` 只打印入口源码。`run --example 名称` 从随包资源加载程序及其模块，不改动当前项目入口。名称与文件、`-c`、`--root` 互斥。
-- `report`、`page` 和 `slides` 分别生成报告、页面和演示。`evolve` 验证候选函数，`quantum` 模拟量子反馈，`memory` 观察短时记忆，`neural` 训练两层网络。这七项都能离线运行。`torch` 复现短片中的训练实验，需额外安装 PyTorch。
+- `report`、`page` 和 `slides` 分别生成报告、页面和演示。`evolve` 验证候选函数，`quantum` 模拟量子反馈，`memory` 观察短时记忆，`neural` 训练两层网络。这七项都能离线运行。`torch` 运行五轮训练实验，需额外安装 PyTorch。
 
 默认 `run` 打印最终结果 JSON。若程序直接返回一个页面、报告或演示，可加 `--html`，例如 `./chaos run my-page.chaos --html my-page.html`。成功后终端输出包含 `path`、`kind` 和 `hash` 的 JSON。导出的文件可离线交互，实时状态需在 IDE 中查看。
 
 输出目标须为已有目录中的新 `.html` 文件，不能写入 `.chaos/`、`.git/` 或覆盖现有文件。目录包使用相对于工程根目录的路径。`--html` 不能与 `--stream` 或 `--interactive` 同用。详见[生成式界面](GENERATIVE_UI.md)。
+
+## 检查目录包版本
+
+0.159.0 起，在目录包中运行 `./chaos update --check` 只查 GitHub 稳定版。运行 `./chaos update` 才会安装可用的新版本，旧启动器兼容命令为 `./chaos replace --latest`。要从已安装的 CLI 管理其他完整目录包，使用 `chaos project update --directory DIR --check`，安装时去掉 `--check`。
+
+全局 `chaos update` 管理独立服务的签名更新。首次升级旧目录包、断网安装和回退方法见[更新说明](UPDATES.md)。
 
 ## 先选项目，再选择配置
 

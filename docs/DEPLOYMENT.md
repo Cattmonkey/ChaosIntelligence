@@ -1,6 +1,8 @@
 # 环境检测、交互配置与自检
 
-解压完整项目包后，在包含 `chaos.py` 的目录执行 `./chaos setup`。系统检测当前操作系统、CPU 架构、Python 与活动运行环境，配置项目内依赖，实际运行语言自检，然后保存配置和检查记录。Windows PowerShell 将 `./chaos` 换成 `.\chaos.cmd`。项目包仍需要机器上已有 Python 3.9+，不包含操作系统安装器或 Python 本体。
+想先看一份能运行的代码？从 0.159.0 起，解压后执行 `./chaos quickstart --open` 即可在 `chaos-lab` 生成源码与离线报告。无需运行 `setup`，也不会更改部署偏好。无图形界面的机器省略 `--open` 即可。
+
+准备使用完整环境时，在包含 `chaos.py` 的目录执行 `./chaos setup`。系统检测当前操作系统、CPU 架构、Python 与活动运行环境，配置项目内依赖，实际运行语言自检，然后保存配置和检查记录。Windows PowerShell 将 `./chaos` 换成 `.\chaos.cmd`。项目包仍需要机器上已有 Python 3.9+，不包含操作系统安装器或 Python 本体。
 
 若升级时保留的是 0.153.0 之前的旧官方启动器，请使用 `setup --yes` 或 `setup --models` 进入新运行时的部署流程；这类旧入口的无参数 `setup` 仍执行原安装逻辑，`configure` 会提示使用 `setup --yes`。0.153.0 起发行的启动器支持 `setup`／`configure` 共用流程。
 
@@ -108,6 +110,8 @@ chaos project doctor --directory /absolute/path/my-project --json
 没有凭据、SDK 不可用或模型请求失败时，报告跳过／失败原因，已经通过的离线检查仍有效。模型建议不代替实际运行测试，也不自动检测账号模型目录。希望更新提供方模型目录时，按[模型连接](MODEL_CONFIGURATION.md)使用单独的检测操作。
 
 ## 迁移系统与验收
+
+在 0.159.0 或更新版本的完整目录包中，`./chaos update --check` 检查官方稳定版，`./chaos update` 下载并验证新版后切换环境。更早的包先按[更新说明](UPDATES.md)用本地 ZIP 替换。`setup` 准备依赖，`doctor` 检查本机运行条件，两者都不会替换语言版本。
 
 ```sh
 ./chaos doctor

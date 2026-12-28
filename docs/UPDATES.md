@@ -2,28 +2,40 @@
 
 目录包的日常入口为 `./chaos`，Windows PowerShell 使用 `.\chaos.cmd`；已安装 CLI 则使用 `chaos`。当前运行时需要 Python 3.9+，命令会自动寻找解释器。旧目录没有这两个入口时，将下文 `./chaos` 换成 `python3 chaos.py`（Windows 为 `py -3 chaos.py`）；换版保留原有根目录文件。
 
-目录项目可直接使用本地新包替换运行环境；独立服务继续使用已有的签名 feed 与托管更新器。先按当前交付方式选择，不混用它们的安装根与配置。
-
-| 当前方式 | 更新入口与边界 |
+| 交付方式 | 对应更新命令 |
 | --- | --- |
-| project ZIP／`chaos.py` 目录项目 | `./chaos replace NEW.zip`；保留本工程源码、配置和数据库，支持环境回退 |
+| 完整目录包 | `./chaos update` 在线安装稳定版，或 `./chaos replace NEW.zip` 使用本地完整包 |
 | SDK 嵌入／portable 包 | 由宿主选择新的完整导入根并重启，见[安装](INSTALLATION.md#作为完整包放进其他项目) |
-| 已启用托管安装的独立服务 | `chaos update` 的 feed／验签／空闲切换流程，保留原工作目录与业务数据 |
+| 已启用托管安装的独立服务 | 全局 `chaos update` 使用签名 feed、发布者公钥和空闲切换流程 |
 
 ## 目录项目：直接换新版
 
-在已有工程中首次安装使用 `./chaos install TARGET`，支持 replace 的 Chaos 项目直接使用 replace。旧项目若没有 replace 命令，可在解压后的新版包目录执行 `./chaos install /absolute/path/old-project`；对于不支持环境协议的历史启动器，只迁移与旧包完全一致的官方入口；已声明兼容协议的启动器保持原样。其余定制入口拒绝覆盖。回退到不具备环境管理命令的历史运行时后，可继续 run／IDE；再次升级仍从新版包执行 install。请从可信发布者取得完整 project ZIP 或 portable ZIP，先退出本项目的 IDE／后台程序，再在原工程执行：
+### 从 0.159.0 起在线更新
+
+在目录包内执行 `./chaos update --check`。它只获取 [GitHub 最新稳定版](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest)的发布信息，返回 `current`、`latest`、`available` 和发布页 `release`。若有新版，先退出本项目的 IDE 和程序，再执行以下命令。
 
 ```sh
-./chaos replace /absolute/path/Chaos-Project-New.zip
+./chaos update
 ./chaos status
-./chaos --version
-./chaos run
 ```
 
-同版本完整包可重新安装；比当前版本更旧的包会被拒绝，恢复上一环境使用 rollback。replace 不接受单个 Python 文件、wheel 或“只有改动文件”的补丁包。
+只有显式执行更新命令才会下载新版。本机版本与稳定版相同或高于稳定版时跳过下载。安装成功后 `action` 为 `updated`，`previousVersion` 为切换前的版本。目录包不会在启动或运行程序时自动轮询或安装新版。
 
-macOS／Linux 使用 `python3`，Windows 换为 `py -3`；所有方式均需要 Python 3.9+。replace 使用本地归档，不需要配置在线 feed，不自动下载新版或安装依赖。
+在线更新通过 HTTPS 从本项目的 GitHub Release 读取 `Chaos-Project.zip` 的大小与 SHA-256，下载后核对文件和版本标签。两者都来自 GitHub，信任范围包含该仓库及其发布权限。目录包不会启用独立服务的后台检查，也不会读取或更改托管服务的签名公钥。
+
+### 从旧版首次升级，或使用本地文件
+
+0.158.0 及更早的目录包先[下载完整目录包](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip)，在原工程中执行以下命令。已在本地取得可信 project ZIP 或 portable ZIP 时也可以使用此方式，无需联网。
+
+```sh
+./chaos replace "/absolute/path/Chaos-Project.zip"
+./chaos status
+```
+
+- 如果原工程没有 `replace`，在另一目录解压新版包，再从新版包执行 `./chaos install "/absolute/path/old-project"`。只有原版旧入口可以迁移，支持环境协议的启动器按原样保留。
+- 若升级后的旧启动器在 `update` 时提示需要独占锁，使用 `./chaos replace --latest`。这条命令与在线更新共用同一下载和验证流程。它要求**活动运行时**已支持 0.159.0 新命令。
+- 也可从新版已安装 CLI 执行 `chaos project update --directory DIR` 来更新一个完整目录包。只用 `project init` 创建的共享环境项目随宿主更新。
+- 本地完整包可重装同一版本。两种方式均拒绝降级。需要恢复上一环境时使用 `rollback`。
 
 替换遵循同一条完整环境路径：
 
