@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#080d1c">
 <meta name="description" content="Chaos 是一门智能体函数式编程语言。在同一程序中组合量子计算仿真、生物智能探索和神经网络训练，回放三个本地实验。">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MiA0MiI+PHJlY3Qgd2lkdGg9IjQyIiBoZWlnaHQ9IjQyIiByeD0iMTIiIGZpbGw9IiMwYTExMjYiLz48ZWxsaXBzZSBjeD0iMjEiIGN5PSIyMSIgcng9IjE5IiByeT0iOC41IiB0cmFuc2Zvcm09InJvdGF0ZSgtNDUgMjEgMjEpIiBmaWxsPSJub25lIiBzdHJva2U9IiM4MGY0ZmYiIHN0cm9rZS13aWR0aD0iMi40Ii8+PGVsbGlwc2UgY3g9IjIxIiBjeT0iMjEiIHJ4PSIxOSIgcnk9IjguNSIgdHJhbnNmb3JtPSJyb3RhdGUoNDUgMjEgMjEpIiBmaWxsPSJub25lIiBzdHJva2U9IiNjNWFjZmYiIHN0cm9rZS13aWR0aD0iMi40Ii8+PGNpcmNsZSByPSIzLjMiIGN4PSIyMSIgY3k9IjIxIiBmaWxsPSIjZmZiNzhlIi8+PC9zdmc+">
 <link rel="canonical" href="https://chaosl.starsatai.com/">
 <meta property="og:title" content="Chaos Intelligence · 智能体函数式编程语言">
 <meta property="og:description" content="从量子计算仿真、仿生记忆到神经网络训练，看看 Chaos 程序如何从实验结果中学习。">
@@ -381,11 +382,14 @@ figure .hint{margin:0 4px 0 15px}
 }
 @media(forced-colors:active){h1 em{color:CanvasText}}
 #report-open{display:flex;gap:10px;font-size:14px;min-height:44px;padding:0 18px;margin:0 0 20px}
-#report-dialog{color-scheme:light dark;background:#0e172b;border:1px solid #bacdff60;box-shadow:0 30px 90px #03062091;border-radius:22px;overflow:hidden;width:min(1100px,94vw);max-width:94vw;max-height:94dvh;padding:0}
-#report-dialog::backdrop{background:#070e1dcc;backdrop-filter:blur(9px)}
-#report-dialog .row{color:var(--ink);padding:10px 16px;justify-content:space-between;min-height:58px}
-#report-title{font-size:16px}
-#report-dialog iframe{display:block;border:none;width:100%;height:min(78vh,900px);height:min(78dvh,900px)}
+#report{color-scheme:light dark;background:#0e172b;border:1px solid #bacdff60;box-shadow:0 30px 90px #03062091;border-radius:22px;overflow:hidden;width:min(1100px,94vw);max-width:94vw;max-height:94dvh;padding:0}
+#report::backdrop{background:#070e1dcc;backdrop-filter:blur(9px)}
+#report .row{color:var(--ink);padding:10px 16px;justify-content:space-between;min-height:58px}
+#report-title{font-size:clamp(14px,3.7vw,16px)}
+#report-save{margin-left:auto;white-space:nowrap;cursor:pointer;font-size:13px}
+body:has(#report[open]){overflow:hidden}
+@media(max-width:370px){#report .row{padding:9px;gap:6px}}
+#report iframe{display:block;border:none;width:100%;height:min(78vh,900px);height:min(78dvh,900px)}
 </style>
 </head>
 <body id="top">
@@ -729,8 +733,8 @@ figure .hint{margin:0 4px 0 15px}
       </div>
     </div>
   </section>
-  <dialog id="report-dialog" aria-labelledby="report-title">
-    <div class="row"><h3 id="report-title">Chaos 导出报告 · 演示数据</h3><button id="report-close" class="control" aria-label="关闭报告" autofocus><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button></div>
+  <dialog id="report" aria-labelledby="report-title">
+    <div class="row"><h3 id="report-title">交互报告 · 演示数据</h3><a class="text-link" id="report-save" download="Chaos-Report.html">下载报告</a><button id="report-close" class="control" aria-label="关闭报告" autofocus><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></button></div>
     <iframe sandbox="allow-scripts" title="Chaos 程序生成的离线报告" loading="lazy" srcdoc="&lt;!doctype html&gt;&lt;html lang=&quot;en&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &amp;#x27;none&amp;#x27;; script-src &amp;#x27;sha256-nI465GX8CTrpgrDeQFEUT3uHxFUKej5xLFVVC+fIxNg=&amp;#x27;; style-src &amp;#x27;unsafe-inline&amp;#x27;; connect-src &amp;#x27;none&amp;#x27;; object-src &amp;#x27;none&amp;#x27;; base-uri &amp;#x27;none&amp;#x27;; form-action &amp;#x27;none&amp;#x27;&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&lt;title&gt;项目进展 · 从代码到报告&lt;/title&gt;&lt;style&gt;/* The IDE loads theme.css. This file is also embedded in portable HTML, so
    keep the document styles self-contained and leave syntax colors to the IDE. */
 #artifactPanel{padding:16px;overflow:auto;min-width:0;color:var(--text)}
@@ -956,8 +960,6 @@ figure .hint{margin:0 4px 0 15px}
 "use strict";
 const $ = id => document.getElementById(id);
 const all = selector => [...document.querySelectorAll(selector)];
-$('report-open').onclick=()=>$('report-dialog').showModal();
-$('report-close').onclick=()=>$('report-dialog').close();
 const tabs = all('[role="tab"]');
 tabs.forEach((tab,i) => {
   tab.addEventListener('click', () => {
@@ -976,6 +978,37 @@ tabs.forEach((tab,i) => {
     t.click();
   });
 });
+
+// Keep the exported report standalone, including for direct links and local files.
+const report=$('report');
+const reportTab=document.querySelector('[aria-controls="'+$('report-open').closest('article').id+'"]');
+function openReport(){
+  if(report.open)return;
+  reportTab.click();
+  if(!$('report-save').hasAttribute('href')){
+    const html=report.querySelector('iframe').srcdoc;
+    $('report-save').href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+  }
+  report.showModal();
+}
+function routeReport(){
+  if(location.hash==='#report')openReport();
+  else if(report.open)report.close();
+}
+$('report-open').onclick=()=>{
+  history.replaceState(null,'','#report');
+  openReport();
+};
+$('report-close').onclick=()=>report.close();
+report.addEventListener('close',()=>{
+  if(location.hash==='#report'){
+    history.replaceState(null,'','#language');
+    $('language').scrollIntoView({behavior:'instant'});
+    $('report-open').focus({preventScroll:true});
+  }
+});
+window.addEventListener('hashchange',routeReport);
+routeReport();
 
 // Browsers can block file: WebVTT siblings. A local copy keeps captions available offline.
 const movie = $('movie'), failure = $('film-fail');
