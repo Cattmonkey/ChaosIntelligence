@@ -559,7 +559,7 @@
       "path": "GPU_COMPUTE.md",
       "title": "GPU 与 Mac M 系列计算",
       "section": "语言与计算",
-      "description": "异步 Float32 函数映射、矩阵乘法、真实 MPS／CUDA 设备与明确 CPU 回退。"
+      "description": "Float32 映射与矩阵乘法、PyTorch 神经网络批量训练与多输出梯度，以及 CPU、MPS、CUDA 的选择。"
     },
     {
       "id": "gpu-metal",

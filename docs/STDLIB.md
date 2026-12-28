@@ -227,6 +227,7 @@ let point = Make(y=3, x=2);
 | `std/feedback` | `controller, frames, run, refine` |
 | [`std/bootstrap`](SELF_PROGRAMMING.md#核心编译器的自动自举) | `compile, run, rewrite` |
 | [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | `dense, predict, gradients, train` |
+| [`std/torch`](GPU_COMPUTE.md#用-pytorch-训练同一个模型) | `predict, gradients, train, batch, features, backward` |
 | `std/swarm` | `create, step, frames, run` |
 | `std/evolve` | `create, run` |
 | `std/generic` | `generic_eql, generic_eql_info, generic_function, generic_method, generic_remove, generic_methods, generic_info, generic_next_available` |
@@ -446,6 +447,10 @@ Set 支持 length、bool、contains、同步迭代和 `| & - ^ < <= > >=`，成�
 ## GPU 数值 Task
 
 `gpu_map(fn:Function,values:List,*,device="auto",compiler="tensor") -> Task` 将单参数 Number／Any 纯数值函数应用于有限数值列表，支持[受限局部控制流](GPU_CONTROL_FLOW.md)；`gpu_matmul(left:List,right:List,*,device="auto") -> Task` 执行矩形二维矩阵乘法；`gpu_devices() -> Task` 检测可用设备。完成值是普通 Record，数值结果包含 values、实际 device、backend、固定 float32 dtype 和 fallbackReason。auto 可明确 CPU 回退，gpu／mps／cuda 请求不可用时抛错。它们不自动改变普通 Int 的精度；规模、纯度与取消边界见[GPU 指南](GPU_COMPUTE.md)。
+
+`torch_dense(model, x, *, target=null, rate=null, batch=false, features=false, upstream=null, device="auto") -> Task` 是 `std/torch` 六个函数共用的计算入口。`batch=true` 时 `x` 为样本矩阵，`target` 可传一维目标列表。提供目标即求导，再指定正学习率则返回更新后的模型。CPU 和 GPU 都需要可选的 PyTorch。详见[结果字段与示例](GPU_COMPUTE.md#用-pytorch-训练同一个模型)。
+
+`features=true` 要求 `batch=true`，且不传 `target` 或 `rate`。此模式默认提取多维特征。只有此时可传入与输出同形的 `upstream` 矩阵来计算[自定义损失的梯度](GPU_COMPUTE.md#多输出网络与自定义损失)。该矩阵也计入每次任务 10000 个数的输入与参数总额度。
 
 ## GPU 编译证据
 

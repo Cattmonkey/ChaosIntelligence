@@ -110,6 +110,8 @@ let next = N.train(model, [1], 1, 0.5);
 
 模型是数值记录。可将 `next.model` 作为 `process_step` 的下一状态，保存模型和已读位置，恢复时用 `F.run` 的 `offset` 接续数据。状态仍受 Process 大小限制。此实现适合小型可复核网络。
 
+若每轮收到一批观测，可导入 `import "std/torch" as T;`，在异步转移函数中执行 `let next = await T.batch(ctx.state, inputs, targets = labels, rate = 0.1);`。用 `process_step(next.model, next.loss, done)` 保存新权重并报告更新前的平均损失。随后可以直接用 `N.predict` 读取这份模型，恢复预测的环境无需安装 PyTorch。参见[提取特征与批量训练](GPU_COMPUTE.md#用-pytorch-训练同一个模型)。
+
 ## 面向不同计算后端
 
 宿主用 `chaos.compute_backends.signal_tool` 接入定宽有限数字记录，用 `qiskit_tool` 注册事先批准的电路、兼容的 BackendV2 和总采样额度。两者复用 Registry、项目权限、取消和运行回执。分别授权 `signal.read` 和 `quantum.sample`。驱动调用可能阻塞，取消已提交的外部作业只会尽力尝试。示例没有启用云端服务。

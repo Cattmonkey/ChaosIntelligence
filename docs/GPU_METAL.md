@@ -94,4 +94,4 @@ python -m pip install 'chaos-intelligence[gpu]'
 python -m chaos run examples/gpu-metal.chaos
 ```
 
-随包脚本使用明确 CPU 路径，可在基础安装验证；页面第一个示例要求真实 MPS。旧 PyTorch 仍可运行既有 tensor 路径，基础 Python 3.9 保留 CPU 计算。CUDA 本版沿用 Tensor 后端，尚无 CUDA 代码生成或本机硬件验收；通用 GPU JIT、自动微分、完整张量库、AOT 与自研 GC 仍未实现。
+随包脚本使用明确 CPU 路径，可在基础安装验证。页面第一个示例要求真实 MPS。旧 PyTorch 仍可运行既有 tensor 路径，基础 Python 3.9 保留 CPU 映射与矩阵乘法。CUDA 本版沿用 Tensor 后端，尚无 CUDA 代码生成或本机硬件验收。[全连接网络的自动微分](GPU_COMPUTE.md#用-pytorch-训练同一个模型)由可选的 PyTorch 后端执行。Metal 编译器本身不生成梯度内核。通用 GPU JIT、完整张量库、AOT 与自研 GC 仍未实现。

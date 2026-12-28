@@ -8,6 +8,7 @@ Chaos 是图灵完备、语义自洽、可组合的智能体函数语言。用�
 
 | 能力 | 入口与合同 |
 | --- | --- |
+| 0.156.0 神经网络算子 | [std/torch](GPU_COMPUTE.md#用-pytorch-训练同一个模型) 与 std/neural 共享参数，支持特征提取、小批量训练和输入梯度。智能体可把更新后的模型保存在反馈状态中。 |
 | 0.155.0 核心编译与学习 | [一阶子集的自举](SELF_PROGRAMMING.md#核心编译器的自动自举)、[神经网络和模拟计算](FEEDBACK.md)、[抽象语义与 Lean 证明](SEMANTICS.md#可复核的图灵完备性证明) |
 | 计算与数据 | 一等函数、递归／互递归、闭包、let／var、尾调用、严格 Bool 条件、循环、模式、List／Tuple／Record／Set／HashMap、数值与契约，见[语言参考](LANGUAGE.md)及[组合契约](CONTRACTS.md) |
 | 对象与高阶组合 | C3 类、方法、描述符、运算与迭代协议、泛型函数、apply／partial／compose；函数形成时保留名称快照，已有 Cell 共享，见[高级编程](ADVANCED.md) |

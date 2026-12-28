@@ -575,7 +575,19 @@ class Analysis:
                 else:break
             for item in tail:
                 if item.kind=='id':self.colors[item.start]='type'
-        self.walk_block(node[3],local)
+        body = self.walk_block(node[3],local)
+        # A direct, single-call Task wrapper preserves the completion shape
+        # without inheriting the callee's native identity or privileges.
+        statements = node[3][1]
+        if (node[0] == 'fn' and node[2] == 'Task' and len(statements) == 1
+                and statements[0][0] == 'call' and body.type == 'Task'
+                and body.awaited_info is not None
+                and all(arg[0] in ('name','literal') or
+                        (arg[0] == 'keyword' and arg[2][0] in ('name','literal'))
+                        for arg in statements[0][2])):
+            for fn in (info, binding):
+                if fn is not None and fn.result_info is not None and fn.result_info.type == 'Task':
+                    fn.result_info = replace(fn.result_info, awaited=body.awaited, awaited_info=body.awaited_info)
         if node[0] in ('gen_fn','async_gen_fn'):
             yielded = self.generator_yield_info(node[3])
             info.result_info.yielded_info = yielded
@@ -1229,12 +1241,51 @@ class Analysis:
         # spawn returns the exact Task, including statically known completion
         # metadata. Dynamic argument expansion does not prove a particular Task.
         spec = spec_for(callee.builtin)
+        if spec is not None and spec.inference_rule == 'dense_task':
+            return self.dense_task(callee, nodes, infos)
         if spec is None or spec.inference_rule != 'same_task': return None
         if len(nodes) != 1 or nodes[0][0] in ('spread','kwspread'): return Info('Task')
         if nodes[0][0] == 'keyword' and nodes[0][1] != 'task': return Info('Task')
         value = infos[0]
         if value.type != 'Task': return Info('Task')
         return replace(value,kind='variable',detail='Task · spawn 保留任务完成类型')
+
+    def dense_task(self, callee, nodes, infos):
+        """Only narrow the optional native fields when the mode is known."""
+        task = self.return_info(callee)
+        if any(arg[0] in ('spread','kwspread') for arg in nodes):
+            return task
+        options = {arg[1]: (arg[2], value.type) for arg, value in zip(nodes, infos)
+                   if arg[0] == 'keyword'}
+        def flag(key):
+            if key not in options: return False
+            expr, _ = options[key]
+            return expr[1] if expr[0] == 'literal' and type(expr[1]) is bool else None
+        def present(key):
+            if key not in options: return False
+            typ = options[key][1]
+            return None if typ == 'Any' else typ != 'Null'
+
+        batch, features = flag('batch'), flag('features')
+        target, rate = present('target'), present('rate')
+        fields = dict(task.awaited_info.members)
+        if features is None: return task
+        if features:
+            for key in ('prediction','loss','model'): fields.pop(key)
+            if present('upstream') is False:
+                fields.pop('input')
+                fields.pop('layers')
+        else:
+            fields.pop('values')
+            if batch is not None:
+                typ = 'List' if batch else 'Number'
+                fields['prediction'] = replace(fields['prediction'],type=typ,detail='prediction: '+typ)
+            if target is False: fields.pop('loss')
+            if target is False or rate is False: fields.pop('model')
+            if target is False or rate is True:
+                fields.pop('input')
+                fields.pop('layers')
+        return replace(task, awaited_info=replace(task.awaited_info, members=fields))
 
     def walk_comprehension(self, node, env):
         # Binding order differs from textual order: projection uses all clauses,

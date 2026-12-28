@@ -8,6 +8,10 @@
     "expect": [0, 0.5, 1.0]
   },
   {
+    "id": "torch-cold",
+    "expect": ["created", "cancelled", 7]
+  },
+  {
     "id": "feedback-controller",
     "expect": [41, false, 42, 3, true]
   },

@@ -60,7 +60,7 @@ before 失败不能安装半段或运行该次 after；after 失败退役其真�
 
 图像帧上限128、图像创建计数上限1000、每图像成功安装组合段次数上限1000，另受既有捕获图、参数、深度、步数、时间和取消限制。复制工作使用当前运行的预算，不新建 evaluator／epoch，也不重置 steps。边界位置及硬错误优先级需要实际测试验收；没有性能证据则不声称提速。
 
-源码、结构 IR、Code、SDK 和 CLI 使用同一原生调用入口；IDE／analyze／format／编译报告不执行 receiver。公开目录新增两个全局原语和一个 Continuation callable 规范，当前为336个全局 Native／382项完整规范。336不等于全部公开成员或整个语言能力数量。
+源码、结构 IR、Code、SDK 和 CLI 使用同一原生调用入口；IDE／analyze／format／编译报告不执行 receiver。公开目录新增两个全局原语和一个 Continuation callable 规范，当前为337个全局 Native／383项完整规范。337不等于全部公开成员或整个语言能力数量。
 
 便携编译 artifact 继续保存和重验源码计划，不保存活 Continuation、Env、Cell、权限或 native 地址。加载含 continuation 程序的源码计划，仍在该次实际运行的 epoch 内创建新值；JSON 投影不授予跨请求调用权。没有新增可复用 continuation 的 HTTP 会话接口、跨重启活栈、AOT、独立 GC 或完整 Python／Lisp 生态承诺。
 
