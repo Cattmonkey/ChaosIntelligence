@@ -18,7 +18,7 @@
 
 1. [下载主分支 ZIP](https://github.com/Cattmonkey/ChaosIntelligence/archive/refs/heads/main.zip)，解压后双击 `showcase/index.html`。如果已经克隆仓库，可以直接打开它。GitHub 文件预览只显示 HTML 源码。
 2. 拖动玻璃环或切换洛伦兹轨迹。若浏览器不支持 WebGL 2，会直接显示轨迹。两种画面都支持暂停、双击复位，并尊重系统的减少动态效果设置。
-3. 在「编程示例」里选「生成报告」，点「体验交互报告」，再点表头排序。这份[实际导出的报告](../examples/showcase/live-report.chaos)使用演示数据。实时调用关系需要在运行程序的 IDE 中查看。
+3. 在「编程示例」里选「生成报告」，点[体验交互报告](https://chaosl.starsatai.com/#report)，再点表头排序。可下载独立 HTML 查看或打印。这份[实际导出的报告](../examples/showcase/live-report.chaos)使用演示数据。实时调用关系需要在运行程序的 IDE 中查看。
 4. 观看《第五次更新》，再点图中的第 4、5 轮。比较候选误差和保留误差，看看学习率何时减半。
 
 页面、视频与字幕可以离线使用，无需 Python、模型服务或密钥。单独拷贝时请把 `index.html`、`film.mp4`、`poster.jpg`、`film.zh.vtt` 放在同一目录。文档和源码的 GitHub 链接需要联网。
