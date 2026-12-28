@@ -29,6 +29,8 @@ setup 显式安装当前项目环境的依赖，需要可访问的 Python 包来
 
 示例在两条观测上训练最后一层，随后用纯 Chaos 函数复核预测。若没有安装 PyTorch，可直接运行 `./chaos .chaos/runtime/chaos/examples/learning-neural.chaos`。安装说明与自定义梯度示例见 `./chaos docs show gpu-compute`。
 
+若已安装 PyTorch，还可运行 `./chaos .chaos/runtime/chaos/examples/torch-controller.chaos`。程序联合训练卷积与 Transformer 编码层，比较更新前后的验证误差，并在候选模型退步时保留原权重。
+
 ## 在项目内重建核心编译器
 
 ```sh

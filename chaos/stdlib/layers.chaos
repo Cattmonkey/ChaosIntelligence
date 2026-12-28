@@ -1,0 +1,138 @@
+// Layers are ordinary records. std/torch checks all numeric values and shapes
+// again when it snapshots a model, including models restored from JSON.
+fn dimension(size: Int) {
+  if size < 1 || size > 256 { throw "Layer dimensions must be 1..256" } else { null }
+}
+
+fn matrix(weights: List, bias: List, inputs: Int, outputs: Int) {
+  dimension(inputs);
+  dimension(outputs);
+  if length(weights) != outputs || length(bias) != outputs {
+    throw "Layer output width mismatch"
+  } else { null };
+  for row in weights {
+    if type_of(row) != "List" || length(row) != inputs {
+      throw "Layer weight row width mismatch"
+    } else { null }
+  }
+}
+
+fn convolution(channels, kernel, stride, padding, activation) {
+  dimension(channels);
+  dimension(kernel);
+  dimension(stride);
+  if padding < 0 || padding >= kernel {
+    throw "Padding must be nonnegative and smaller than the kernel"
+  } else { null };
+  if !contains(["linear", "relu", "softsign"], activation) {
+    throw "Unknown convolution activation"
+  } else { null }
+}
+
+fn conv1d(channels: Int, kernel: Int, weights: List, bias: List, activation: String = "linear",
+          *, stride: Int = 1, padding: Int = 0) -> Record {
+  convolution(channels, kernel, stride, padding, activation);
+  matrix(weights, bias, channels * kernel, length(weights));
+  {kind: "conv1d", channels: channels, kernel: kernel, weights: weights, bias: bias,
+   activation: activation, stride: stride, padding: padding}
+}
+
+fn conv2d(channels: Int, height: Int, width: Int, kernel: Int, weights: List, bias: List,
+          activation: String = "linear", *, stride: Int = 1, padding: Int = 0) -> Record {
+  convolution(channels, kernel, stride, padding, activation);
+  dimension(height);
+  dimension(width);
+  dimension(channels * height * width);
+  if height + 2 * padding < kernel || width + 2 * padding < kernel {
+    throw "Convolution kernel exceeds padded input"
+  } else { null };
+  matrix(weights, bias, channels * kernel * kernel, length(weights));
+  {kind: "conv2d", channels: channels, height: height, width: width, kernel: kernel,
+   weights: weights, bias: bias, activation: activation, stride: stride, padding: padding}
+}
+
+fn check_heads(width, heads) {
+  dimension(width);
+  dimension(heads);
+  if width % heads != 0 { throw "Heads must divide token width" } else { null }
+}
+
+fn attention(width: Int, *, heads: Int = 1, causal: Bool = false) -> Record {
+  check_heads(width, heads);
+  {kind: "attention", width: width, heads: heads, causal: causal}
+}
+
+fn norm(width: Int, scale: List, bias: List, *, epsilon: Number = 0.00001) -> Record {
+  dimension(width);
+  if length(scale) != width || length(bias) != width || epsilon <= 0 {
+    throw "Layer norm requires one scale and bias per feature and positive epsilon"
+  } else { null };
+  {kind: "norm", width: width, scale: scale, bias: bias, epsilon: epsilon}
+}
+
+fn check_encoder(width, heads, hidden) {
+  check_heads(width, heads);
+  dimension(3 * width);
+  dimension(hidden);
+  // Four affine maps plus two learned normalizations.
+  if 4 * width * width + 2 * width * hidden + 9 * width + hidden > 10000 {
+    throw "Transformer exceeds 10000 parameters"
+  } else { null }
+}
+
+fn linear(layer, inputs, outputs) {
+  if length(keys(layer)) != 3 || layer.activation != "linear" {
+    throw "Transformer projections require linear dense layers"
+  } else { null };
+  matrix(layer.weights, layer.bias, inputs, outputs)
+}
+
+fn unit_norm(width) -> Record {
+  norm(width, [1 for i in range(width)], [0 for i in range(width)])
+}
+
+fn transformer(width: Int, qkv: Record, project: Record, expand: Record, reduce: Record,
+               *, heads: Int = 1, causal: Bool = false) -> Record {
+  let hidden = length(expand.weights);
+  check_encoder(width, heads, hidden);
+  linear(qkv, width, 3 * width);
+  linear(project, width, width);
+  linear(expand, width, hidden);
+  linear(reduce, hidden, width);
+  {kind: "transformer", width: width, heads: heads, causal: causal, qkv: qkv,
+   project: project, expand: expand, reduce: reduce,
+   norm1: unit_norm(width), norm2: unit_norm(width)}
+}
+
+fn encoder(width: Int, *, heads: Int = 1, hidden: Int = 0, causal: Bool = false,
+           seed: Int = 1) -> Record {
+  dimension(width);
+  let size = if hidden == 0 { 2 * width } else { hidden };
+  check_encoder(width, heads, size);
+  // Local Park-Miller (48271) stream, row-major Glorot uniform, zero biases.
+  // No ambient RNG state is read or changed.
+  var state = seed % 2147483646 + 1;
+  fn initialize(inputs, outputs) {
+    let bound = sqrt(6 / (inputs + outputs));
+    let factor = 2 * bound / 2147483647;
+    fn sample(i) {
+      state = (48271 * state) % 2147483647;
+      state * factor - bound
+    }
+    let columns = range(inputs);
+    {weights: [map(sample, columns) for j in range(outputs)],
+     bias: [0 for j in range(outputs)], activation: "linear"}
+  }
+  transformer(width, initialize(width, 3 * width), initialize(width, width),
+              initialize(width, size), initialize(size, width), heads = heads, causal = causal)
+}
+
+// Switch from channel-major convolution to token-major attention in the graph.
+fn transpose(rows: Int, columns: Int) -> Record {
+  dimension(rows);
+  dimension(columns);
+  dimension(rows * columns);
+  {kind: "transpose", rows: rows, columns: columns}
+}
+
+export {conv1d, conv2d, transpose, attention, norm, transformer, encoder};

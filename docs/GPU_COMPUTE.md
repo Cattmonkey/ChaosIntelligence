@@ -2,7 +2,7 @@
 
 0.61 将批量数值计算接入语言内置函数和原有 Task 调度器。可选 PyTorch 后端使用 Apple Silicon 的 MPS／Metal GPU，或可用的 CUDA 设备；结果报告真实设备。普通函数可作为批量计算输入，普通异步函数可进一步成为 AgentTool 或 Team 角色。源码、Program、SDK、HTTP、CLI 与 IDE 使用相同接口。
 
-`gpu_map` 可选择[融合 Metal 编译](GPU_METAL.md)，支持[受限的局部状态与控制流](GPU_CONTROL_FLOW.md)。`std/torch` 使用 PyTorch 算子执行全连接网络的前向计算和自动微分。求导范围限于这些网络。小批量计算可能受传输及调度开销影响，建议用实际数据对照 CPU 耗时。
+`gpu_map` 可选择[融合 Metal 编译](GPU_METAL.md)，支持[受限的局部状态与控制流](GPU_CONTROL_FLOW.md)。`std/torch` 可对全连接层、[卷积与 Transformer](#卷积与-transformer) 组成的网络执行前向计算和自动微分。小批量计算可能受传输及调度开销影响，建议用实际数据对照 CPU 耗时。
 
 ## 批量函数与矩阵
 
@@ -55,13 +55,14 @@ let result = await task;
 python3 -m pip install -e '.[gpu]'
 ./bin/chaos examples/gpu-compute.chaos
 ./bin/chaos examples/torch-neural.chaos
+./bin/chaos examples/torch-layers.chaos
 ```
 
 从 wheel 安装时在[本地包路径](INSTALLATION.md)后附加 `[gpu]`。如已指定 `CHAOS_PYTHON`，请为该解释器安装依赖。Mac 使用包含 MPS 支持的 PyTorch，CUDA 环境须安装与设备和驱动匹配的 PyTorch 发行包。见 [PyTorch 安装入口](https://pytorch.org/get-started/locally/)。
 
 MPS 通过 Metal 执行设备运算。[MPS 后端说明](https://docs.pytorch.org/docs/2.14/notes/mps.html) CUDA 的设备工作异步入队；返回及清理需要同步。[CUDA 执行说明](https://docs.pytorch.org/docs/2.14/notes/cuda.html#asynchronous-execution)
 
-本版已在 macOS arm64、Python 3.13、PyTorch 2.14 上验收真实 MPS 映射、矩阵乘法、全连接网络前向计算、梯度与训练，并确认返回 `mps:0`。CUDA 选择与清理适配路径经过测试。本机没有 CUDA 硬件，尚未完成 CUDA 硬件验收。
+本版已在 macOS arm64、Python 3.13、PyTorch 2.14 上验收真实 MPS 映射、矩阵乘法、全连接和卷积网络训练。Transformer 的输出、输入梯度和各组参数梯度在 CPU 与 MPS 上均与双精度 [TransformerEncoderLayer](https://docs.pytorch.org/docs/2.14/generated/torch.nn.TransformerEncoderLayer.html) 参考计算做过容差对照。CUDA 选择与清理适配路径经过测试。本机没有 CUDA 硬件，尚未完成 CUDA 硬件验收。
 
 ## 用 PyTorch 训练同一个模型
 
@@ -94,13 +95,13 @@ let step = await T.batch(model, [[-1], [1]], targets = [-1, 1], rate = 1);
 | 调用（均可传 `device`） | 完成值中的计算结果 |
 | --- | --- |
 | `T.predict(model, x)` | 单样本预测 `prediction` |
-| `T.gradients(model, x, target)` | `prediction`、`loss`、每层权重与偏置的梯度 `layers`、输入梯度 `input` |
+| `T.gradients(model, x, target)` | `prediction`、`loss`、各层参数梯度 `layers`、输入梯度 `input` |
 | `T.train(model, x, target, rate)` | 更新前的 `prediction`、`loss` 和梯度下降一步后的 `model` |
 | `T.batch(model, inputs)` | 每行一个样本，`prediction` 为一维列表。传 `targets` 列表时返回梯度模式的字段，`input` 与输入矩阵同形。再传正学习率 `rate` 则返回训练模式的字段 |
 | `T.features(model, inputs)` | 每行一个样本，`values` 为二维特征矩阵。允许末层有多个输出 |
 | `T.backward(model, inputs, upstream)` | 批量前向结果 `values`、输入梯度 `input`、各层参数梯度 `layers`。`upstream` 为调用方提供的输出梯度矩阵 |
 
-每层用 [linear](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.linear.html) 计算 `X Wᵀ + b`，激活支持 `linear`、`relu`、`softsign`。`softsign` 前向使用 PyTorch 算子，反向使用 `std/neural` 的导数公式，将传入的梯度连续两次除以 `1 + abs(x)`。这样可以避免激活趋于饱和时两个近似值相减丢失精度。
+全连接层用 [linear](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.linear.html) 计算 `X Wᵀ + b`，激活支持 `linear`、`relu`、`softsign`。`softsign` 前向使用 PyTorch 算子，反向使用 `std/neural` 的导数公式，将传入的梯度连续两次除以 `1 + abs(x)`。这样可以避免激活趋于饱和时两个近似值相减丢失精度。
 
 `predict`、`gradients`、`train` 和 `batch` 要求每个样本输出一个数。`T.batch` 的批损失是 `mean((prediction - target)² / 2)`。[autograd.grad](https://docs.pytorch.org/docs/stable/generated/torch.autograd.grad.html) 对整个平均损失求导，因此每行的输入梯度也已除以样本数。
 
@@ -124,7 +125,7 @@ let g = await T.backward(model, xs, upstream);
 
 结果为 `[7.5, [[3], [6]], [[5], [-10]]]`。`inputs` 和 `upstream` 都是二维列表，`upstream` 必须与 `values` 同形。反向计算把 `upstream` 视为常量，求所有对应元素乘积之和 `sum(values * upstream)` 对输入和参数的梯度。若损失取批平均，请先将 `upstream` 各项除以批大小，函数不会自动执行这一步。
 
-每个任务接受 1 至 32 层，批大小和各层输入、输出宽度均为 1 至 256。权重、偏置、输入、目标和 `upstream` 合计最多 10000 个有限 Float32 数，特征输出最多 10000 个数。任务完成后只返回数值和记录，不保留设备张量或计算图。
+每个任务接受 1 至 32 层，批大小和各层展平后的输入、输出宽度均为 1 至 256。所有模型参数、输入、目标和 `upstream` 合计最多 10000 个有限 Float32 数，特征输出最多 10000 个数。任务完成后只返回数值和记录，不保留设备张量或计算图。
 
 ## 精度、纯度与规模
 
@@ -133,6 +134,57 @@ let g = await T.backward(model, xs, upstream);
 映射函数必须由当前 Evaluator 拥有，是一个简单位置参数、参数与返回为 Number／Any 的同步普通 Function，函数体可为既有纯表达式 IR1，或局部状态和控制流 IR2。支持参数、有限数常量、一元正负及 `+`、`-`、`*`；0.63 增加严格 Bool 比较／短路、let／var／赋值、if、while、字面量 for、break／continue／提前 return。分析实际 AST 及卫生绑定，不识别函数名称或提示词。Int 契约、自由变量、用户协议、调用、工具、模型、生成器和异步函数作为映射内核都会被拒绝；它们可以在外层语言函数中组合。类型与设备预算见[控制流指南](GPU_CONTROL_FLOW.md)。
 
 函数最多 128 个节点、深度 64；单次输入和输出各最多 10000 个有限数；矩阵各维最多 256 且结果最多 10000 个数。每个求值周期最多创建 64 个计算 Task。创建时校验和复制数据，并捕获不可变数值 IR；修改原 List 或函数 AST 不会改变已创建的任务。
+
+## 卷积与 Transformer
+
+运行 `./bin/chaos examples/torch-layers.chaos`，让网络从三次传感器读数中学习上升和下降趋势。[完整示例](../examples/torch-layers.chaos)把一维卷积和全连接层一起训练。卷积核从 `[-0.5, 0.5]` 更新为 `[-0.625, 0.625]`，批损失从 `0.125` 降至约 `0.02393`。对未参与训练的 `[0, 0, 2]`，预测为 `0.78125`。
+
+`import "std/layers" as L;` 提供以下构造函数。返回的层是普通记录，可与 `N.dense` 组成同一个列表，交给 `std/torch` 预测、求导或训练。含扩展层的模型需要 PyTorch，纯 Chaos 的 `N.predict` 仅适用于全连接网络。
+
+| 构造函数 | 每个样本的布局与参数 |
+| --- | --- |
+| `L.conv1d(channels, kernel, weights, bias, activation="linear", *, stride=1, padding=0)` | 按通道依次放入每条序列，布局为 `[通道, 长度]`。每行权重对应一个输出通道，长度为 `channels × kernel`。 |
+| `L.conv2d(channels, height, width, kernel, weights, bias, activation="linear", *, stride=1, padding=0)` | 布局为 `[通道, 高, 宽]`。卷积核为正方形，每行权重长度为 `channels × kernel²`。 |
+| `L.transpose(rows, columns)` | 把每行的 `rows × columns` 矩阵转为 `columns × rows`，再按行展平。此层无可学习参数，反向传播执行逆转置。 |
+| `L.norm(width, scale, bias, *, epsilon=0.00001)` | 每组连续 `width` 个值独立进行层归一化，`scale` 和 `bias` 各含 `width` 个可学习参数。 |
+| `L.attention(width, *, heads=1, causal=false)` | 直接用输入作为查询、键和值，按头执行缩放点积自注意力。输出与输入同形，无可学习参数。 |
+| `L.encoder(width, *, heads=1, hidden=0, causal=false, seed=1)` | 用种子初始化一个可训练的 Transformer 编码块。`hidden=0` 时前馈隐藏宽度为 `2 × width`。 |
+| `L.transformer(width, qkv, project, expand, reduce, *, heads=1, causal=false)` | 手动指定编码块的四个线性 `N.dense` 层。设特征宽度为 W，前馈隐藏宽度为 H，依次为 W→3W、W→W、W→H、H→W。 |
+
+**每行是一个展平样本。** 卷积按通道输出，`bias` 每个输出通道一个值。[二维卷积](https://docs.pytorch.org/docs/2.14/generated/torch.nn.functional.conv2d.html)的每行权重按输入通道、核行、核列排列。步长 `stride` 为 1 至 256 的整数，填充满足 `0 ≤ padding < kernel`。长度、高或宽为 D 的轴经过卷积后尺寸为 `floor((D + 2 × padding − kernel) / stride) + 1`。
+
+注意力与编码块按 `[位置, width]` 解释每行，`width` 必须能被 `heads` 整除。例如卷积输出两个通道、每个通道三个位置，接上 `L.transpose(2, 3)` 和 `L.encoder(2)` 就能在同一计算图里把通道作为特征，按位置计算注意力并反向传播。
+
+下面同一行中的三个位置各有两个特征。`causal=true` 让每个位置只能看到自己和之前的位置。改变最后一对数值时，输出的前四个值保持不变。
+
+```chaos
+import "std/layers" as L;
+import "std/torch" as T;
+let model = [L.encoder(2, causal = true, seed = 7)];
+let result = await T.features(model, [[1, 0, 0, 1, 1, 1], [1, 0, 0, 1, 3, 4]]);
+map(fn(row) { take(4, row) }, result.values)
+```
+
+编码块在[缩放点积注意力](https://docs.pytorch.org/docs/2.14/generated/torch.nn.functional.scaled_dot_product_attention.html)和 GELU 前馈网络之前分别做归一化，每段都有残差连接。`norm1`、`norm2` 的缩放初始为 1，偏置初始为 0。没有 dropout 或自动位置编码。每个任务累加所有注意力层的 `批大小 × heads × 位置数²`，以及所有编码块的 `批大小 × 位置数 × hidden`，两项分别最多为 1048576。初始化权重也消耗语言执行步数，先用较小的 `width` 和 `hidden` 试运行。
+
+`T.backward` 的 `layers` 与模型逐层对应。卷积层返回 `weights` 和 `bias`，归一化层返回 `scale` 和 `bias`，无参数的 `L.attention` 和 `L.transpose` 返回 `{}`。编码块的参数按名称分组，例如 `g.layers[0].qkv.weights`。训练返回的 `model` 保留层的配置，可作为下一轮[反馈状态](FEEDBACK.md#在反馈循环中训练神经网络)。
+
+### 让反馈程序决定是否采用新参数
+
+运行 `./bin/chaos examples/torch-controller.chaos`。[这个程序](../examples/torch-controller.chaos)把卷积、转置、因果编码块和全连接读出放在同一个模型中。每轮先用两条模拟读数训练，再用另两条验证读数比较均方误差。误差下降时才保留候选模型，否则保留原模型、将学习率减半。最后用一条未参与更新或选择的读数做预测。
+
+示例的五轮运行中有两轮被采用，验证均方误差从 1 降至约 0.04186。这是两条验证序列上的结果，实际任务需要独立的数据和评价标准。
+
+初始化和任务创建可离线检查。相同结构和种子生成相同的初始参数。运行以下代码只创建任务，随后取消，无需安装 PyTorch。
+
+```chaos example=layers-cold
+import "std/layers" as L;
+import "std/torch" as T;
+let layer = L.encoder(2, causal = true, seed = 7);
+let task = T.features([layer], [[1, 0, 0, 1]]);
+cancel(task);
+[layer.kind, length(layer.qkv.weights), task_info(task).state]
+```
 
 ## 智能体函数与取消
 

@@ -4,8 +4,6 @@ Only bounded, immutable arithmetic IR, layer descriptors and copied numeric
 tuples reach workers.
 This module imports no Torch package while creating or analyzing language code.
 """
-import math
-import struct
 import sys
 import threading
 from contextlib import contextmanager
@@ -13,30 +11,17 @@ from functools import partial
 
 from .language import Function, LanguageError, ResourceLimit, Node
 from . import gpu_ir
+from .gpu_data import MAX_ELEMENTS, _error, _float32, _matrix, _vector
+from .neural_plan import compile_layers
 
-MAX_NODES, MAX_ELEMENTS, MAX_DIMENSION, MAX_OPERATIONS = 128, 10000, 256, 64
-MAX_DENSE_LAYERS = 32
+MAX_NODES, MAX_OPERATIONS = 128, 64
 _DEVICE_LOCKS = {'mps':threading.Lock(), 'cuda':threading.Lock()}
-
-
-def _error(message):
-    return LanguageError(message,code='gpu_error')
 
 
 def _check(cancel_event):
     if cancel_event.is_set():
         from .suspension import TaskCancelled
         raise TaskCancelled('GPU 计算任务已取消',_cancel_event=cancel_event)
-
-
-def _float32(value):
-    if type(value) not in (int,float): raise _error('Float32 输入需要有限 Number，不能为 Bool 或对象')
-    try:
-        result=struct.unpack('!f',struct.pack('!f',value))[0]
-    except (OverflowError,struct.error):
-        raise _error('数值超出有限 Float32 范围') from None
-    if not math.isfinite(result): raise _error('Float32 输入和输出必须有限')
-    return result
 
 
 def _device(device):
@@ -103,32 +88,6 @@ def _lower(evaluator,function):
         except ValueError as error:raise _error(str(error)) from None
 
 
-def _vector(evaluator,values):
-    if type(values) is not list or len(values)>MAX_ELEMENTS:raise _error('gpu_map values 需要至多 10000 项 List')
-    result=[]
-    for value in values:
-        evaluator.tick();result.append(_float32(value))
-    return tuple(result)
-
-
-def _matrix(evaluator,values):
-    if type(values) is not list or not values or len(values)>MAX_DIMENSION:
-        raise _error('矩阵需要 1–256 行的非空二维 List')
-    width=None;result=[];count=0
-    for row in values:
-        evaluator.tick()
-        if type(row) is not list or not row or len(row)>MAX_DIMENSION:
-            raise _error('矩阵每行需要 1–256 个数值')
-        if width is None:width=len(row)
-        if width!=len(row):raise _error('矩阵必须为矩形')
-        count+=len(row)
-        if count>MAX_ELEMENTS:raise _error('矩阵元素超过 10000')
-        copied=[]
-        for value in row:evaluator.tick();copied.append(_float32(value))
-        result.append(tuple(copied))
-    return tuple(result)
-
-
 def _operation(payload,kernel_info=None):
     from .suspension import CHECKPOINT,Effect
     yield CHECKPOINT
@@ -191,7 +150,7 @@ def gpu_devices(evaluator):
 
 def torch_dense(evaluator, model, x, *, target=None, rate=None, batch=False,
                 features=False, upstream=None, device='auto'):
-    """Snapshot plain std/neural data before admitting a cold compute Task."""
+    """Snapshot a network of dense and structured layers before admitting a cold compute Task."""
     selected = _device(device)
     if type(batch) is not bool or type(features) is not bool:
         raise _error('batch 和 features 需要 Bool')
@@ -199,8 +158,6 @@ def torch_dense(evaluator, model, x, *, target=None, rate=None, batch=False,
         raise _error('特征提取需要批量输入，不能指定目标或学习率')
     if upstream is not None and not features:
         raise _error('upstream 仅用于特征矩阵的反向计算')
-    if type(model) is not list or not 1 <= len(model) <= MAX_DENSE_LAYERS:
-        raise _error(f'神经网络需要 1–{MAX_DENSE_LAYERS} 层')
     inputs = _matrix(evaluator, x if batch else [x])
     targets = None
     if target is not None:
@@ -213,25 +170,7 @@ def torch_dense(evaluator, model, x, *, target=None, rate=None, batch=False,
         if targets is None or rate <= 0:
             raise _error('训练需要目标和正数学习率')
 
-    width = len(inputs[0])
-    # Also bounds the total multiply-adds by MAX_ELEMENTS * batch size.
-    count = len(inputs) * width + (len(targets) if targets else 0)
-    layers = []
-    for layer in model:
-        if type(layer) is not dict or len(layer) != 3 or layer.keys() != {'weights','bias','activation'}:
-            raise _error('每层需要且仅包含 weights、bias 和 activation')
-        activation = layer['activation']
-        if type(activation) is not str or activation not in ('linear','relu','softsign'):
-            raise _error('未知神经网络激活函数，支持 linear、relu 和 softsign')
-        weights = _matrix(evaluator, layer['weights'])
-        bias = layer['bias']
-        if len(weights[0]) != width or type(bias) is not list or len(bias) != len(weights):
-            raise _error('神经网络输入、权重和偏置维度不匹配')
-        count += len(weights) * (width + 1)
-        if count > MAX_ELEMENTS:
-            raise _error(f'神经网络参数、输入和目标总数超过 {MAX_ELEMENTS}')
-        layers.append((weights, _vector(evaluator, bias), activation))
-        width = len(weights)
+    layers, width, count = compile_layers(evaluator, model, len(inputs), len(inputs[0]), targets is not None)
     if not features and width != 1:
         raise _error('预测和训练需要标量输出，多维特征请用 std/torch.features')
     if len(inputs) * width > MAX_ELEMENTS:
@@ -242,7 +181,7 @@ def torch_dense(evaluator, model, x, *, target=None, rate=None, batch=False,
             raise _error('上游梯度与特征矩阵的维度不匹配')
         if count + len(inputs) * width > MAX_ELEMENTS:
             raise _error(f'神经网络参数、输入和上游梯度总数超过 {MAX_ELEMENTS}')
-    return _task(evaluator, {'operation': 'dense', 'device': selected, 'layers': tuple(layers),
+    return _task(evaluator, {'operation': 'dense', 'device': selected, 'layers': layers,
                              'inputs': inputs, 'targets': targets, 'rate': rate,
                              'batch': batch, 'features': features, 'upstream': upstream})
 

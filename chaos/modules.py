@@ -25,6 +25,7 @@ STDLIB = {
     'std/feedback': resources.files('chaos').joinpath('stdlib/feedback.chaos').read_text(encoding='utf-8'),
     'std/bootstrap': resources.files('chaos').joinpath('stdlib/bootstrap.chaos').read_text(encoding='utf-8'),
     'std/neural': resources.files('chaos').joinpath('stdlib/neural.chaos').read_text(encoding='utf-8'),
+    'std/layers': resources.files('chaos').joinpath('stdlib/layers.chaos').read_text(encoding='utf-8'),
     'std/torch': resources.files('chaos').joinpath('stdlib/torch.chaos').read_text(encoding='utf-8'),
     'std/context': """
 fn completed_close(value) {

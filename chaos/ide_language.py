@@ -576,6 +576,16 @@ class Analysis:
             for item in tail:
                 if item.kind=='id':self.colors[item.start]='type'
         body = self.walk_block(node[3],local)
+        # Factory bodies in the sealed layer libraries end in literal records
+        # or calls to earlier factories. Carry data hints only. A hint never
+        # transfers a native callable, an exact-shape proof or a declaration.
+        if (self.file in ('std/layers', 'std/neural') and node[0] == 'fn'
+                and node[2] == 'Record' and body.type == 'Record' and body.members):
+            members = {key: Info(value.type, 'property', key + ': ' + value.type, members=value.members)
+                       for key, value in body.members.items()}
+            for fn in (info, binding):
+                if fn is not None:
+                    fn.result_info = Info('Record', members=members)
         # A direct, single-call Task wrapper preserves the completion shape
         # without inheriting the callee's native identity or privileges.
         statements = node[3][1]

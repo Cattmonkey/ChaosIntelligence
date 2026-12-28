@@ -525,7 +525,7 @@ _SPECS = _CORE_GLOBAL_SPECS + _CALLABLE_VALUE_SPECS + _CONTRACT_SPECS + _HASH_SP
                P('upstream','List | Null',mode='keyword_only',optional=True,default_display='null'),
                P('device','String',mode='keyword_only',optional=True,default_display='"auto"')),
                'Task',awaited_type='Record',awaited_shape='TorchDenseResult',inference_rule='dense_task',
-               summary='std/torch 的冷计算任务。用 PyTorch 对 std/neural 模型执行 Float32 预测、批量特征提取、向量反向传播、均值损失求导或一步 SGD，按值返回结果和实际设备。'),
+               summary='std/torch 的冷计算任务。用 PyTorch 执行全连接、卷积、注意力和 Transformer 层的 Float32 预测、特征提取、反向传播或一步 SGD，按值返回结果和实际设备。'),
     NativeSpec('program_link',(P('definition','Record'),P('libraries','Record')),'Program',summary='把原四字段定义与挂载的 owned Program 合并为新闭合程序；保留源码和方言，只校验不初始化，不获得来源或权限'),
     NativeSpec('module_from',(P('program','Program'),P('bindings','Record',optional=True,default_display='{}')),'Record',summary='在原调度器初始化封闭Program模块；显式保留活值绑定，每次独立模块缓存并返回真实导出值'),
     NativeSpec('code_from',(P('source','Any'),),'Code',inference_rule='code_value',summary='以共享源码/程序IR构造不可变代码；纯宏展开，不运行默认值或函数体'),

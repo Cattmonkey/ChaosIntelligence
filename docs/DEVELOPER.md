@@ -467,6 +467,14 @@ Context 的生命周期事件与表达式跟踪需求需区分；普通平台调
 
 Task 的私有 compute_operation 将新建冷操作纳入 await ownership 和录制范围；已 spawn 的借用 Task 不被等待者自动取消。每周期创建额度、可取消的设备锁、取消后同步清理和有限输出校验应共同测试；不要通过全局 Torch 设置、empty_cache 或 GC 设置改变其他程序。CPU/MPS/CUDA 非逐位浮点等价，矩阵按公开样本容差验收。共享 NativeSpec 定义参数及 awaited 记录字段，IDE、无界面 API 和函数工具共用这些合同。见[GPU 指南](GPU_COMPUTE.md)。
 
+### 扩展神经网络层
+
+`std/layers` 的构造函数只生成普通数据。`std/torch` 的六种调用都经 `torch_dense` 准入。`gpu_data.py` 负责有限 Float32 复制，`neural_plan.py` 在调度前从原始记录校验字段、形状、参数总量及注意力和前馈空间。每层被转换为不可变具名元组。来自持久状态的参数与新构造的参数使用相同的检查。
+
+`torch_ops.py` 沿固定的字段顺序把参数转换为设备张量，同一顺序把梯度或更新后的参数还原为记录。添加层时，数值参数以普通元组存放，嵌套层用具名元组，元数据只用标量。只把这些计划交给计算线程。神经网络层不能在计算线程中调用语言函数。每个任务的图在返回数据后释放。
+
+验收使用 `tests/test_torch_layers.py` 中的独立差分与手算结果，并通过 `tests/test_transformer.py` 对照 PyTorch 编码层的输出、输入梯度及参数更新。设备间比较采用容差。示例和资源预算见[卷积与 Transformer](GPU_COMPUTE.md#卷积与-transformer)。
+
 ## 隔离 Metal 编译进程
 
 0.62 将 gpu_map 的纯算术 IR 编译为固定 SSA Metal 源码；参数名和常量不会拼接为用户脚本。gpu_metal.py 是可信固定入口，只通过有界 JSON 接收 IR 与数值，无 Evaluator、Env、Task 或提供方凭据。每请求子进程编译、派发、同步、退出；parent 原效果 worker 串行化 MPS 生命周期，取消排空并回收子进程。worker 返回内部纯数据证据，由原 AST 调度线程提交，语言 await 仍得到原五字段结果。源码／IR 哈希用于身份，不表示编译缓存；没有跨请求 Shader 缓存。具体故障和超时边界见[Metal 指南](GPU_METAL.md)。

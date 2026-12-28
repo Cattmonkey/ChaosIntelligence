@@ -227,6 +227,7 @@ let point = Make(y=3, x=2);
 | `std/feedback` | `controller, frames, run, refine` |
 | [`std/bootstrap`](SELF_PROGRAMMING.md#核心编译器的自动自举) | `compile, run, rewrite` |
 | [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | `dense, predict, gradients, train` |
+| [`std/layers`](GPU_COMPUTE.md#卷积与-transformer) | `conv1d, conv2d, transpose, attention, norm, transformer, encoder` |
 | [`std/torch`](GPU_COMPUTE.md#用-pytorch-训练同一个模型) | `predict, gradients, train, batch, features, backward` |
 | `std/swarm` | `create, step, frames, run` |
 | `std/evolve` | `create, run` |
@@ -451,6 +452,8 @@ Set 支持 length、bool、contains、同步迭代和 `| & - ^ < <= > >=`，成�
 `torch_dense(model, x, *, target=null, rate=null, batch=false, features=false, upstream=null, device="auto") -> Task` 是 `std/torch` 六个函数共用的计算入口。`batch=true` 时 `x` 为样本矩阵，`target` 可传一维目标列表。提供目标即求导，再指定正学习率则返回更新后的模型。CPU 和 GPU 都需要可选的 PyTorch。详见[结果字段与示例](GPU_COMPUTE.md#用-pytorch-训练同一个模型)。
 
 `features=true` 要求 `batch=true`，且不传 `target` 或 `rate`。此模式默认提取多维特征。只有此时可传入与输出同形的 `upstream` 矩阵来计算[自定义损失的梯度](GPU_COMPUTE.md#多输出网络与自定义损失)。该矩阵也计入每次任务 10000 个数的输入与参数总额度。
+
+`std/layers` 构造卷积、注意力、层归一化和 Transformer 编码块的参数记录。可将它们与 `std/neural.dense` 放在同一列表，交给 `std/torch` 计算。纯 Chaos 的 `std/neural.predict`、`gradients` 和 `train` 仅接受全连接网络。详见[各层签名和数据布局](GPU_COMPUTE.md#卷积与-transformer)。
 
 ## GPU 编译证据
 
