@@ -1,0 +1,97 @@
+"""Discover the same curated entry points from a checkout or installed runtime."""
+import argparse
+import json
+from pathlib import Path
+import sys
+from typing import NamedTuple
+
+from .resources import resource_directory
+
+
+class Example(NamedTuple):
+    path: str
+    title: str
+    requires: str = ''
+
+
+EXAMPLES = {
+    'report': Example('showcase/live-report.chaos', '交互报告 · 分组汇总与任务明细'),
+    'evolve': Example('learning-core/main.chaos', '函数演化 · 测试候选并选择版本'),
+    'quantum': Example('feedback/bell.chaos', '量子模拟 · 两比特测量与反馈'),
+    'memory': Example('feedback/reservoir.chaos', '短时记忆 · 观察输入如何随时间衰减'),
+    'neural': Example('learning-neural.chaos', '神经网络 · 对比一次学习前后的输出'),
+    'page': Example('ui-page.chaos', '页面 · 组合标题和正文'),
+    'slides': Example('ui-slides.chaos', '演示 · 自动翻页'),
+    'torch': Example('torch-controller.chaos', '神经网络 · 复现短片中的五轮实验', 'PyTorch'),
+}
+
+
+def example_path(name):
+    # Never resolve user-supplied names as paths or search the working directory.
+    return resource_directory('examples') / EXAMPLES[name].path
+
+
+def main(argv, *, launcher='chaos'):
+    parser = argparse.ArgumentParser(prog='chaos examples', description=__doc__)
+    parser.add_argument('action', nargs='?', choices=('list', 'show'), default='list')
+    parser.add_argument('name', nargs='?', choices=EXAMPLES)
+    parser.add_argument('--json', action='store_true', help='Machine-readable catalog')
+    args = parser.parse_args(argv)
+    if args.action == 'show':
+        if not args.name or args.json:
+            parser.error('usage: chaos examples show NAME')
+        try:
+            print(example_path(args.name).read_text(encoding='utf-8'), end='')
+        except OSError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+    elif args.name:
+        parser.error('use chaos examples show NAME to read the entry file')
+    elif args.json:
+        print(json.dumps({name: item._asdict() for name, item in EXAMPLES.items()}, ensure_ascii=False))
+    else:
+        for name, item in EXAMPLES.items():
+            requires = '  [' + item.requires + ']' if item.requires else ''
+            print(f'  {name:9} {item.title}{requires}')
+        print(f'\n  {launcher} examples show report\n  {launcher} run --example report --html report.html')
+    return 0
+
+
+def add_run_options(parser):
+    parser.add_argument('--example', choices=EXAMPLES, help='Run a bundled example by name')
+    parser.add_argument('--html', metavar='NEW.html', help='Export the returned UI to a new offline HTML file')
+
+
+def validate_options(parser, args):
+    if sum(value is not None for value in (args.file, args.source, args.example)) > 1:
+        parser.error('choose a file, -c or --example')
+    if args.example and getattr(args, 'root', None) is not None:
+        parser.error('--example uses its own module root')
+    if args.html is not None and (args.stream or args.interactive):
+        parser.error('--html cannot be combined with --stream or --interactive')
+
+
+def html_destination(name):
+    """Check before evaluating a potentially effectful program. Recheck on create."""
+    path = Path(name).expanduser()
+    if path.suffix.lower() != '.html':
+        raise ValueError('--html requires a new .html file')
+    if {part.casefold() for part in path.resolve().parts} & {'.chaos', '.git'}:
+        raise ValueError('--html cannot write to a managed directory')
+    if path.exists() or path.is_symlink():
+        raise FileExistsError('Refusing to overwrite ' + str(path))
+    if not path.parent.is_dir():
+        raise FileNotFoundError('Missing output directory: ' + str(path.parent))
+    return path
+
+
+def save_html(result, path):
+    from .framework import Framework
+    from .project import _new_file
+
+    if not isinstance(result, dict) or set(result) != {'$ui'}:
+        raise ValueError('--html requires a program returning a page, report or slides')
+    definition = result['$ui']
+    export = Framework.ui_export(definition, format='html')
+    _new_file(path, export['content'].encode('utf-8'))
+    return {'path': str(path), 'kind': definition['kind'], 'hash': export['hash']}

@@ -2,15 +2,13 @@
 
 Chaos 可以把普通函数、智能体和有状态的反馈循环写在同一个程序里。先运行一个离线表达式，再把它保存成文件。网页、模型服务、显卡和 Codex App 都可以稍后再考虑。当前运行时需要 Python 3.9+，语言命令会自动查找解释器。
 
-先在终端确认手里的目录。下表的每条命令都应返回 `42`。
+初次使用可以直接下载 [Chaos-Project.zip](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip) 并解压到新目录。根据手里的文件选择下表中的一条命令，结果应为 `42`。
 
 | 手里的内容 | macOS／Linux | Windows PowerShell |
 | --- | --- | --- |
 | 完整 project ZIP，根目录有 `main.chaos` | `./chaos -c '40 + 2'` | `.\chaos.cmd -c '40 + 2'` |
 | GitHub 源码，根目录有 `bin/`、`examples/` | `./bin/chaos -c '40 + 2'` | `.\bin\chaos.cmd -c '40 + 2'` |
 | 已安装 CLI | `chaos -c '40 + 2'` | `chaos -c '40 + 2'` |
-
-想看一次真正的参数更新？在源码目录运行 `./bin/chaos examples/learning-neural.chaos`。程序用六次模拟观测学习两个数之差的绝对值。对于没见过的 `[0.75, 0.25]`，目标为 `0.5`，预测会从 `0.1` 变为约 `0.55`。可直接阅读[示例代码](../examples/learning-neural.chaos)和[训练过程](FEEDBACK.md#在反馈循环中训练神经网络)，无需安装 PyTorch。
 
 后续各节用 **project ZIP** 示范，Windows 将 `./chaos` 换为 `.\chaos.cmd`。源码与已安装 CLI 都能运行下面的单文件程序，设置和启动 IDE 的命令有所不同，见[安装说明](INSTALLATION.md)。旧目录没有平台启动命令时，可用 `python3 chaos.py` 或 `py -3 chaos.py`。
 
@@ -34,6 +32,20 @@ cd "/absolute/path/existing-project"
 已有其他工程文件不影响安装；若 `chaos`、`chaos.cmd`、`chaos.py`、`chaos.project.json`、`main.chaos` 或要创建的环境位置发生冲突，安装会拒绝，不覆盖内容。install 安装干净运行时和五个初始文件（含 `chaos`、`chaos.cmd` 命令入口），不复制分发目录里的用户设置、密钥、源码或运行历史。支持 replace 的 Chaos 工程直接用 replace 更新。更早的旧项目可从新版包执行 install 到旧工程；只迁移与原包一致的官方启动器，已支持环境协议的启动器保持原样；不支持该协议的定制旧入口会拒绝覆盖。
 
 自己的 `.chaos` 模块放在工程根目录或子目录，避免放进管理环境的隐藏 `.chaos` 目录。初始运行时位于 `.chaos/runtime`；更新后的活动环境由启动器选择。配置和状态仍保存在本工程内。源码开发或 wheel 安装方式见[安装说明](INSTALLATION.md)。
+
+### 先试一个能看到结果的示例
+
+从 0.158.0 起，目录包、源码版和已安装 CLI 都可以直接运行自带示例。按上表选好启动命令，后面的参数相同。
+
+```sh
+./chaos examples
+./chaos examples show report
+./chaos run --example report --html report.html
+```
+
+第一行列出示例，第二行只显示入口源码，第三行执行并导出。打开新生成的 `report.html`，点击表头为工作组排序。四组演示数据合计已完成 102 项、进行中 15 项。再次导出时请换用新文件名。实时网络需要在 IDE 中运行查看。更多方法见[生成式界面](GENERATIVE_UI.md)。
+
+想看一次参数更新？运行 `./chaos run --example neural`。程序用六次模拟观测学习两个数之差的绝对值。对于没见过的 `[0.75, 0.25]`，目标为 `0.5`，预测会从 `0.1` 变为约 `0.55`。可直接阅读[示例代码](../examples/learning-neural.chaos)和[训练过程](FEEDBACK.md#在反馈循环中训练神经网络)，无需安装 PyTorch。
 
 ## 2. 执行第一个程序
 

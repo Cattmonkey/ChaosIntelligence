@@ -3,7 +3,7 @@
 ![Chaos Intelligence — Turn agents into functions. Turn ideas into programs.](docs/assets/brand/hero-en.svg)
 
 <p align="center">
-  <a href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest"><strong>Download</strong></a> ·
+  <a href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip"><strong>Download project ZIP</strong></a> ·
   <a href="#film">The Fifth Update</a> · <a href="https://chaosl.starsatai.com/">Interactive demo</a> ·
   <a href="#start-in-your-own-directory">Quick start</a> ·
   <a href="docs/MODEL_EXAMPLES.md">Agent examples</a> ·
@@ -44,12 +44,12 @@ A model gets four readings and predicts whether the signal is rising or falling.
 let accept = error < old.error;
 ```
 
-From a **source checkout** with Python 3.9+, try the first two commands offline. For the third, use source version 0.157.0 or later with [PyTorch installed](docs/INSTALLATION.md#gpu-与-mac-m-系列). On Windows PowerShell use `.\bin\chaos.cmd`. The [project ZIP](#start-in-your-own-directory) uses a different launcher and its version may lag behind `main`.
+In the [project ZIP](#start-in-your-own-directory) for v0.158.0 or later, try the first two commands offline with Python 3.9+. The third runs the film experiment and requires [PyTorch](docs/INSTALLATION.md#gpu-与-mac-m-系列). In Windows PowerShell use `.\chaos.cmd`. From a source checkout, use `./bin/chaos` or `.\bin\chaos.cmd`. An installed CLI uses `chaos`.
 
 ```sh
-./bin/chaos -c '40 + 2'
-./bin/chaos examples/learning-neural.chaos
-./bin/chaos run examples/torch-controller.chaos
+./chaos -c '40 + 2'
+./chaos run --example neural
+./chaos run --example torch
 ```
 
 The [small dense model](examples/learning-neural.chaos) runs entirely in Chaos. The [film experiment](examples/torch-controller.chaos) combines convolution, transposition, a Transformer encoder and a dense readout. The film illustrates agent calls and replays one Apple MPS run on synthetic data. Rounds 1 and 4 passed the check. [Inspect the measurements](docs/FEEDBACK.md#查看五轮验证结果).
@@ -101,11 +101,21 @@ OpenUI components render program values. `RuntimeGraph` connects project structu
 
 These walkthroughs use actual v0.154.3 screens, with captions and adjusted pauses for readability. Public events show work and results, not private model reasoning. Live updates require a connected host.
 
+Generate the report offline in the project directory. List bundled programs, inspect the source, then export to a new file.
+
+```sh
+./chaos examples
+./chaos examples show report
+./chaos run --example report --html report.html
+```
+
+Open `report.html` and sort the table by team. The program totals 102 completed tasks and 15 in progress from four sample teams. To see live execution data, run the source in the IDE.
+
 [Report source](examples/showcase/live-report.chaos) · [Generative UI](docs/GENERATIVE_UI.md) · [Runtime networks](docs/LIVE_NETWORK_UI.md)
 
 ## Start in your own directory
 
-Download **`Chaos-Project.zip`** from the [latest release](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest), extract it into a new directory, and open a terminal there. Choose the project package, rather than GitHub's automatically generated “Source code” archive.
+Download [**Chaos-Project.zip**](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip), extract it into a new directory, and open a terminal next to `main.chaos`. The [release page](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest) also provides the SDK and source archives.
 
 **Requires Python 3.9+.** The current runtime uses Python; everyday programming uses Chaos commands. The package does not bundle Python or every optional dependency.
 

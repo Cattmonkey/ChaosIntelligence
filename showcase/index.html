@@ -703,12 +703,12 @@ body:has(#report[open]){overflow:hidden}
       <div>
         <div class="kicker">04 <span>/ QUICK START</span></div>
         <h2>从第一个函数开始。</h2>
-        <p>下载并解压源码，在仓库根目录打开终端。当前运行时需要 Python 3.9+，前两条命令可以离线运行，无需模型密钥。</p>
+        <p>解压 Chaos-Project.zip，在含有 main.chaos 的目录打开终端。需要 Python 3.9+。前两步可离线完成，无需模型密钥。</p>
         <div class="row">
-          <a class="text-link" href="https://github.com/Cattmonkey/ChaosIntelligence/archive/refs/heads/main.zip">下载源码 ZIP<svg class="ico" aria-hidden="true"><use href="#out"/></svg></a>
+          <a class="text-link" href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip">下载目录包 ZIP<svg class="ico" aria-hidden="true"><use href="#out"/></svg></a>
           <a class="text-link" href="https://github.com/Cattmonkey/ChaosIntelligence/blob/main/docs/GETTING_STARTED.md">快速入门<svg class="ico" aria-hidden="true"><use href="#out"/></svg></a>
         </div>
-        <p class="note">复现短片实验需要 Python 3.10+ 和可选的 <a class="text-link" href="https://github.com/Cattmonkey/ChaosIntelligence/blob/main/docs/GPU_COMPUTE.md">PyTorch 环境</a>。可用 CPU，或使用兼容的 MPS、CUDA 设备。不同设备的浮点结果可能略有差异。</p>
+        <p class="note">用 <code>./chaos examples</code> 查看所有入门示例。复现短片实验需要 Python 3.10+ 和可选的 <a class="text-link" href="https://github.com/Cattmonkey/ChaosIntelligence/blob/main/docs/GPU_COMPUTE.md">PyTorch 环境</a>。可用 CPU，或使用兼容的 MPS、CUDA 设备。不同设备的浮点结果可能略有差异。</p>
       </div>
       <div>
         <div class="platform" role="group" aria-label="选择终端">
@@ -718,15 +718,15 @@ body:has(#report[open]){overflow:hidden}
         <div class="shell">
           <div class="command">
             <div class="cmd-top">01 &nbsp; 定义函数，结果为 42<button class="copy"><svg class="ico" aria-hidden="true"><use href="#copy"/></svg>复制</button></div>
-            <code class="cmd">./bin/chaos -c 'fn twice(x) { x * 2 } twice(21)'</code>
+            <code class="cmd">./chaos -c 'fn twice(x) { x * 2 } twice(21)'</code>
           </div>
           <div class="command">
-            <div class="cmd-top">02 &nbsp; 生成并测试候选函数<button class="copy"><svg class="ico" aria-hidden="true"><use href="#copy"/></svg>复制</button></div>
-            <code class="cmd">./bin/chaos run examples/learning-core/main.chaos</code>
+            <div class="cmd-top">02 &nbsp; 生成交互报告，打开 report.html<button class="copy"><svg class="ico" aria-hidden="true"><use href="#copy"/></svg>复制</button></div>
+            <code class="cmd">./chaos run --example report --html report.html</code>
           </div>
           <div class="command">
             <div class="cmd-top">03 &nbsp; 复现五轮实验 · 需 PyTorch<button class="copy"><svg class="ico" aria-hidden="true"><use href="#copy"/></svg>复制</button></div>
-            <code class="cmd">./bin/chaos run examples/torch-controller.chaos</code>
+            <code class="cmd">./chaos run --example torch</code>
           </div>
         </div>
         <span id="copy-result" role="status"></span>
@@ -1096,8 +1096,8 @@ const platform=all('[data-win]'), commands=all('.cmd');
 const outcome=$('copy-result');
 function setPlatform(win){
   platform.forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.win)===win));
-  commands.forEach(el=>{
-    el.textContent=el.textContent.replace(/^[^ ]+/, win?'.\\bin\\chaos.cmd':'./bin/chaos');
+  [...commands, document.querySelector('#start .note code')].forEach(el=>{
+    el.textContent=el.textContent.replace(/^[^ ]+/, win?'.\\chaos.cmd':'./chaos');
   });
   outcome.textContent='';
 }

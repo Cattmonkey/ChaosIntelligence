@@ -32,7 +32,7 @@ class ReleaseError(RuntimeError):
 
 
 SOURCE_DIRECTORIES = ('bin', 'chaos', 'web', 'vendor', 'docs', 'examples', 'tests', 'scripts', 'proofs')
-SOURCE_FILES = ('chaos.py', 'setup.py', 'setup.cfg', 'pyproject.toml', 'MANIFEST.in', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md')
+SOURCE_FILES = ('chaos.py', 'setup.py', 'setup.cfg', 'pyproject.toml', 'MANIFEST.in', 'README.md', 'README.en.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md')
 EXCLUDED_DIRECTORIES = frozenset({
     'build', 'dist', 'node_modules', 'venv', '__pycache__', 'htmlcov',
     'keys', 'secrets', 'credentials', 'releases',

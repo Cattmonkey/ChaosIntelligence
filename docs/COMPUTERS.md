@@ -177,7 +177,7 @@ async with await computer_connect("workspace") as computer {
 ./bin/chaos run examples/noca-reader.chaos
 ```
 
-如果手里是 project ZIP，换用 `./chaos run .chaos/runtime/chaos/examples/noca-fleet.chaos`。自定义程序请另存到工程目录，避免在更新时改动运行时。基本用法见[多台电脑并发与验收](STDLIB.md#多台电脑并发与验收)。
+使用目录包时，把[双机示例](https://github.com/Cattmonkey/ChaosIntelligence/blob/main/examples/noca-fleet.chaos)保存到工程根目录，运行 `./chaos run noca-fleet.chaos`。自定义程序请另存到工程目录，避免在更新时改动运行时。基本用法见[多台电脑并发与验收](STDLIB.md#多台电脑并发与验收)。
 
 ### 第二步，在宿主登记专用测试机
 

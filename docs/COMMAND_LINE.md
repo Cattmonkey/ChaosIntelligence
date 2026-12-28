@@ -28,6 +28,26 @@ chaos --help
 
 `chaos project --help` 列出项目命令，`chaos project setup --help`、`chaos project ask --help` 等帮助可在工程外查看，不创建项目、不安装依赖或调用模型。完整目录包也可用 `./chaos --help` 查看入口。
 
+## 浏览示例并导出页面
+
+从 0.158.0 起，三种入口共用同一套示例命令。下方使用目录包，源码版使用 `./bin/chaos`，已安装 CLI 使用 `chaos`。
+
+```sh
+./chaos examples
+./chaos examples --json
+./chaos examples show report
+./chaos run --example report --html report.html
+./chaos run --example quantum --input-json 0
+```
+
+- `examples` 列出当前版本的精选示例和依赖。`--json` 按名称返回入口路径 `path`、说明 `title` 和可选依赖 `requires`。
+- `examples show 名称` 只打印入口源码。`run --example 名称` 从随包资源加载程序及其模块，不改动当前项目入口。名称与文件、`-c`、`--root` 互斥。
+- `report`、`page` 和 `slides` 分别生成报告、页面和演示。`evolve` 验证候选函数，`quantum` 模拟量子反馈，`memory` 观察短时记忆，`neural` 训练两层网络。这七项都能离线运行。`torch` 复现短片中的训练实验，需额外安装 PyTorch。
+
+默认 `run` 打印最终结果 JSON。若程序直接返回一个页面、报告或演示，可加 `--html`，例如 `./chaos run my-page.chaos --html my-page.html`。成功后终端输出包含 `path`、`kind` 和 `hash` 的 JSON。导出的文件可离线交互，实时状态需在 IDE 中查看。
+
+输出目标须为已有目录中的新 `.html` 文件，不能写入 `.chaos/`、`.git/` 或覆盖现有文件。目录包使用相对于工程根目录的路径。`--html` 不能与 `--stream` 或 `--interactive` 同用。详见[生成式界面](GENERATIVE_UI.md)。
+
 ## 先选项目，再选择配置
 
 完整目录包的 `chaos.py` 绑定其所在工程与该工程的活动运行时。从任何工作目录使用它的绝对路径即可操作同一工程。已安装 CLI 可以显式选择项目：

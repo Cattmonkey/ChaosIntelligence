@@ -2,6 +2,23 @@
 
 Chaos 0.65 将 [thesysdev/openui](https://github.com/thesysdev/openui) 的组件语言、流式解析与 React Renderer 融入语言运行时。固定上游提交 `9c5c43e78b95b69a2220c9f0d4bc4919d29067c9`，MIT 许可；浏览器包 0.1.7、lang-core 0.4.1。构建包含本地依赖与来源记录，不要求 OpenUI Cloud、CDN、Codex App 或外部渲染服务。
 
+## 从终端直接生成 HTML
+
+在 0.158.0 或更新版本的目录包中试运行以下命令。Windows PowerShell 用 `.\chaos.cmd`，源码版用 `./bin/chaos`，已安装 CLI 用 `chaos`。
+
+```sh
+./chaos examples show report
+./chaos run --example report --html report.html
+./chaos run --example page --html page.html
+./chaos run --example slides --html slides.html
+```
+
+用浏览器打开文件即可查看。试着给报告中的表格排序，或在演示中切换播放和暂停。示例的业务数据来自程序中的演示记录，离线文件不会更新实时运行网络。
+
+要试自己的数据，把 `examples show report` 显示的[源码](../examples/showcase/live-report.chaos)保存为 UTF-8 文件 `progress.chaos`，修改末尾 `teams` 中的数值，保留最后一行 `report(teams)`，再执行 `./chaos run progress.chaos --html progress.html`。
+
+`--html` 要求程序直接返回一个 `UIArtifact`。目标须为新文件，不会覆盖已有文件。省略 `--html` 时仍返回 JSON。详见[命令行教程](COMMAND_LINE.md)。
+
 ## 一个产物，多种入口
 
 `UIArtifact` 是当前求值器拥有的不可变值。原生函数、SDK、HTTP、CLI 与浏览器共享组件目录、规范化 OpenUI 源码、组件树和 SHA256；序列化表示为 `{"$ui": definition}`。定义固定字段为 `schema/kind/title/source/root/libraryHash/hash`，schema 为 `chaos.ui/1`。计算、权限、异步与工具调用仍使用 Chaos 的函数和 Task。
@@ -73,13 +90,14 @@ await ui_dispatch(view, {name:"refresh", payload:{n:1}}, handlers)
 
 Python 使用 `Framework.ui_schema/ui_compile/ui_validate/ui_export` 或 `Client` 的同名方法。HTTP 使用 `GET /api/v1/ui/schema`，`POST /api/v1/ui/compile`（source/kind/title）、`/ui/validate`（definition/requirements）、`/ui/export`（definition/format）。字段和哈希均严格验证；export 返回 format/content/hash。
 
-```bash
-python -m chaos ui schema
-python -m chaos ui compile view.openui --title Demo
-python -m chaos ui validate view.openui --requirements requirements.json
-python -m chaos ui export view.openui --format html --output report.html
-python -m chaos ui export artifact.json --input-format definition --format chaos
-python -m chaos run examples/ui-page.chaos
+已有 OpenUI 声明或组件定义时，使用已安装 CLI 的 `ui` 子命令。源码版可用 `./bin/chaos ui`。
+
+```sh
+chaos ui schema
+chaos ui compile view.openui --title Demo
+chaos ui validate view.openui --requirements requirements.json
+chaos ui export view.openui --format html --output view.html
+chaos ui export artifact.json --input-format definition --format chaos
 ```
 
 需求不满足时 CLI validate 返回退出码 1。显式指定输出文件，禁止覆盖输入文件。

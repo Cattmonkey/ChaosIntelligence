@@ -12,7 +12,19 @@
 ./chaos run
 ```
 
-默认执行 `main.chaos`，结果是 `42`。编辑自己的 `.chaos` 源文件，检查和运行都不需要模型密钥。第一次使用 IDE 时：
+默认执行 `main.chaos`，结果是 `42`。接下来用自带的程序生成一份交互报告。这几步都能离线完成，无需模型密钥。
+
+```sh
+./chaos examples
+./chaos examples show report
+./chaos run --example report --html report.html
+```
+
+第一条命令列出示例，第二条显示入口源码，第三条运行程序。打开工程目录里的 `report.html`，点击表头排序，核对四组演示数据合计已完成 102 项、进行中 15 项。离线文件保留图表和表格交互。要看真实运行网络，请在 IDE 中运行这份源码。
+
+`--html` 也适用于你自己返回页面、报告或幻灯片的程序。每次指定一个新的 `.html` 文件名，例如 `./chaos run dashboard.chaos --html dashboard.html`。不加 `--html` 时，`run` 向终端输出 JSON。完整选项见 `./chaos docs show command-line`。
+
+需要网页 IDE 时，先准备依赖，再启动服务。
 
 ```sh
 ./chaos setup --yes
@@ -31,15 +43,19 @@ setup 显式安装当前项目环境的依赖，需要可访问的 Python 包来
 
 结果 `[0, 0.5, 1.0]` 依次表示原预测、更新前的半平方误差、新预测。这一步不需要 PyTorch。
 
-要运行完整示例，执行 `./chaos status`，找到 `runtime` 指向的目录。打开其中的 `chaos/examples/`，将下面需要的单文件示例复制到项目根目录，保留自己的同名文件。更新版本后活动目录可能变化，请始终以 `status` 为准。
+## 再选一个实验
+
+`run --example` 自动使用当前版本的示例及其模块，保留你的 `main.chaos`。用 `./chaos examples show neural` 可直接阅读神经网络示例。
 
 | 命令 | 看什么 |
 | --- | --- |
-| `./chaos run learning-neural.chaos` | 六次模拟观测后，对新输入的预测由约 0.10 变为 0.55，目标是 0.50 |
-| `./chaos run torch-neural.chaos` | 在两条观测上训练最后一层，再用普通 Chaos 函数复核预测 |
-| `./chaos run torch-controller.chaos` | 用另一组读数验证卷积与 Transformer 的候选权重，五轮更新保留两轮 |
+| `./chaos run --example evolve` | 测试新生成的函数。输入 14 时原函数返回 14，通过验证的候选返回 43 |
+| `./chaos run --example quantum` | 模拟两比特测量与反馈。再加 `--input-json 0`，比较 `correctedZero` 的变化 |
+| `./chaos run --example memory` | 比较两组仅首个输入不同的合成信号，观察差异如何随时间衰减 |
+| `./chaos run --example neural` | 六次模拟观测后，对新输入的预测由约 0.10 变为 0.55，目标是 0.50 |
+| `./chaos run --example torch` | 用独立读数验证卷积与 Transformer 的候选权重，复现短片里的五轮实验 |
 
-后两项要求安装 PyTorch，即使使用 CPU 也需要。先执行 `./chaos -c 'await gpu_devices()'` 查看当前环境，`backend` 应为 `torch`。实际执行设备看示例返回的 `device`。安装方法见 `./chaos docs show gpu-compute`，逐轮验证见 `./chaos docs show feedback`。
+最后一项需要可选的 PyTorch，即使使用 CPU 也需要。先执行 `./chaos -c 'await gpu_devices()'` 查看当前环境，`backend` 应为 `torch`。实际执行设备看示例返回的 `device`。安装方法见 `./chaos docs show gpu-compute`，逐轮验证见 `./chaos docs show feedback`。
 
 ## 在项目内重建核心编译器
 
@@ -90,11 +106,11 @@ cd "/absolute/path/my-project"
 | `./chaos status` | 查看实际版本、活动运行目录、依赖准备状态 |
 | `./chaos --version` | 打印本项目使用的版本 |
 
-`run`、`check`、`fmt` 和 `repl` 可在命令后指定项目内文件，例如 `./chaos run hello.chaos`。不指定文件时读取 `chaos.project.json` 的 entry；`repl --empty` 不预加载入口。IDE 的默认运行按钮也执行 entry，选中另一个文件不改变入口。启动器绑定它所在的工程；操作其他完整工程时使用那个工程自己的 `chaos.py`，不能用 `--directory` 切换。
+`run`、`check`、`fmt` 和 `repl` 可在命令后指定项目内文件，例如 `./chaos run hello.chaos`。默认读取 `chaos.project.json` 的 entry；`repl --empty` 不预加载入口。IDE 的默认运行按钮也执行 entry，选中另一个文件不改变入口。启动器绑定它所在的工程；操作其他完整工程时使用那个工程自己的 `chaos.py`，不能用 `--directory` 切换。
 
 ## 从终端使用多台电脑
 
-运行 `./chaos run .chaos/runtime/chaos/examples/noca-fleet.chaos` 离线检查双机程序，未传输入时返回 `"Task"`。用 `./chaos docs show computers` 查看外部 NOCA Lite、Pillow、宿主授权和测试机配置。配置后，运行程序或打开 IDE 时分别使用 `./chaos run main.chaos --computers "$HOME/chaos-lab.json" --capability computer.control --stream` 或 `./chaos ide --computers "$HOME/chaos-lab.json"`。IDE 中还需在项目权限里显式授权。仅加载可信配置。
+在 IDE 的 `/docs` 文档中找到“从一个终端调度多台虚拟机”，将“双机程序”下载到工程根目录。运行 `./chaos run noca-fleet.chaos` 离线检查，未传输入时返回 `"Task"`。用 `./chaos docs show computers` 查看外部 NOCA Lite、Pillow、宿主授权和测试机配置。配置后，运行程序或打开 IDE 时分别使用 `./chaos run main.chaos --computers "$HOME/chaos-lab.json" --capability computer.control --stream` 或 `./chaos ide --computers "$HOME/chaos-lab.json"`。IDE 中还需在项目权限里显式授权。仅加载可信配置。
 
 ## 在界面里体验实时交互
 

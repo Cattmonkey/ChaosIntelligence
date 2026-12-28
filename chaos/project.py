@@ -309,6 +309,8 @@ def _delegate(project,args):
         source = getattr(args, 'source', None)
         if args.action == 'repl' and args.empty:
             sys.argv = ['chaos', 'repl']
+        elif args.action == 'run' and args.example:
+            sys.argv = ['chaos', 'run', '--example', args.example]
         elif args.action == 'run' and source is not None:
             sys.argv = ['chaos', 'run', '-c', source]
         elif file == '-':
@@ -317,6 +319,8 @@ def _delegate(project,args):
             sys.argv=['chaos',args.action,str(project.path(file)),'--root',str(project.root)]
         if args.action=='run':
             sys.argv+=['--input-json',args.input_json,'--db',str(project.path('.chaos/cli.sqlite3'))if args.persistent else':memory:']
+            if args.html is not None:
+                sys.argv += ['--html', str(project.path(args.html))]
             if args.trace:sys.argv.append('--trace')
             if args.stream:sys.argv.append('--stream')
             if args.interactive:sys.argv.append('--interactive')
@@ -338,6 +342,9 @@ def main(argv=None,root=None,environment_locked=False):
     incoming = list(sys.argv[1:] if argv is None else argv)
     if incoming and (incoming[0] == '-c' or incoming[0] == '-' or incoming[0].endswith('.chaos')):
         incoming = ['run', *incoming]
+    if incoming and incoming[0] == 'examples':
+        from .example_cli import main as examples_main
+        return examples_main(incoming[1:], launcher=r'.\chaos.cmd' if os.name == 'nt' else './chaos')
     if incoming and incoming[0] == 'docs':
         from .documentation import main as documentation_main
         return documentation_main(incoming[1:])
@@ -370,7 +377,7 @@ def main(argv=None,root=None,environment_locked=False):
     if incoming and incoming[0] in ('configure', 'setup', 'doctor'):
         from .project_deployment import main as deployment_main
         return deployment_main(root, incoming, environment_locked=environment_locked)
-    parser=argparse.ArgumentParser(prog='chaos project',description=__doc__,epilog='Also: -c SOURCE, FILE.chaos, ask QUESTION [--directory DIR --role ROLE --stream], assist --help, bootstrap [FILE] [--directory DIR], setup/configure/doctor [--directory DIR], docs list/show. No arguments opens the IDE.')
+    parser=argparse.ArgumentParser(prog='chaos project',description=__doc__,epilog='Also: -c SOURCE, FILE.chaos, ask QUESTION [--directory DIR --role ROLE --stream], assist --help, bootstrap [FILE] [--directory DIR], setup/configure/doctor [--directory DIR], docs list/show, examples [show NAME], run --example report --html report.html. No arguments opens the IDE.')
     commands=parser.add_subparsers(dest='action',required=True)
     init=commands.add_parser('init');init.add_argument('directory')
     install=commands.add_parser('install',help='Copy the clean environment into another project');install.add_argument('directory')
@@ -384,6 +391,8 @@ def main(argv=None,root=None,environment_locked=False):
         if action=='repl':
             command.add_argument('--empty',action='store_true',help='Start a fresh REPL without loading project entry')
         if action=='run':
+            from . import example_cli
+            example_cli.add_run_options(command)
             command.add_argument('-c',dest='source',help='Inline source (std/* imports only)')
             command.add_argument('--computers',help='Explicit trusted Computer bindings file (JSON)')
             command.add_argument('--input-json',default='null');command.add_argument('--persistent',action='store_true')
@@ -395,8 +404,8 @@ def main(argv=None,root=None,environment_locked=False):
     args=parser.parse_args(incoming if incoming else ['ide'])
     if args.action == 'repl' and args.empty and args.file:
         parser.error('--empty cannot preload a file')
-    if args.action == 'run' and args.source is not None and args.file:
-        parser.error('choose a file or -c, not both')
+    if args.action == 'run':
+        example_cli.validate_options(parser, args)
     from .language import LanguageError
     try:
         if args.action=='init':print(json.dumps(init_project(args.directory)));return 0
