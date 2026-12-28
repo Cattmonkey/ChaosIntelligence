@@ -31,8 +31,18 @@ def network_html(props):
     paths=[]
     for edge in edges:
         x,y=positions[edge['source']];a,b=positions[edge['target']]
-        paths.append('<path d="M'+str(x)+' '+str(y)+' Q500 300 '+str(a)+' '+str(b)+'" fill="none" stroke="currentColor" opacity=".18"><title>'+esc(edge['kind'])+'</title></path>')
+        paths.append('<path d="M'+str(x)+' '+str(y)+' Q500 300 '+str(a)+' '+str(b)+'" fill="none" class="ui-network-edge"><title>'+esc(edge['kind'])+'</title></path>')
     circles=[]
     for node in ordered:
-        x,y=positions[node['id']];circles.append('<circle cx="'+str(x)+'" cy="'+str(y)+'" r="4" fill="currentColor" tabindex="0"><title>'+esc(node['label']+' · '+node['status'])+'</title></circle>')
-    return '<section class="ui-network-export"><h2>'+esc(props['title'])+'</h2><p>程序提供的静态数据 · '+str(len(nodes))+' 节点 / '+str(len(edges))+' 关系</p><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" role="img" aria-label="'+esc(props['title'])+'">'+''.join(paths+circles)+'</svg></section>'
+        x,y=positions[node['id']]
+        status = node['status'] if node['status'] in STATUSES else 'unknown'
+        label = esc(node['label'])
+        anchor, offset = ('end', -14) if x > 760 else ('start', 14)
+        caption = f'<text x="{offset}" y="5" text-anchor="{anchor}">{label}</text>' if len(nodes) <= 24 else ''
+        circles.append(f'<g class="ui-network-node status-{status}" transform="translate({x} {y})" tabindex="0">'
+                       f'<title>{label} · {esc(node["status"])}</title><circle r="6"/>{caption}</g>')
+    title = esc(props['title'])
+    return (f'<section class="ui-network ui-network-export ui-network-theme-{esc(props["theme"])}">'
+            f'<h3>{title}</h3><p>程序提供的静态数据 · {len(nodes)} 节点 / {len(edges)} 关系</p>'
+            f'<div class="ui-network-canvas"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" '
+            f'role="img" aria-label="{title}">' + ''.join(paths+circles) + '</svg></div></section>')

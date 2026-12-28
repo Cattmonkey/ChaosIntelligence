@@ -57,7 +57,7 @@
   const sorted=[...nodes].sort((a,b)=>a.id.localeCompare(b.id)),result=new Map(),count=sorted.length;
   sorted.forEach((node,index)=>{
    if(count===1){result.set(node.id,{x:500,y:290});return;}
-   if(layout==='layered'){const columns=Math.max(1,Math.ceil(Math.sqrt(count*1.6))),rows=Math.ceil(count/columns);result.set(node.id,{x:75+(index%columns)*850/Math.max(1,columns-1),y:55+Math.floor(index/columns)*470/Math.max(1,rows-1)});return;}
+   if(layout==='layered'){const columns=Math.min(count,Math.ceil(Math.sqrt(count*1.6))),rows=Math.ceil(count/columns);result.set(node.id,{x:75+(index%columns)*850/Math.max(1,columns-1),y:rows===1?290:55+Math.floor(index/columns)*470/(rows-1)});return;}
    const ring=count<12?0:index%3,theta=2*Math.PI*(index/Math.max(1,count))+ring*.035;
    const rx=ring===0?400:ring===1?290:175,ry=ring===0?230:ring===1?166:101;
    result.set(node.id,{x:500+Math.cos(theta)*rx,y:290+Math.sin(theta)*ry});
@@ -114,7 +114,7 @@
    });
    const nodes=graph.nodes.map((node,index)=>{
     const pos=points.get(node.id),chosen=node.id===selected,label=chosen||graph.nodes.length<=24;
-    return h('g',{key:node.id,transform:'translate('+pos.x+' '+pos.y+')',className:'ui-network-node status-'+statusClass(node.status)+(chosen?' is-selected':'')+(selected&&!neighbors.has(node.id)?' is-muted':''),tabIndex:chosen||(!selected&&index===0)?0:-1,role:'button','aria-label':node.label+' · '+node.status,'aria-pressed':chosen,'data-network-node-index':index,onClick:()=>setSelected(node.id),onKeyDown:event=>keySelect(event,node,index)},h('title',{},node.label+'\n'+node.id+' · '+node.status),h('circle',{r:chosen?9:5+(node.kind==='agent'?1:0)}),label?h('text',{x:12,y:4},node.label):null);
+    return h('g',{key:node.id,transform:'translate('+pos.x+' '+pos.y+')',className:'ui-network-node status-'+statusClass(node.status)+(chosen?' is-selected':'')+(selected&&!neighbors.has(node.id)?' is-muted':''),tabIndex:chosen||(!selected&&index===0)?0:-1,role:'button','aria-label':node.label+' · '+node.status,'aria-pressed':chosen,'data-network-node-index':index,onClick:()=>setSelected(node.id),onKeyDown:event=>keySelect(event,node,index)},h('title',{},node.label+'\n'+node.id+' · '+node.status),h('circle',{r:chosen?9:5+(node.kind==='agent'?1:0)}),label?h('text',{x:pos.x>760?-14:14,y:5,textAnchor:pos.x>760?'end':'start'},node.label):null);
    });
    const metric=(label,value,detail)=>h('section',{className:'ui-network-metric'},h('span',{},label),h('strong',{},String(value)),h('small',{},detail));
    return h('section',{className:'ui-network ui-network-theme-'+(['dark','light'].includes(p.theme)?p.theme:'auto'),'aria-label':safeString(p.title,200)||'网络状态'},

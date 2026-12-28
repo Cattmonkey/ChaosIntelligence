@@ -390,7 +390,15 @@ def prompt(kind='page'):
             'Components and positional argument order:\n'+'\n'.join(signatures)+'\nSchema:\n'+_dump(_CATALOG))
 
 
-_EXPORT_STYLE = '''body{font:16px/1.55 system-ui;margin:0;padding:2rem;background:#12151c;color:#edf1f8}main{max-width:1100px;margin:auto}button,summary{cursor:pointer}button{font:inherit;background:#232b39;color:#edf1f8;border:1px solid #7f94b2;border-radius:.4rem;padding:.4rem .8rem}button:focus-visible,summary:focus-visible{outline:2px solid #99c3ff;outline-offset:3px}.ui-stack{display:flex;flex-direction:column;gap:1rem}.ui-row{flex-direction:row;flex-wrap:wrap}.ui-small{gap:.5rem}.ui-large{gap:1.5rem}.ui-card,.ui-slide,details{padding:1rem;background:#191e29;border:1px solid #7f94b2;border-radius:.6rem}.ui-metric strong{display:block;font-size:2rem;color:#ffcb7a}table{border-collapse:collapse;width:100%}td,th{padding:.5rem;text-align:left;border-bottom:1px solid #7f94b2}th button{width:100%;text-align:left}.ui-table{overflow:auto}.ui-bar{height:1.3rem;background:#99c3ff;min-width:1px}.ui-chart-row{display:grid;grid-template-columns:minmax(7rem,1fr) 3fr 5rem;gap:.5rem;margin:.5rem 0}pre{white-space:pre-wrap;overflow:auto;background:#232b39;padding:1rem}nav{display:flex;gap:.5rem;flex-wrap:wrap;margin:.8rem 0}[hidden]{display:none!important}small{color:#bdc6d4}@media(max-width:600px){body{padding:1rem}.ui-chart-row{grid-template-columns:1fr 2fr 4rem}}@media print{body{color:#182235;background:white;padding:0}.ui-card,.ui-slide,details,pre{background:white;color:#182235;border-color:#667085}.ui-metric strong{color:#87501a}button,nav,.ui-actions{display:none!important}.ui-slide,[data-tab-panel]{display:block!important;break-after:page}[hidden][data-tab-panel],[hidden].ui-slide{display:block!important}small{color:#526078}}'''
+def _export_style(root):
+    """Embed the same package-owned styles as the preview, without network imports."""
+    from .resources import resource_directory
+    web = resource_directory('web')
+    files = ['artifacts.css']
+    if any(item['typeName'] == 'NetworkGraph' for item in _walk(root)):
+        files.insert(0, 'runtime-network.css')
+    return '\n'.join((web / name).read_text(encoding='utf-8') for name in files)
+
 
 _EXPORT_SCRIPT = '''(()=>{const e=document.querySelector('main');e.addEventListener('click',n=>{const b=n.target.closest('button');if(!b)return;if(b.hasAttribute('data-tab')){const t=b.closest('[data-ui-tabs]');t.querySelectorAll(':scope > [data-tab-panel]').forEach((p,i)=>p.hidden=i!==Number(b.dataset.tab));t.querySelectorAll(':scope > nav button').forEach(x=>x.setAttribute('aria-selected',String(x===b)))}if(b.hasAttribute('data-sort')){const t=b.closest('table'),c=Number(b.dataset.sort),d=b.dataset.dir==='up'?-1:1;b.dataset.dir=d===1?'up':'down';[...t.tBodies[0].rows].sort((a,z)=>{const x=a.cells[c].textContent,y=z.cells[c].textContent;return d*(x.localeCompare(y,undefined,{numeric:true}))}).forEach(r=>t.tBodies[0].append(r))}if(b.hasAttribute('data-action')){const p=JSON.parse(b.dataset.payload);e.dispatchEvent(new CustomEvent('ui.action',{bubbles:true,detail:{name:b.dataset.action,payload:p}}));e.querySelector('[data-action-status]').textContent='Portable action emitted: '+b.dataset.action}});document.querySelectorAll('[data-ui-slides]').forEach(s=>{let i=0,t=null;const p=[...s.querySelectorAll(':scope > .ui-slide')],status=s.querySelector('[data-slide-status]'),play=s.querySelector('[data-slide-play]');const draw=()=>{p.forEach((v,k)=>v.hidden=k!==i);status.textContent=p.length?(i+1)+' / '+p.length:'0 / 0'};const stop=()=>{clearInterval(t);t=null;play.textContent='Play';play.setAttribute('aria-pressed','false')};s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-slide-step')){if(p.length)i=(i+Number(b.dataset.slideStep)+p.length)%p.length;draw()}if(b===play){if(t)stop();else if(p.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches){t=setInterval(()=>{i=(i+1)%p.length;draw()},Number(s.dataset.interval));play.textContent='Pause';play.setAttribute('aria-pressed','true')}}});s.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){if(p.length)i=(i+(e.key==='ArrowRight'?1:-1)+p.length)%p.length;draw();e.preventDefault()}if(e.key==='Escape')stop()});document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});window.addEventListener('pagehide',stop);draw()})})();'''
 
@@ -399,33 +407,34 @@ def _html_node(value):
     tag, p = value['typeName'], value['props']
     esc = lambda item: html.escape(str(item), quote=True)
     children = lambda values: ''.join(_html_node(item) for item in values)
-    if tag == 'Stack': return '<div class="ui-stack ui-'+p['direction']+' ui-'+p['gap']+'">'+children(p['children'])+'</div>'
+    if tag == 'Stack': return '<div class="ui-stack ui-stack-'+p['direction']+' ui-gap-'+p['gap']+'">'+children(p['children'])+'</div>'
     if tag == 'NetworkGraph':
         from .ui_network import network_html
         return network_html(p)
     if tag == 'RuntimeGraph': return '<section class="ui-card"><h2>'+esc(p['title'])+'</h2><p>离线导出未连接运行宿主；没有实时状态数据。请在原项目中打开此组件。</p></section>'
     if tag == 'Heading': return '<h'+str(p['level'])+'>'+esc(p['text'])+'</h'+str(p['level'])+'>'
-    if tag == 'Text': return '<p>'+esc(p['text'])+'</p>'
-    if tag in ('Card', 'Tab', 'Slide'): return '<section class="ui-'+tag.lower()+'"><h2>'+esc(p['title'])+'</h2>'+children(p['children'])+'</section>'
+    if tag == 'Text': return '<p class="ui-text">'+esc(p['text'])+'</p>'
+    if tag == 'Card': return '<section class="ui-card"><h3>'+esc(p['title'])+'</h3>'+children(p['children'])+'</section>'
+    if tag in ('Tab', 'Slide'): return '<section class="ui-'+tag.lower()+'"><h2>'+esc(p['title'])+'</h2>'+children(p['children'])+'</section>'
     if tag == 'Metric': return '<div class="ui-metric"><span>'+esc(p['label'])+'</span><strong>'+esc(p['value'])+'</strong><small>'+esc(p['detail'])+'</small></div>'
     if tag == 'Table':
         header = ''.join('<th scope="col"><button data-sort="'+str(i)+'">'+esc(label)+'</button></th>' for i, label in enumerate(p['columns']))
         rows = ''.join('<tr>'+''.join('<td>'+esc(_dump(cell) if cell is None or type(cell) is bool else cell)+'</td>' for cell in row)+'</tr>' for row in p['rows'])
-        return '<div class="ui-table"><table><thead><tr>'+header+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
+        return '<div class="ui-table-scroll"><table><thead><tr>'+header+'</tr></thead><tbody>'+rows+'</tbody></table></div>'
     if tag == 'BarChart':
         scale = max([abs(number) for number in p['values']] or [1]) or 1
-        rows = ''.join('<div class="ui-chart-row"><span>'+esc(label)+'</span><div class="ui-bar" style="width:'+str(abs(number)/scale*100)+'%"></div><span>'+esc(number)+'</span></div>' for label, number in zip(p['labels'], p['values']))
-        return '<figure><figcaption>'+esc(p['title'])+'</figcaption>'+rows+'</figure>'
+        rows = ''.join('<div class="ui-chart-row"><span>'+esc(label)+'</span><span class="ui-chart-track"><span class="ui-chart-bar" style="width:'+str(abs(number)/scale*100)+'%"></span></span><output>'+esc(number)+'</output></div>' for label, number in zip(p['labels'], p['values']))
+        return '<figure class="ui-chart"><figcaption>'+esc(p['title'])+'</figcaption>'+rows+'</figure>'
     if tag == 'Tabs':
         buttons = ''.join('<button role="tab" aria-selected="'+('true' if i == 0 else 'false')+'" data-tab="'+str(i)+'">'+esc(item['props']['title'])+'</button>' for i, item in enumerate(p['items']))
-        panels = ''.join('<section data-tab-panel role="tabpanel"'+(' hidden' if i else '')+'>'+children(item['props']['children'])+'</section>' for i, item in enumerate(p['items']))
-        return '<section data-ui-tabs><nav role="tablist">'+buttons+'</nav>'+panels+'</section>'
-    if tag == 'Disclosure': return '<details><summary>'+esc(p['title'])+'</summary>'+children(p['children'])+'</details>'
+        panels = ''.join('<section class="ui-tab" data-tab-panel role="tabpanel"'+(' hidden' if i else '')+'>'+children(item['props']['children'])+'</section>' for i, item in enumerate(p['items']))
+        return '<section class="ui-tabs" data-ui-tabs><nav role="tablist">'+buttons+'</nav>'+panels+'</section>'
+    if tag == 'Disclosure': return '<details class="ui-disclosure"><summary>'+esc(p['title'])+'</summary>'+children(p['children'])+'</details>'
     if tag == 'Code':
         from .code_presentation import render_code
         return render_code(p['source'], p['language'])
-    if tag == 'ActionButton': return '<button data-action="'+esc(p['name'])+'" data-payload="'+esc(_dump(p['payload']))+'">'+esc(p['label'])+'</button>'
-    if tag == 'Slides': return '<section data-ui-slides tabindex="0" data-interval="'+str(p['interval'])+'"><nav><button data-slide-step="-1">Previous</button><button data-slide-play aria-pressed="false">Play</button><button data-slide-step="1">Next</button><span data-slide-status></span></nav>'+children(p['children'])+'</section>'
+    if tag == 'ActionButton': return '<button class="primary" data-action="'+esc(p['name'])+'" data-payload="'+esc(_dump(p['payload']))+'">'+esc(p['label'])+'</button>'
+    if tag == 'Slides': return '<section class="ui-slides" data-ui-slides tabindex="0" data-interval="'+str(p['interval'])+'"><nav class="ui-slide-controls"><button data-slide-step="-1">Previous</button><button data-slide-play aria-pressed="false">Play</button><button data-slide-step="1">Next</button><span data-slide-status></span></nav>'+children(p['children'])+'</section>'
     _error('Unknown HTML component')
 
 
@@ -438,7 +447,7 @@ def export_ui(definition, format='html'):
     else:
         script_hash = base64.b64encode(hashlib.sha256(_EXPORT_SCRIPT.encode()).digest()).decode()
         policy = "default-src 'none'; script-src 'sha256-"+script_hash+"'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
-        result = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+html.escape(policy, quote=True)+'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+html.escape(definition['title'])+'</title><style>'+_EXPORT_STYLE+'</style></head><body><main>'+_html_node(definition['root'])+'<p data-action-status role="status"></p><small>Portable offline document. Actions emit ui.action events; server handlers require the original program.</small></main><script>'+_EXPORT_SCRIPT+'</script></body></html>'
+        result = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+html.escape(policy, quote=True)+'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+html.escape(definition['title'])+'</title><style>'+_export_style(definition['root'])+'</style></head><body class="ui-portable"><main><div class="ui-artifact-preview">'+_html_node(definition['root'])+'</div><p data-action-status role="status"></p><small>Portable offline document. Actions emit ui.action events; server handlers require the original program.</small></main><script>'+_EXPORT_SCRIPT+'</script></body></html>'
     if len(result) > MAX_DEFINITION: _limit('UI export exceeds 200000 characters')
     return result
 

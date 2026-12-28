@@ -13,7 +13,7 @@ let view = ui_artifact("page", "你好", ui_node("Stack", [
 [ui_info(view).kind, ui_validate(view, [{component:"Text", minimum:1}]).passed]
 ```
 
-14 个组件：Stack、Heading、Text、Card、Metric、Table、BarChart、Tabs、Tab、Disclosure、Code、ActionButton、Slides、Slide。参数顺序和默认值由 `ui_prompt()` 和 `/api/v1/ui/schema` 的目录定义。字符串是纯文本，Code 使用已有语法高亮。
+16 个组件包括 Stack、Heading、Text、Card、Metric、Table、BarChart、Tabs、Tab、Disclosure、Code、ActionButton、Slides、Slide、NetworkGraph 和 RuntimeGraph。参数顺序和默认值由 `ui_prompt()` 和 `/api/v1/ui/schema` 的目录定义。字符串是纯文本，Code 使用已有语法高亮。
 
 ## OpenUI 声明与语言边界
 
@@ -48,6 +48,10 @@ ui_validate(report, [{component:"Table", minimum:1}]).passed
 ```
 
 报告支持表格排序、图表、折叠与标签页。演示使用 `kind="slides"` 和 Slides 根组件，子组件必须为 Slide，带上一个／下一个、播放／暂停及间隔设置。自动演示是本地定时切页。`ui_export(view,"html")` 生成离线 HTML，可浏览和打印；JSON、OpenUI 和 `.chaos` 源码也可导出。目前不生成原生 PDF／PPTX 文件。
+
+预览和离线 HTML 共用本地样式。可用 `Stack([...], "row", "medium")` 并排展示指标，窄屏下会自动换行或改为单列。半透明卡片上的数值、图表和文字保持静止，背景光晕随系统的“减少动态效果”设置停用动画。离线 HTML 跟随系统深浅色，打印时去掉装饰背景和播放控件，并展开所有幻灯片和标签页。
+
+`NetworkGraph` 展示程序提供的节点和连线，离线导出保留静态图。图表的 `theme` 可选 `auto`、`light` 或 `dark`。`RuntimeGraph` 只有在原始运行产物中才能连接宿主读取真实状态，离线文件会注明未连接。
 
 ActionButton 声明名称和固定 payload；`ui_dispatch(view,event,handlers)` 返回冷 Task，handlers 必须是原求值器的 AgentTool，不接受任意宿主函数、未声明动作或不同 payload。示例：
 
