@@ -133,7 +133,8 @@ Prefer the terminal? Use `./chaos -c '40 + 2'` or `./chaos repl --empty`. An ins
 | Rebuild the first-order compiler and interpreter with `./bin/chaos bootstrap` and compare three generated sources byte for byte | [Compiler](chaos/stdlib/bootstrap.chaos) · [Guide](docs/SELF_PROGRAMMING.md) |
 | Learn a policy from observations, emit an ordinary Chaos function and verify it against held-out cases | [Run the offline example](examples/learning-core/main.chaos) |
 | Machine-checked simulation of arbitrary single-tape machines by the unbounded pure core | [Lean proofs and reproducible vectors](proofs/README.md) · [Binary increment](examples/bootstrap.chaos) |
-| Functional backpropagation, local Aer measurements and read-only numerical signals | [Online learning](examples/learning-neural.chaos) · [Hybrid readout](examples/feedback/hybrid.chaos) · [Experiments](examples/feedback/README.md) |
+| Train dense networks in pure Chaos. With PyTorch, combine convolution, attention and Transformer encoder blocks, train on batches and save the updated weights. | [Online learning](examples/learning-neural.chaos) · [Batch training](examples/torch-neural.chaos) · [Learn a sensor trend](examples/torch-layers.chaos) · [Accept updates after validation](examples/torch-controller.chaos) · [Setup](docs/GPU_COMPUTE.md) |
+| Local Aer measurements and read-only numerical signals | [Hybrid readout](examples/feedback/hybrid.chaos) · [Experiments](examples/feedback/README.md) |
 | Goals, persistent work, and user guidance at receiving checkpoints | [Native Bots](docs/NATIVE_BOTS.md) · [Real-time interaction](docs/REALTIME.md) |
 | Model configuration and reusable agent workflows | [Model setup](docs/MODEL_CONFIGURATION.md) · [Five model examples](docs/MODEL_EXAMPLES.md) |
 | Tools, computers, mobile devices, robots, and HID adapters | [Function tools](docs/FUNCTION_TOOLS.md) · [Devices](docs/ROBOT_DEVICES.md) |

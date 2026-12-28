@@ -19,6 +19,18 @@
 
 setup 显式安装当前项目环境的依赖，需要可访问的 Python 包来源；不向全局 Python 安装。IDE 打印实际地址并打开浏览器。文档在该地址的 `/docs`，模型设置在 `/control`；按 `Ctrl+C` 结束前台服务，关闭浏览器不会结束服务。
 
+## 试用神经网络
+
+运行 `./chaos -c 'await gpu_devices()'` 查看当前解释器可用的设备。若返回 `backend` 为 `torch`，可在解压后的项目根目录运行：
+
+```sh
+./chaos .chaos/runtime/chaos/examples/torch-neural.chaos
+```
+
+示例在两条观测上训练最后一层，随后用纯 Chaos 函数复核预测。若没有安装 PyTorch，可直接运行 `./chaos .chaos/runtime/chaos/examples/learning-neural.chaos`。安装说明与自定义梯度示例见 `./chaos docs show gpu-compute`。
+
+若已安装 PyTorch，还可运行 `./chaos .chaos/runtime/chaos/examples/torch-controller.chaos`。程序联合训练卷积与 Transformer 编码层，比较更新前后的验证误差，并在候选模型退步时保留原权重。
+
 ## 在项目内重建核心编译器
 
 ```sh

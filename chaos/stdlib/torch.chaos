@@ -1,0 +1,30 @@
+// Pass ordinary std/neural layers by value. Return the original compute Task
+// so the caller owns cancellation and inputs are captured before scheduling.
+fn predict(model: List, x: List, *, device: String = "auto") -> Task {
+  torch_dense(model, x, device = device)
+}
+
+fn gradients(model: List, x: List, target: Number, *, device: String = "auto") -> Task {
+  torch_dense(model, x, target = target, device = device)
+}
+
+fn train(model: List, x: List, target: Number, rate: Number, *, device: String = "auto") -> Task {
+  torch_dense(model, x, target = target, rate = rate, device = device)
+}
+
+// One graph for the whole batch. Targets select differentiation, rate selects SGD.
+fn batch(model: List, inputs: List, *, targets = null, rate = null, device: String = "auto") -> Task {
+  torch_dense(model, inputs, batch = true, target = targets, rate = rate, device = device)
+}
+
+// A prefix of a model can be reused as a vector-valued feature extractor.
+fn features(model: List, inputs: List, *, device: String = "auto") -> Task {
+  torch_dense(model, inputs, batch = true, features = true, device = device)
+}
+
+// Supply dL/d(features) to compose another head, loss or Chaos function.
+fn backward(model: List, inputs: List, upstream: List, *, device: String = "auto") -> Task {
+  torch_dense(model, inputs, batch = true, features = true, upstream = upstream, device = device)
+}
+
+export {predict, gradients, train, batch, features, backward};

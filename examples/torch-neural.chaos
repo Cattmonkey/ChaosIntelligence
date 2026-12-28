@@ -1,0 +1,21 @@
+// Two sensors, two directions of error. Keep the feature extractor fixed.
+import "std/neural" as N;
+import "std/torch" as T;
+
+let encoder = N.dense([[1, -1], [-1, 1]], [0, 0], "relu");
+let readings = [[1, 0], [0, 1]];
+let features = await T.features([encoder], readings);
+
+// Fit only the final layer. This balanced batch reaches zero loss in one step.
+let head = [N.dense([[0, 0]], [0])];
+let targets = [1, -1];
+let step = await T.batch(head, features.values, targets = targets, rate = 2);
+let check = await T.batch(step.model, features.values, targets = targets);
+
+// Use the same learned weights in PyTorch and in an ordinary Chaos function.
+let model = [encoder, step.model[0]];
+let holdout = [0.75, 0.25];
+let result = await T.predict(model, holdout);
+{backend: result.backend, device: result.device, features: features.values,
+ lossBefore: step.loss, lossAfter: check.loss,
+ prediction: result.prediction, reference: N.predict(model, holdout)}

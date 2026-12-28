@@ -1,38 +1,27 @@
 """Explicit Float32 bulk operations on optional GPU backends and portable CPU.
 
-Only bounded, immutable arithmetic IR and copied numeric tuples reach workers.
+Only bounded, immutable arithmetic IR, layer descriptors and copied numeric
+tuples reach workers.
 This module imports no Torch package while creating or analyzing language code.
 """
-import math
-import struct
 import sys
 import threading
+from contextlib import contextmanager
+from functools import partial
 
 from .language import Function, LanguageError, ResourceLimit, Node
 from . import gpu_ir
+from .gpu_data import MAX_ELEMENTS, _error, _float32, _matrix, _vector
+from .neural_plan import compile_layers
 
-MAX_NODES, MAX_ELEMENTS, MAX_DIMENSION, MAX_OPERATIONS = 128, 10000, 256, 64
+MAX_NODES, MAX_OPERATIONS = 128, 64
 _DEVICE_LOCKS = {'mps':threading.Lock(), 'cuda':threading.Lock()}
-
-
-def _error(message):
-    return LanguageError(message,code='gpu_error')
 
 
 def _check(cancel_event):
     if cancel_event.is_set():
         from .suspension import TaskCancelled
         raise TaskCancelled('GPU 计算任务已取消',_cancel_event=cancel_event)
-
-
-def _float32(value):
-    if type(value) not in (int,float): raise _error('Float32 输入需要有限 Number，不能为 Bool 或对象')
-    try:
-        result=struct.unpack('!f',struct.pack('!f',value))[0]
-    except (OverflowError,struct.error):
-        raise _error('数值超出有限 Float32 范围') from None
-    if not math.isfinite(result): raise _error('Float32 输入和输出必须有限')
-    return result
 
 
 def _device(device):
@@ -99,32 +88,6 @@ def _lower(evaluator,function):
         except ValueError as error:raise _error(str(error)) from None
 
 
-def _vector(evaluator,values):
-    if type(values) is not list or len(values)>MAX_ELEMENTS:raise _error('gpu_map values 需要至多 10000 项 List')
-    result=[]
-    for value in values:
-        evaluator.tick();result.append(_float32(value))
-    return tuple(result)
-
-
-def _matrix(evaluator,values):
-    if type(values) is not list or not values or len(values)>MAX_DIMENSION:
-        raise _error('矩阵需要 1–256 行的非空二维 List')
-    width=None;result=[];count=0
-    for row in values:
-        evaluator.tick()
-        if type(row) is not list or not row or len(row)>MAX_DIMENSION:
-            raise _error('矩阵每行需要 1–256 个数值')
-        if width is None:width=len(row)
-        if width!=len(row):raise _error('矩阵必须为矩形')
-        count+=len(row)
-        if count>MAX_ELEMENTS:raise _error('矩阵元素超过 10000')
-        copied=[]
-        for value in row:evaluator.tick();copied.append(_float32(value))
-        result.append(tuple(copied))
-    return tuple(result)
-
-
 def _operation(payload,kernel_info=None):
     from .suspension import CHECKPOINT,Effect
     yield CHECKPOINT
@@ -185,10 +148,49 @@ def gpu_devices(evaluator):
     return _task(evaluator,{'operation':'devices','device':'auto'})
 
 
+def torch_dense(evaluator, model, x, *, target=None, rate=None, batch=False,
+                features=False, upstream=None, device='auto'):
+    """Snapshot a network of dense and structured layers before admitting a cold compute Task."""
+    selected = _device(device)
+    if type(batch) is not bool or type(features) is not bool:
+        raise _error('batch 和 features 需要 Bool')
+    if features and (not batch or target is not None or rate is not None):
+        raise _error('特征提取需要批量输入，不能指定目标或学习率')
+    if upstream is not None and not features:
+        raise _error('upstream 仅用于特征矩阵的反向计算')
+    inputs = _matrix(evaluator, x if batch else [x])
+    targets = None
+    if target is not None:
+        values = target if batch else [target]
+        if type(values) is not list or len(values) != len(inputs):
+            raise _error('每个神经网络样本需要一个标量目标')
+        targets = _vector(evaluator, values)
+    if rate is not None:
+        rate = _float32(rate)
+        if targets is None or rate <= 0:
+            raise _error('训练需要目标和正数学习率')
+
+    layers, width, count = compile_layers(evaluator, model, len(inputs), len(inputs[0]), targets is not None)
+    if not features and width != 1:
+        raise _error('预测和训练需要标量输出，多维特征请用 std/torch.features')
+    if len(inputs) * width > MAX_ELEMENTS:
+        raise _error(f'神经网络输出超过 {MAX_ELEMENTS} 元素')
+    if upstream is not None:
+        upstream = _matrix(evaluator, upstream)
+        if len(upstream) != len(inputs) or len(upstream[0]) != width:
+            raise _error('上游梯度与特征矩阵的维度不匹配')
+        if count + len(inputs) * width > MAX_ELEMENTS:
+            raise _error(f'神经网络参数、输入和上游梯度总数超过 {MAX_ELEMENTS}')
+    return _task(evaluator, {'operation': 'dense', 'device': selected, 'layers': layers,
+                             'inputs': inputs, 'targets': targets, 'rate': rate,
+                             'batch': batch, 'features': features, 'upstream': upstream})
+
+
 def builtins(evaluator):
     return {'gpu_map':lambda fn,values,*,device='auto',compiler='tensor':gpu_map(evaluator,fn,values,device=device,compiler=compiler),
             'gpu_kernel_info':lambda task:gpu_kernel_info(evaluator,task),
             'gpu_matmul':lambda left,right,*,device='auto':gpu_matmul(evaluator,left,right,device=device),
+            'torch_dense':partial(torch_dense, evaluator),
             'gpu_devices':lambda:gpu_devices(evaluator)}
 
 
@@ -207,8 +209,8 @@ def _availability(torch):
 
 
 def _select(torch,requested):
-    cuda,mps=_availability(torch)
     if requested=='cpu':return 'cpu',None
+    cuda,mps=_availability(torch)
     if requested in ('auto','gpu'):
         if cuda:return 'cuda',None
         if mps:return 'mps',None
@@ -260,10 +262,31 @@ def _synchronize(torch,device):
     elif device=='cuda':torch.cuda.synchronize(torch.device('cuda:0'))
 
 
-def _torch_result(torch,payload,device,cancel_event):
-    lock=_DEVICE_LOCKS[device];_acquire(lock,cancel_event)
-    target='cuda:0' if device=='cuda' else device
+@contextmanager
+def _torch_device(torch, device, cancel_event):
+    """Serialize work per accelerator, including cancellation and readback."""
+    if device == 'cpu':
+        _check(cancel_event)
+        yield device
+        return
+    lock = _DEVICE_LOCKS[device]
+    _acquire(lock, cancel_event)
     try:
+        yield 'cuda:0' if device == 'cuda' else device
+    finally:
+        # Submitted GPU work must drain even if its logical Task was cancelled.
+        try:_synchronize(torch,device)
+        finally:lock.release()
+
+
+def _torch_result(torch,payload,device,cancel_event,fallback=None):
+    with _torch_device(torch, device, cancel_event) as target:
+        if payload['operation'] == 'dense':
+            from .torch_ops import execute
+            result = execute(torch, payload, target, lambda: _check(cancel_event))
+            _check(cancel_event)
+            result.update(backend='torch', dtype='float32', fallbackReason=fallback)
+            return result
         with torch.no_grad():
             _check(cancel_event)
             if payload['operation']=='map':
@@ -288,10 +311,6 @@ def _torch_result(torch,payload,device,cancel_event):
             if not bool(torch.isfinite(result).all().item()):raise _error('GPU 输出必须为有限 Float32')
             _check(cancel_event);output=result.detach().cpu().tolist();_check(cancel_event)
             return {'values':output,'device':actual,'backend':'torch','dtype':'float32','fallbackReason':None}
-    finally:
-        # Submitted GPU work must drain even if its logical Task was cancelled.
-        try:_synchronize(torch,device)
-        finally:lock.release()
 
 
 def _devices(torch,cancel_event):
@@ -302,14 +321,10 @@ def _devices(torch,cancel_event):
     if mps:devices.append('mps:0')
     actual='cpu'
     if selected!='cpu':
-        lock=_DEVICE_LOCKS[selected];_acquire(lock,cancel_event)
-        try:
+        with _torch_device(torch, selected, cancel_event) as target:
             _check(cancel_event)
-            actual=str(torch.empty(0,dtype=torch.float32,device='cuda:0' if selected=='cuda' else selected).device)
+            actual=str(torch.empty(0,dtype=torch.float32,device=target).device)
             _check(cancel_event)
-        finally:
-            try:_synchronize(torch,selected)
-            finally:lock.release()
     return {'backend':'torch' if torch is not None else 'python',
             'version':str(torch.__version__) if torch is not None else None,
             'cpu':True,'mps':mps,'cuda':cuda,'devices':devices,'defaultDevice':actual}
@@ -339,8 +354,11 @@ def _metal_result(payload,cancel_event,info):
 
 def _run(payload,cancel_event,info):
     requested=payload['device']
-    torch=None if requested=='cpu' else _load_torch(cancel_event)
+    dense = payload['operation'] == 'dense'
+    torch = _load_torch(cancel_event) if dense or requested != 'cpu' else None
     _check(cancel_event)
+    if dense and torch is None:
+        raise _error('std/torch 需要 PyTorch，请在运行环境中安装 GPU 可选依赖（Python 3.10+，见 chaos docs show gpu-compute）或使用 std/neural')
     if payload['operation']=='devices':return _devices(torch,cancel_event)
     device,fallback=_select(torch,requested);_check(cancel_event)
     if info is not None:
@@ -353,7 +371,7 @@ def _run(payload,cancel_event,info):
             # _metal_result released the MPS lock before this tensor fallback.
         elif compiler=='auto':info['fallbackReason']='non_mps_device' if device!='mps' else 'metal_unavailable'
         info.update(compiler='tensor',isolated=False,dispatches=0 if device=='cpu' else None)
-    if device!='cpu':return _torch_result(torch,payload,device,cancel_event)
+    if dense or device!='cpu':return _torch_result(torch,payload,device,cancel_event,fallback)
     output=(_cpu_map(payload['ir'],payload['values'],cancel_event) if payload['operation']=='map'
             else _cpu_matmul(payload['left'],payload['right'],cancel_event))
     _check(cancel_event)

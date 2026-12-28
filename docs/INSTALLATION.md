@@ -359,7 +359,9 @@ Python 3.10+ 可为实际取得的 wheel 安装 native extra，例如 `python -m
 
 ## GPU 与 Mac M 系列
 
-Python 3.10+ 可安装 `python -m pip install 'chaos-intelligence[gpu]'`，源码开发使用 `python -m pip install -e '.[gpu]'`。PyTorch 后端按实际可用性选择 CUDA 或 MPS／Metal；CUDA 发行包需要匹配设备和驱动。基础 Python 3.9 继续支持便携 CPU Float32 路径。检测由 `await gpu_devices()` 在后台执行，真正数值运行由 `await gpu_map(...)`／`await gpu_matmul(...)` 返回实际 device；安装成功不代表设备可用。完整精度、错误及取消合同见[GPU 指南](GPU_COMPUTE.md)。
+Python 3.10+ 可用 `python -m pip install '/absolute/path/chaos_intelligence-X.Y.Z-py3-none-any.whl[gpu]'`，将路径和版本换成实际取得的 wheel。源码开发使用 `python -m pip install -e '.[gpu]'`。如已指定 `CHAOS_PYTHON`，请用同一解释器安装依赖。
+
+`await gpu_devices()` 在后台检测可用设备，实际执行设备见任务返回的 `device`。基础 Python 3.9 继续支持 `gpu_map` 和 `gpu_matmul` 的 CPU 路径。[`std/torch`](GPU_COMPUTE.md#用-pytorch-训练同一个模型) 在 CPU、CUDA 和 MPS 上均需要 PyTorch。无需第三方数值库的单样本学习见 [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络)。
 
 ## 可选融合 Metal 编译
 

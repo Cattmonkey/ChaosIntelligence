@@ -1,0 +1,22 @@
+// Learn the signed trend of three consecutive sensor readings.
+import "std/layers" as L;
+import "std/neural" as N;
+import "std/torch" as T;
+
+// A length-two filter produces two local differences per sample.
+let model = [
+  L.conv1d(1, 2, [[-0.5, 0.5]], [0]),
+  N.dense([[0.5, 0.5]], [0])
+];
+let readings = [[0, 1, 2], [2, 1, 0]];
+let targets = [1, -1];
+let features = await T.features([model[0]], readings);
+
+// Train both layers, then evaluate the returned model on a new signal.
+let step = await T.batch(model, readings, targets = targets, rate = 0.5);
+let after = await T.batch(step.model, readings, targets = targets);
+let heldOut = await T.predict(step.model, [0, 0, 2]);
+{device: step.device, features: features.values,
+ lossBefore: step.loss, lossAfter: after.loss,
+ filterBefore: model[0].weights, filterAfter: step.model[0].weights,
+ prediction: heldOut.prediction}

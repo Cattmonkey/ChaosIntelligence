@@ -23,9 +23,9 @@ Lisp 有多个方言：Common Lisp 的对象／包／条件系统、Scheme 的 c
 | 模块 | 封闭包、import／export、相对路径、标准语言模块、[Program 库挂载链接](PROGRAM_LINKING.md)、无源码展开 AST 镜像、内容绑定的独立运行时／宏库与显式编译对象命名空间挂载 | Python pip 包／Common Lisp 包系统不能直接导入；没有自动依赖求解或下载；替换库实现需重新编译依赖客户端 |
 | 自编程 | 一等 Program、自身 AST 反射、候选修改／测试／CAS 采用、Process 原子演进 | 解释器自举、活栈迁移和任意自优化正确性证明未实现 |
 | 智能体与环境 | Agent／Session／AgentTool／Team／Plan／Goal／Skill／Computer／Device／Robot 原生值及效果、Code／Program 和持久 Process | 原生 OS 桌面视觉后端、自动技能选择、物理 HID 复合拖拽／按住仍待扩展；浏览器与串口／Linux HID 共用原效果、权限和资源合同 |
-| 工具链 | IDE／LSP、高亮／提示／格式化、文件树、IR 编辑、CLI／SDK／HTTP、断点单步与栈 | 当前全部 336 个全局原语与原生资源调用已有共享描述；提示仍为保守分析，完整静态类型推导和跨解释器调试未实现 |
+| 工具链 | IDE／LSP、高亮／提示／格式化、文件树、IR 编辑、CLI／SDK／HTTP、断点单步与栈 | 当前全部 337 个全局原语与原生资源调用已有共享描述；提示仍为保守分析，完整静态类型推导和跨解释器调试未实现 |
 | 编译 | 模块增量解析、静态潜在效果、可选 LLVM 精确整数区域 JIT、普通、async、generator 与 async generator 函数的可恢复 PC／结构 CFG、九类操作数与名称赋值／成员索引读写／完整键子表达式的递归控制降低、原调用与完整参数绑定的宿主事件组合 | 结构分支已由 LLVM 执行，叶子仍交回宿主；通用函数机器码、AOT、整程序指令重排／链接器优化尚无；0.73 已实现区域整数 DAG 调度 |
-| GPU | Float32 map／matmul、真实 Mac MPS；IR2 局部状态／分支／循环可直接生成 Metal | CUDA 仅 Tensor 适配；通用 GPU 语言、自动微分、完整张量库尚无 |
+| GPU | Float32 map／matmul、真实 Mac MPS、[神经网络自动微分](GPU_COMPUTE.md#用-pytorch-训练同一个模型)。IR2 局部状态／分支／循环可直接生成 Metal | CUDA 仅 Tensor 适配。尚无通用 GPU 语言、任意函数的自动微分或完整张量库 |
 | 内存与平台 | 宿主跨平台解释器、所有权和显式资源范围、已排空 Task／流的消费根退役、Python 宿主堆管理 | 自研 GC、跨目标 ABI 与通用异构编译尚无 |
 | 标准库与部署 | 语言标准模块、签名更新、安装包、在线／离线文档 | Python／Lisp 完整标准库与第三方生态尚未覆盖 |
 

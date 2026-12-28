@@ -1,0 +1,42 @@
+// An offline feedback policy learns the direction of a sensor trace.
+// All four layers run in one graph. Only an improvement on separate
+// observations can replace the model stored in the feedback state.
+import "std/layers" as L;
+import "std/neural" as N;
+import "std/torch" as T;
+import "std/feedback" as F;
+
+let initial = [
+  L.conv1d(1, 2, [[-0.5, 0.5], [0.5, -0.5]], [0, 0]),
+  L.transpose(2, 3),
+  L.encoder(2, causal = true, seed = 7),
+  N.dense([[0, 0, 0, 0, 0, 0]], [0])
+];
+let samples = [[0, 1, 2, 3], [3, 2, 1, 0]];
+let validation = [[0, 0.5, 1, 1.5], [1.5, 1, 0.5, 0]];
+let labels = [1, -1];
+
+async fn score(model) {
+  let result = await T.batch(model, validation);
+  let errors = zip(result.prediction, labels);
+  sum(map(fn(pair) { (pair[0] - pair[1]) ** 2 }, errors)) / length(errors)
+}
+
+async fn learn(ctx) {
+  let old = ctx.state;
+  let step = await T.batch(old.model, samples, targets = labels, rate = old.rate);
+  let error = await score(step.model);
+  let accept = error < old.error;
+  let state = if accept {
+    {model: step.model, error: error, rate: old.rate, accepted: old.accepted + 1}
+  } else {
+    {model: old.model, error: old.error, rate: old.rate / 2, accepted: old.accepted}
+  };
+  process_step(state, {device: step.device, accepted: accept})
+}
+
+let start = {model: initial, error: await score(initial), rate: 0.25, accepted: 0};
+let last = await F.run(learn, start, 5);
+let probe = await T.predict(last.state.model, [0, 1, 1.5, 2]);
+{device: probe.device, accepted: last.state.accepted, rate: last.state.rate,
+ errorBefore: start.error, errorAfter: last.state.error, prediction: probe.prediction}
