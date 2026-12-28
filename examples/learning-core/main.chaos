@@ -21,10 +21,13 @@ if type_of(input) == "Int" {
   let bias = round(fit.state[0].bias[0]);
   let module = "policy.chaos";
   // Only the pure deployment unit is a candidate, not this training driver.
+  let current = program_info(current_program());
+  let path = split(current.entry, "/");
+  let policyPath = join("/", take(length(path) - 1, path) + [module]);
   let base = program_from({
     kind: "program", entry: "check.chaos",
     files: {"check.chaos": "import \"policy.chaos\" as P; P.predict(input)",
-            "policy.chaos": program_info(current_program()).files[module]},
+            "policy.chaos": current.files[policyPath]},
     languageVersions: {"check.chaos": 2, "policy.chaos": 2}
   });
   fn propose(signal) {
@@ -39,7 +42,46 @@ if type_of(input) == "Int" {
   let verdict = await F.refine(base, module, propose, cases, 2);
   if !verdict.passed { throw verdict.history } else { null };
   let artifact = Core.compile(program_ir(verdict.candidate, module).root);
-  {active: Policy.predict(14), checked: verdict.report.checks[0].actual,
+  let result = {active: Policy.predict(14), checked: verdict.report.checks[0].actual,
    coefficients: [weight, bias], history: verdict.history,
-   source: program_info(verdict.candidate).files[module], exports: artifact.exports}
+   source: program_info(verdict.candidate).files[module], exports: artifact.exports};
+
+  // A view of this run, with no second execution or automatic adoption.
+  if input == "report" {
+    fn metric(label, value, detail) { ui_node("Metric", [label, str(value), detail]) }
+    fn check(row) {
+      let test = cases[row.index];
+      [test.input, Policy.predict(test.input), row.actual, test.expect]
+    }
+    fn attempt(row) {
+      [if row.accepted { "保留" } else { "未采用" }, length(row.failed), row.definitionHash]
+    }
+    let overview = ui_node("Stack", [[
+      metric("原函数", result.active, "输入 14"),
+      metric("通过验证的候选", result.checked, "输入 14"),
+      metric("通过用例", length(verdict.report.checks), "独立于训练样本")
+    ], "row", "large"]);
+    let evidence = ui_node("Table", [
+      ["输入", "原函数", "候选函数", "预期结果"], map(check, verdict.report.checks)
+    ]);
+    let changes = ui_node("Stack", [[
+      ui_node("Text", ["每轮候选都要通过相同的测试。查看失败数与对应的程序标识。"]),
+      ui_node("Table", [["决策", "失败数", "定义哈希"], map(attempt, verdict.history)])
+    ]]);
+    let samplesView = ui_node("Stack", [[
+      ui_node("Text", ["本地智能体传递观测，神经网络拟合参数，程序据此改写函数。"]),
+      ui_node("Table", [["输入", "观测值"], observations])
+    ]]);
+    ui_artifact("report", "函数演化实验", ui_node("Stack", [[
+      ui_node("Heading", ["同一个输入，为什么有两个答案？", 1]),
+      ui_node("Text", ["改变观测值或测试用例，再运行一次。原始策略保存在 policy.chaos 中，候选只在内存中验证。"]),
+      overview,
+      ui_node("Card", ["通过验证的代码", [ui_node("Code", [result.source, "chaos"])]]),
+      ui_node("Tabs", [[
+        ui_node("Tab", ["测试结果", [evidence]]),
+        ui_node("Tab", ["改写记录", [changes]]),
+        ui_node("Tab", ["原始观测", [samplesView]])
+      ]])
+    ]]))
+  } else { result }
 }

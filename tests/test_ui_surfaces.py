@@ -75,7 +75,14 @@ class UIHTTP(unittest.TestCase):
     page.wait_for_selector('.ui-card');self.assertEqual(page.locator('.ui-metric').count(),2);self.assertEqual(page.locator('.ui-chart-bar').count(),2);shot('ui-report')
     # The real upstream parser must agree with the native canonical tree.
     page.wait_for_function('()=>!!ChaosArtifacts.state.parse?.root');actual=page.evaluate('()=>{function n(v){if(Array.isArray(v))return v.map(n);if(v&&typeof v==="object"){if(v.type==="element")return {type:"element",typeName:v.typeName,props:n(v.props),partial:false};return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,n(x)]))}return v}return n(ChaosArtifacts.state.parse.root)}');definition=page.evaluate('ChaosArtifacts.state.definition');self.assertEqual(actual,definition['root'])
-    page.locator('.ui-table-scroll th button').first.click();self.assertEqual(page.locator('.ui-table-scroll tbody tr').first.inner_text(),'Alpha\t1');page.get_by_role('tab',name='Details',exact=True).click();page.locator('.ui-disclosure summary').click();self.assertIn('fn twice',page.locator('.ui-artifact-preview .ui-code').inner_text());shot('ui-interaction');page.locator('.ui-artifact-source summary').nth(1).click();page.get_by_label('产物要求 JSON',exact=True).fill('[{"component":"Table","minimum":1}]');page.get_by_role('button',name='验证要求',exact=True).click();page.wait_for_function('()=>document.querySelector("[data-passed]")?.dataset.passed==="true"');page.locator('.ui-artifact-source summary').nth(1).click()
+    headers=page.locator('.ui-table-scroll th')
+    for column,order,first in [(0,'ascending','Alpha\t1'),(0,'descending','Beta\t2'),(1,'ascending','Alpha\t1'),(0,'ascending','Alpha\t1')]:
+     headers.nth(column).locator('button').click()
+     self.assertEqual(page.locator('.ui-table-scroll th[aria-sort]').count(),1)
+     self.assertEqual(headers.nth(column).get_attribute('aria-sort'),order)
+     self.assertEqual(page.locator('.ui-table-scroll tbody tr').first.inner_text(),first)
+    self.assertEqual(page.evaluate('ChaosArtifacts.state.definition'),definition)
+    page.get_by_role('tab',name='Details',exact=True).click();page.locator('.ui-disclosure summary').click();self.assertIn('fn twice',page.locator('.ui-artifact-preview .ui-code').inner_text());shot('ui-interaction');page.locator('.ui-artifact-source summary').nth(1).click();page.get_by_label('产物要求 JSON',exact=True).fill('[{"component":"Table","minimum":1}]');page.get_by_role('button',name='验证要求',exact=True).click();page.wait_for_function('()=>document.querySelector("[data-passed]")?.dataset.passed==="true"');page.locator('.ui-artifact-source summary').nth(1).click()
     with page.expect_download()as download:page.locator('[data-ui-export="html"]').click()
     html=Path(self.tmp.name)/'report.html';download.value.save_as(html);self.assertIn('Research report',html.read_text())
     page.locator('.ui-artifact-source summary').first.click();page.get_by_label('OpenUI 源码',exact=True).fill('root = Heading("Edited draft",1)');page.get_by_role('button',name='校验并预览',exact=True).click();page.wait_for_function('()=>document.querySelector(".ui-artifact-preview h1")?.textContent==="Edited draft"');self.assertEqual(page.locator('.ui-artifact-preview h1').inner_text(),'Edited draft');self.assertEqual(page.evaluate('ChaosArtifacts.state.original.hash'),definition['hash']);shot('ui-source-edit')
@@ -86,8 +93,9 @@ class UIHTTP(unittest.TestCase):
     release=threading.Event();requests=[]
     class Stream:
      def __iter__(self):
-      yield {'choices':[{'index':0,'delta':{'content':'root = Heading("Streaming preview",1)'},'finish_reason':None}]}
+      yield {'choices':[{'index':0,'delta':{'content':'root = Stack([Heading("Streaming preview",1),Table(["A","B"],[[1,null],[2,'},'finish_reason':None}]}
       release.wait(10)
+      yield {'choices':[{'index':0,'delta':{'content':'-1]])])'},'finish_reason':None}]}
       yield {'choices':[{'index':0,'delta':{'content':None},'finish_reason':'stop'}]}
      def close(self):release.set()
     stream=Stream()
@@ -95,7 +103,15 @@ class UIHTTP(unittest.TestCase):
     generation='agent designer{provider:"model",tools:[]};await ui_generate(designer,"Local preview",title="Streaming")'
     current=self.app.get_project('workspace');current.update(source=generation,files={'main.chaos':generation});self.app.save_project(current,from_view='source')
     with patch.object(settings,'client',return_value=fake):
-     page.reload();page.wait_for_function('()=>!!project');page.locator('#runButton').click();page.locator('[data-console="artifact"]').click();page.locator('#expandConsole').click();page.wait_for_function('()=>window.ChaosArtifacts?.state.partial&&document.querySelector(".ui-artifact-preview h1")?.textContent==="Streaming preview"');self.assertEqual(page.evaluate('ChaosArtifacts.state.definition'),None);self.assertTrue(page.locator('[data-ui-export="html"]').is_disabled());shot('ui-streaming');release.set();page.wait_for_function('()=>!busy&&!launching&&ChaosArtifacts.state.definition?.title==="Streaming"');self.assertTrue(requests[0]['stream'])
+     page.reload();page.wait_for_function('()=>!!project');page.locator('#runButton').click();page.locator('[data-console="artifact"]').click();page.locator('#expandConsole').click();page.wait_for_function('()=>window.ChaosArtifacts?.state.partial&&document.querySelector(".ui-artifact-preview h1")?.textContent==="Streaming preview"');self.assertEqual(page.evaluate('ChaosArtifacts.state.definition'),None);self.assertTrue(page.locator('[data-ui-export="html"]').is_disabled());shot('ui-streaming')
+     headers.nth(1).locator('button').click()
+     self.assertEqual(headers.nth(1).get_attribute('aria-sort'),'ascending')
+     release.set()
+     page.wait_for_function('()=>!busy&&!launching&&ChaosArtifacts.state.definition?.title==="Streaming"')
+     self.assertTrue(requests[0]['stream'])
+     page.wait_for_function('()=>!document.querySelector(".ui-table-scroll th[aria-sort]")')
+     headers.nth(1).locator('button').click()
+     self.assertEqual(page.locator('.ui-table-scroll tbody td:last-child').all_text_contents(),['-1','—'])
     # A literal action invokes the original saved Chaos source in a new run.
     actionui='root = ActionButton("Inspect payload","inspect",{"answer":42})'
     action='let document=ui_from_openui('+json.dumps(actionui)+');if input!=null{await ui_dispatch(document,input.event,{inspect:agent_tool("inspect",fn(payload){payload})})}else{document}'

@@ -1,21 +1,33 @@
 [简体中文](README.md) · **English**
 
-![Chaos Intelligence — Turn agents into functions. Turn ideas into programs.](docs/assets/brand/hero-en.svg)
+# Chaos Intelligence
 
 <p align="center">
   <a href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip"><strong>Download project ZIP</strong></a> ·
-  <a href="#film">The Fifth Update</a> · <a href="https://chaosl.starsatai.com/">Interactive demo</a> ·
+  <a href="#film">Who verifies the result?</a> · <a href="https://chaosl.starsatai.com/">Interactive demo</a> ·
   <a href="#start-in-your-own-directory">Quick start</a> ·
   <a href="docs/MODEL_EXAMPLES.md">Agent examples</a> ·
   <a href="docs/README.md">Documentation</a> ·
   <a href="https://github.com/Cattmonkey/ChaosIntelligence/issues">Feedback</a>
 </p>
 
-## Turn agents into functions. Turn ideas into programs.
+**Chaos is a programming language that lets you call agents like functions.** Pass a proposal to a reviewer, check it against examples and keep only the changes your program accepts.
 
-**Chaos is a programming language that makes agents callable values—and a development environment you can bring into your project.** Compose ordinary functions with model-powered agents, coordinate work around a goal, and return an interactive page from the same program.
+<a id="film"></a>
 
-Use one `.chaos` source file through the native `chaos` CLI, the browser IDE, or the Python SDK. Keep exact computation in code and give models the parts that need interpretation or generation.
+## AI proposed an answer. How do you check it?
+
+[![Watch the one-minute film, from agent collaboration to live results](showcase/preview.gif)](https://chaosl.starsatai.com/#film)
+
+[Watch the film](https://chaosl.starsatai.com/#film) · [Download MP4](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · [Chinese captions](showcase/film.zh.vtt) · [Inspect the run](https://chaosl.starsatai.com/#experiment)
+
+In the [local experiment](examples/learning-core/main.chaos), the first candidate returns `42` for input `14`. It fails all three held-out cases. The next candidate restores the learned intercept and returns `43`. Inspect the passing code without changing the original.
+
+Download the [project ZIP](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip), extract it and run `./chaos quickstart --open` in the folder containing `main.chaos`. On Windows use `.\chaos.cmd quickstart --open`. This creates an editable experiment and offline report in a new `chaos-lab` folder. Requires Python 3.9+. No model key needed.
+
+**What can I build?** This 15-second IDE recording shows a different program returning an interactive dashboard, sorting the results, then tracing the calls behind it.
+
+[![Run a program and inspect the result in the Chaos IDE](showcase/ide.gif)](https://chaosl.starsatai.com/#report)
 
 [Try three interactive experiments](https://chaosl.starsatai.com/#compute). Estimate an unknown angle from simulated quantum measurements, explore fading memory with synthetic signals, or review five neural training rounds recorded on a Mac GPU. The first two are software simulations.
 
@@ -29,30 +41,6 @@ Use one `.chaos` source file through the native `chaos` CLI, the browser IDE, or
 ## One terminal, two independent checks
 
 Run `./bin/chaos run examples/noca-fleet.chaos` from source version 0.158.0 or later. Without input it returns `"Task"` offline. With [dedicated NOCA Lite targets](docs/COMPUTERS.md#从一个终端调度多台虚拟机), [one program](examples/noca-fleet.chaos) can check a web page and run a named terminal recipe in parallel. Each result has its own evidence and acceptance decision. The [visual reader](examples/noca-reader.chaos) shows how a model can decide when to scroll and stop. Bindings default to observation only. Live VMs require separate setup and validation.
-
-<a id="film"></a>
-
-## Would you accept the fifth update?
-
-[![The Fifth Update — a one-minute experiment in Chaos](showcase/preview.gif)](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/showcase/film.mp4)
-
-[Watch or download the film](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/showcase/film.mp4) · [Interactive walkthrough](showcase/README.md) · [Chinese captions](showcase/film.zh.vtt) · [Earlier films](#research-film)
-
-A model gets four readings and predicts whether the signal is rising or falling. Each training step proposes new weights. A Chaos function checks the candidate against two separate validation sequences. In round five, mean squared error rose from `0.04186` to `0.05935`. The program kept round four's weights.
-
-```chaos
-let accept = error < old.error;
-```
-
-In the [project ZIP](#start-in-your-own-directory) for v0.158.0 or later, try the first two commands offline with Python 3.9+. The third runs the film experiment and requires [PyTorch](docs/INSTALLATION.md#gpu-与-mac-m-系列). In Windows PowerShell use `.\chaos.cmd`. From a source checkout, use `./bin/chaos` or `.\bin\chaos.cmd`. An installed CLI uses `chaos`.
-
-```sh
-./chaos -c '40 + 2'
-./chaos run --example neural
-./chaos run --example torch
-```
-
-The [small dense model](examples/learning-neural.chaos) runs entirely in Chaos. The [film experiment](examples/torch-controller.chaos) combines convolution, transposition, a Transformer encoder and a dense readout. The film illustrates agent calls and replays one Apple MPS run on synthetic data. Rounds 1 and 4 passed the check. [Inspect the measurements](docs/FEEDBACK.md#查看五轮验证结果).
 
 ## A small language example
 
@@ -83,35 +71,7 @@ Configure a provider with `./chaos configure --models` or the project's `/contro
 
 [Multi-role pipeline](examples/learning-models/pipeline.chaos) · [Concurrent analysis](examples/learning-models/parallel.chaos) · [Function tools](examples/learning-models/function-tools.chaos) · [Goal Bot](examples/learning-models/goal-bot.chaos)
 
-## See the program work
-
-### Write, format, run, inspect
-
-![Actual Chaos IDE: formatting source, running a program, and inspecting results and public events](docs/assets/showcase/ide-workflow.gif)
-
-The IDE brings file management, semantic colors, completion, signature help, formatting, and execution together. The programming assistant prepares changes for you to inspect and apply.
-
-[Follow the walkthrough](examples/showcase/README.md) · [IDE guide](docs/IDE.md)
-
-### Return a page. Observe a running system.
-
-![Actual Chaos report and runtime network, using demonstration report data and recorded execution events](docs/assets/showcase/live-dashboard.gif)
-
-OpenUI components render program values. `RuntimeGraph` connects project structure with real run records; node details distinguish declared relationships from observed execution. Connected pages update as events arrive.
-
-These walkthroughs use actual v0.154.3 screens, with captions and adjusted pauses for readability. Public events show work and results, not private model reasoning. Live updates require a connected host.
-
-Generate the report offline in the project directory. List bundled programs, inspect the source, then export to a new file.
-
-```sh
-./chaos examples
-./chaos examples show report
-./chaos run --example report --html report.html
-```
-
-Open `report.html` and sort the table by team. The program totals 102 completed tasks and 15 in progress from four sample teams. To see live execution data, run the source in the IDE.
-
-[Report source](examples/showcase/live-report.chaos) · [Generative UI](docs/GENERATIVE_UI.md) · [Runtime networks](docs/LIVE_NETWORK_UI.md)
+[Reproduce the IDE demo](examples/showcase/README.md) · [Report program](examples/showcase/live-report.chaos) · [Runtime networks](docs/LIVE_NETWORK_UI.md)
 
 ## Start in your own directory
 
@@ -133,6 +93,10 @@ On Windows PowerShell, use `.\chaos.cmd` in place of `./chaos`. Setup installs p
 Prefer the terminal? Use `./chaos -c '40 + 2'` or `./chaos repl --empty`. An installed CLI uses `chaos`; the source checkout uses `./bin/chaos`. Explicit Python entry points remain available when needed.
 
 [Installation](docs/INSTALLATION.md) · [Getting started](docs/GETTING_STARTED.md) · [Command line](docs/COMMAND_LINE.md)
+
+### How do I update?
+
+In project ZIPs from v0.159.0, `./chaos update --check` checks GitHub for a stable release. Stop your project and use `./chaos update` to install it, or `./chaos rollback` to switch back. For older ZIPs, first use `./chaos replace "/path/to/Chaos-Project.zip"`. Retained launchers may require `./chaos replace --latest` on subsequent upgrades. See the [update guide](docs/UPDATES.md).
 
 ## Compose more than a chat
 

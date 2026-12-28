@@ -142,7 +142,12 @@
 .ui-artifact-preview td{border-top:1px solid var(--ui-edge)}
 .ui-artifact-preview tbody tr:hover{background:var(--ui-wash)}
 .ui-artifact-preview th button{background:none;border:0;padding:0;color:var(--ui-aqua);text-align:left}
-.ui-artifact-preview th button:is(:hover,[aria-pressed=true],[data-dir]){text-decoration:underline;text-underline-offset:4px}
+.ui-artifact-preview th button:hover{text-decoration:underline;text-underline-offset:4px}
+.ui-artifact-preview th[aria-sort] button{font-weight:700}
+.ui-sort-arrow{display:inline-block;min-width:1em;margin-inline-start:.35em;text-align:center}
+.ui-sort-arrow::after{content:"↕";opacity:.6}
+th[aria-sort=ascending] .ui-sort-arrow::after{content:"↑";opacity:1}
+th[aria-sort=descending] .ui-sort-arrow::after{content:"↓";opacity:1}
 .ui-chart figcaption{margin-bottom:14px}
 .ui-card .ui-chart figcaption{color:var(--ui-muted);font-size:14px;font-weight:500}
 .ui-chart-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr) minmax(3em,.6fr);gap:12px;align-items:center;font-size:14px}

@@ -6,6 +6,18 @@
 - 命令自动查找 Python 3.9+。旧项目缺少平台命令时可用 `python3 chaos.py` 或 `py -3 chaos.py`。
 - 包含语言、标准库、网页和文档。解释器、可选依赖、模型密钥和 GPU 驱动需自行准备。
 
+## 先看程序如何改进一个函数
+
+在解压后的目录运行以下命令。无需联网、密钥、网页服务或额外安装依赖。
+
+```sh
+./chaos quickstart --open
+```
+
+浏览器会尝试打开 `chaos-lab/index.html`。输入同样的 `14`，原函数返回 `14`，通过三项测试的候选返回 `43`。点击「改写记录」查看第一轮有几项未通过，再看「原始观测」里的训练数据。
+
+`chaos-lab/main.chaos` 是可编辑的实验，`chaos-lab/policy.chaos` 保存原函数。运行 `./chaos run chaos-lab/main.chaos` 可读到原结果、候选源码及验证记录。实验不会替换你的项目入口或磁盘上的原函数。若目录已存在，可直接查看报告，或用 `./chaos quickstart lab-2` 创建另一份。
+
 ## 先运行，再打开 IDE
 
 ```sh
@@ -53,7 +65,7 @@ setup 显式安装当前项目环境的依赖，需要可访问的 Python 包来
 | `./chaos run --example quantum` | 模拟两比特测量与反馈。再加 `--input-json 0`，比较 `correctedZero` 的变化 |
 | `./chaos run --example memory` | 比较两组仅首个输入不同的合成信号，观察差异如何随时间衰减 |
 | `./chaos run --example neural` | 六次模拟观测后，对新输入的预测由约 0.10 变为 0.55，目标是 0.50 |
-| `./chaos run --example torch` | 用独立读数验证卷积与 Transformer 的候选权重，复现短片里的五轮实验 |
+| `./chaos run --example torch` | 用独立读数验证卷积与 Transformer 的候选权重，观察五轮实验结果 |
 
 最后一项需要可选的 PyTorch，即使使用 CPU 也需要。先执行 `./chaos -c 'await gpu_devices()'` 查看当前环境，`backend` 应为 `torch`。实际执行设备看示例返回的 `device`。安装方法见 `./chaos docs show gpu-compute`，逐轮验证见 `./chaos docs show feedback`。
 
@@ -130,14 +142,16 @@ cd "/absolute/path/my-project"
 
 ## 直接替换新版
 
-先停止本项目的 IDE 和程序，在原工程中执行：
+从 0.159.0 起，在目录包中运行 `./chaos update --check` 可查看 GitHub 稳定版。确认需要升级时，先停止本工程的 IDE 和程序，再执行以下命令。
 
 ```sh
-./chaos replace "/absolute/path/new-project.zip"
+./chaos update
 ./chaos status
 ```
 
-接受完整 project ZIP 或 portable ZIP。通过完整性校验和语言自检后才切换环境，不覆盖源码、设置或数据库。若显示 `dependenciesReady: false`，执行 `./chaos setup --yes` 再启动完整功能。需要回退时使用 `./chaos rollback`；回退只恢复运行环境及配套依赖，不撤销用户数据或外部操作。
+只在有新版时下载并校验完整目录包。平时运行程序不会自动检查更新。已下载完整 ZIP 或首次从 0.158.0 升级时，改用 `./chaos replace "/absolute/path/Chaos-Project.zip"`。若升级后保留的旧启动器提示需要独占锁，下次在线升级用 `./chaos replace --latest`。
+
+环境切换保留源码、设置与数据库。若 `dependenciesReady` 为 `false`，需要完整功能时运行 `./chaos setup --yes`。用 `./chaos rollback` 恢复上一环境及配套依赖。查看 `./chaos docs show updates` 了解校验与回退范围。
 
 旧版若没有 replace 命令，从解压后的新版包目录执行 `./chaos install "/absolute/path/old-project"`。迁移只替换可识别的官方旧启动器；已支持环境协议的启动器保持原样，不支持该协议的定制入口会拒绝覆盖。不要把新版 ZIP 覆盖解压进旧工程，也不要只覆盖其中部分 Python 文件。
 

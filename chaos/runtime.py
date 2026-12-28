@@ -5,9 +5,6 @@ import os
 import re
 import threading
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 import uuid
 from .graph import GraphError, validate, level, executable
 from .language import Evaluator, LanguageError, ResourceLimit, ExecutionControl, serializable
@@ -22,7 +19,6 @@ from .language import check_type
 from .ownership import RuntimeLease
 from .store import version_number
 from .modules import ProgramBundle, project_language_versions
-from .debugger import DebugSession, options as debug_options
 
 TOOLS = BUILTIN_TOOLS  # compatibility for existing embedding callers
 SAFE_TOOLS = set(DEFAULT_CAPABILITIES)
@@ -1304,7 +1300,10 @@ class Engine:
             project = self.store.project(project_id)
             if version != project['version']:
                 raise Conflict('运行版本已过期，请重新载入')
-            config = debug_options(debug, project['files'])
+            config = None
+            if debug is not None:
+                from .debugger import DebugSession, options as debug_options
+                config = debug_options(debug, project['files'])
             if config is not None and (mode != 'source' or auto):
                 raise ValueError('调试需要 mode=source 且 autoOptimize=false，以固定执行版本')
             self.active[run_id] = (cancel, project_id)

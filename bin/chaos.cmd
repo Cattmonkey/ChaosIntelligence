@@ -2,14 +2,14 @@
 setlocal EnableExtensions DisableDelayedExpansion
 set "chaos_bootstrap=%~dp0..\chaos.py"
 if defined CHAOS_PYTHON goto configured
-py -3 -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)" <nul >nul 2>&1
+py -3 -I -S -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)" <nul >nul 2>&1
 if not errorlevel 1 goto py_launcher
-python -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)" <nul >nul 2>&1
+python -I -S -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)" <nul >nul 2>&1
 if not errorlevel 1 goto python_launcher
 echo Chaos needs Python 3.9+ as its runtime. Install it or set CHAOS_PYTHON to its executable path. 1>&2
 exit /b 127
 :configured
-"%CHAOS_PYTHON%" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)" <nul >nul 2>&1
+"%CHAOS_PYTHON%" -I -S -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 9) else 1)" <nul >nul 2>&1
 if errorlevel 1 goto invalid_config
 "%CHAOS_PYTHON%" "%chaos_bootstrap%" %*
 exit /b %errorlevel%

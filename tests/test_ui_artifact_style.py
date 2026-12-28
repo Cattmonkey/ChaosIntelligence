@@ -28,6 +28,7 @@ class ArtifactStyleTests(unittest.TestCase):
     def test_portable_document_embeds_local_styles_only(self):
         document = export(REPORT)
         self.assertIn((WEB / 'artifacts.css').read_text(encoding='utf-8'), document)
+        self.assertIn((WEB / 'artifact-table.js').read_text(encoding='utf-8'), document)
         self.assertNotIn('@import', document)
         self.assertNotIn('<link', document)
         graph = export('root = NetworkGraph("Graph",[{id:"a",label:"A",status:"running"}],[],"radial","light")', 'page')
@@ -35,6 +36,30 @@ class ArtifactStyleTests(unittest.TestCase):
         self.assertIn('ui-network-theme-light"', graph)
         self.assertIn('ui-network-node status-running"', graph)
         self.assertNotIn('@import', graph)
+
+    @unittest.skipUnless(sync_playwright, 'Playwright unavailable')
+    def test_offline_sort_stable_numeric_and_nulls_last(self):
+        document = export('root = Table(["Name","Count"],[["B",2],["D",null],["A",2],["E",1.25],["C",-10]])')
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                page.set_content(document)
+                for column, order, arrow, names in [
+                    (1, 'ascending', '↑', 'CEBAD'), (1, 'descending', '↓', 'BAECD'),
+                    (0, 'ascending', '↑', 'ABCDE'), (1, 'ascending', '↑', 'CEBAD')
+                ]:
+                    header = page.locator('th').nth(column)
+                    header.locator('button').press('Enter')
+                    self.assertEqual(page.locator('th[aria-sort]').count(), 1)
+                    self.assertEqual(header.get_attribute('aria-sort'), order)
+                    self.assertEqual(page.locator('button[data-dir]').count(), 1)
+                    self.assertIn(arrow, header.locator('.ui-sort-arrow').evaluate(
+                        'n=>getComputedStyle(n,"::after").content'))
+                    self.assertEqual(page.locator('tbody td:first-child').all_text_contents(), list(names))
+                    self.assertEqual(page.locator('td[data-null]').inner_text(), '—')
+            finally:
+                browser.close()
 
     @unittest.skipUnless(sync_playwright, 'Playwright unavailable')
     def test_offline_responsive_theme_motion_controls_and_print(self):

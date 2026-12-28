@@ -342,6 +342,11 @@ def main(argv=None,root=None,environment_locked=False):
     incoming = list(sys.argv[1:] if argv is None else argv)
     if incoming and (incoming[0] == '-c' or incoming[0] == '-' or incoming[0].endswith('.chaos')):
         incoming = ['run', *incoming]
+    if incoming == ['help']:
+        incoming = ['--help']
+    if incoming and incoming[0] == 'quickstart':
+        from .quickstart import main as quickstart
+        return quickstart(incoming[1:], project_mode=True, root=root)
     if incoming and incoming[0] == 'examples':
         from .example_cli import main as examples_main
         return examples_main(incoming[1:], launcher=r'.\chaos.cmd' if os.name == 'nt' else './chaos')
@@ -377,11 +382,18 @@ def main(argv=None,root=None,environment_locked=False):
     if incoming and incoming[0] in ('configure', 'setup', 'doctor'):
         from .project_deployment import main as deployment_main
         return deployment_main(root, incoming, environment_locked=environment_locked)
-    parser=argparse.ArgumentParser(prog='chaos project',description=__doc__,epilog='Also: -c SOURCE, FILE.chaos, ask QUESTION [--directory DIR --role ROLE --stream], assist --help, bootstrap [FILE] [--directory DIR], setup/configure/doctor [--directory DIR], docs list/show, examples [show NAME], run --example report --html report.html. No arguments opens the IDE.')
+    parser=argparse.ArgumentParser(prog='chaos project',description=__doc__,epilog='Also: quickstart [--open], -c SOURCE, FILE.chaos, ask QUESTION [--directory DIR --role ROLE --stream], assist --help, bootstrap [FILE] [--directory DIR], setup/configure/doctor [--directory DIR], docs list/show, examples [show NAME], run --example report --html report.html. No arguments opens the IDE.')
     commands=parser.add_subparsers(dest='action',required=True)
     init=commands.add_parser('init');init.add_argument('directory')
     install=commands.add_parser('install',help='Copy the clean environment into another project');install.add_argument('directory')
-    replace=commands.add_parser('replace',help='Validate and select a complete new project or portable ZIP');replace.add_argument('archive');replace.add_argument('--directory')
+    update=commands.add_parser('update',help='Install a newer official project ZIP from GitHub',allow_abbrev=False)
+    update.add_argument('--check',action='store_true',help='Check the latest stable version without downloading the ZIP')
+    update.add_argument('--directory')
+    replace=commands.add_parser('replace',help='Validate and select a complete new project or portable ZIP',allow_abbrev=False)
+    package=replace.add_mutually_exclusive_group(required=True)
+    package.add_argument('archive',nargs='?')
+    package.add_argument('--latest',action='store_true',help='Fetch the official ZIP using a legacy launcher')
+    replace.add_argument('--directory')
     for action in ('rollback','status'):
         commands.add_parser(action).add_argument('--directory')
     for action in('run','check','fmt','repl'):
@@ -415,6 +427,14 @@ def main(argv=None,root=None,environment_locked=False):
             runtime=environment(Path(root))/'runtime' if root else Path(__file__).resolve().parent.parent
             print(json.dumps(install(runtime,args.directory),ensure_ascii=False));return 0
         project=select_project(args.directory, root)
+        if args.action=='update' or (args.action=='replace' and args.latest):
+            from .project_update import update as update_project
+            locked=environment_locked if root is not None else False
+            if args.action=='replace' and locked is True:
+                # Legacy launchers used a boolean but already locked replacement exclusively.
+                locked='exclusive'
+            result=update_project(project,check=getattr(args,'check',False),locked=locked)
+            print(json.dumps(result,ensure_ascii=False,indent=2));return 0
         if args.action in ('replace','rollback','status'):
             from . import project_environment as env
             locked=environment_locked and root is not None and project.root==Path(root).resolve()

@@ -12,6 +12,18 @@ Chaos 可以把普通函数、智能体和有状态的反馈循环写在同一�
 
 后续各节用 **project ZIP** 示范，Windows 将 `./chaos` 换为 `.\chaos.cmd`。源码与已安装 CLI 都能运行下面的单文件程序，设置和启动 IDE 的命令有所不同，见[安装说明](INSTALLATION.md)。旧目录没有平台启动命令时，可用 `python3 chaos.py` 或 `py -3 chaos.py`。
 
+## 同一个输入，为什么会有两个答案？
+
+从 0.159.0 起，解压后运行一条命令，就能看到本地智能体提供观测、程序学习参数并验证新函数的结果。
+
+```sh
+./chaos quickstart --open
+```
+
+打开 `chaos-lab/index.html`，在「测试结果」里找到输入 `14` 的一行。原函数返回 `14`，候选返回 `43`。切换到「改写记录」，查看两轮候选的失败数。
+
+实验完全离线。省略 `--open` 也会生成文件。可以编辑 `chaos-lab/main.chaos` 和 `chaos-lab/policy.chaos`，已有目录不会被覆盖。想试着改一行代码、重新导出报告，见[把观测变成函数](FEEDBACK.md#把观测变成函数)。
+
 ## 1. 解压或安装到自己的工程
 
 将可信发布者提供的完整 **project ZIP** 解压到新目录。确认根目录有 `chaos.py` 和 `main.chaos`，然后执行默认入口，模板结果为 `42`：
@@ -29,7 +41,7 @@ cd "/absolute/path/existing-project"
 ./chaos run
 ```
 
-已有其他工程文件不影响安装；若 `chaos`、`chaos.cmd`、`chaos.py`、`chaos.project.json`、`main.chaos` 或要创建的环境位置发生冲突，安装会拒绝，不覆盖内容。install 安装干净运行时和五个初始文件（含 `chaos`、`chaos.cmd` 命令入口），不复制分发目录里的用户设置、密钥、源码或运行历史。支持 replace 的 Chaos 工程直接用 replace 更新。更早的旧项目可从新版包执行 install 到旧工程；只迁移与原包一致的官方启动器，已支持环境协议的启动器保持原样；不支持该协议的定制旧入口会拒绝覆盖。
+已有其他工程文件不影响安装；若 `chaos`、`chaos.cmd`、`chaos.py`、`chaos.project.json`、`main.chaos` 或要创建的环境位置发生冲突，安装会拒绝，不覆盖内容。install 安装干净运行时和五个初始文件（含 `chaos`、`chaos.cmd` 命令入口），不复制分发目录里的用户设置、密钥、源码或运行历史。已有 Chaos 工程可按照下文第 7 节升级。
 
 自己的 `.chaos` 模块放在工程根目录或子目录，避免放进管理环境的隐藏 `.chaos` 目录。初始运行时位于 `.chaos/runtime`；更新后的活动环境由启动器选择。配置和状态仍保存在本工程内。源码开发或 wheel 安装方式见[安装说明](INSTALLATION.md)。
 
@@ -165,16 +177,11 @@ macOS／Linux 的真实终端还可以运行 `./chaos run interactive-progress.c
 
 ## 7. 直接替换新版本
 
-取得可信的新 project ZIP 或 portable ZIP，退出当前项目的 IDE／后台程序，然后在原项目目录执行：
+在 **0.159.0 及以后的目录包**内，运行 `./chaos update --check` 查看当前版本和 GitHub 稳定版。若 `available` 为 `true`，先退出本项目的 IDE 和后台程序，再运行 `./chaos update`。成功后用 `./chaos status` 查看实际版本。
 
-```sh
-./chaos replace "/absolute/path/Chaos-Project-New.zip"
-./chaos status
-./chaos --version
-./chaos run
-```
+0.158.0 及更早的目录包需先[下载完整目录包](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip)。在原工程目录用 `./chaos replace "/absolute/path/Chaos-Project.zip"` 安装，将路径换为实际下载位置。升级后若旧启动器提示需要独占锁，以后在线更新改用 `./chaos replace --latest`。更早的项目没有 `replace` 时，参见[更新说明](UPDATES.md)。
 
-替换会校验完整包并执行候选语言自检，成功后切换运行环境；源码、模型设置和数据库留在原位。依赖需求与 Python／平台指纹匹配时可继承，否则按提示执行 `./chaos setup --yes`。此流程使用本地取得的包，不要求配置在线更新地址。
+版本替换会保留源码、模型设置和数据库。如果依赖需要重装，执行 `./chaos setup --yes`。
 
 需要恢复上一环境时，关闭本项目的 IDE／后台程序后执行 `./chaos rollback`，再照常启动。回退包括该环境的依赖，不撤销源码编辑、配置修改或程序产生的数据。不要将新 project ZIP 覆盖解压到原工程，也不要把用户文件放进版本环境中。验证、保留与回退范围见[更新说明](UPDATES.md)。
 

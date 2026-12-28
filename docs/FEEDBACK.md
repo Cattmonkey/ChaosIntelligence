@@ -96,6 +96,32 @@ let end = await F.run(step, prefix.state, 4, offset = prefix.output);
 
 忽略偏置的第一版未通过。第二版生成 `predict(x) = x * 3 + 1`。输出中的 `history` 给出失败索引和候选散列，`source` 是最终模块源码。没有采用或写盘，`active` 因而仍为 14，`checked` 为 43。参数取整是本例选择的策略，对一般数据应重新设计测试。
 
+### 修改一次输入，检查原函数是否改变
+
+从 0.159.0 起，在目录包里运行以下命令。源码版使用 `./bin/chaos`，安装版使用 `chaos`。已经生成 `chaos-lab` 的读者从第二条开始。
+
+```sh
+./chaos quickstart
+./chaos run chaos-lab/main.chaos --input-json 14
+./chaos run chaos-lab/main.chaos
+```
+
+第二条命令传入整数，只调用 `policy.chaos` 中的原函数，返回 `14`。第三条运行完整实验，输出 JSON。打开 `chaos-lab/index.html`，比较「测试结果」「改写记录」「原始观测」。例如，把 `chaos-lab/main.chaos` 中最后一个测试用例的 `input: 2, expect: 7` 改成 `input: 4, expect: 13`。再运行第三条，确认三个用例仍通过。
+
+要重新导出修改后的报告，传入 JSON 字符串 `"report"` 并指定新文件名。macOS／Linux 终端使用以下命令。
+
+```sh
+./chaos run chaos-lab/main.chaos --input-json '"report"' --html chaos-lab/second.html
+```
+
+Windows PowerShell 调用目录包的 `.cmd` 入口时，用 `--%` 保留后续参数中的转义字符。
+
+```powershell
+.\chaos.cmd --% run chaos-lab/main.chaos --input-json \"report\" --html chaos-lab/second.html
+```
+
+运行自己的实验副本时要指定文件路径。`run --example evolve` 始终运行随包提供的版本。
+
 ## 在反馈循环中训练神经网络
 
 [两层网络示例](../examples/learning-neural.chaos)用六次观测学习两个输入之差的绝对值。运行 `./bin/chaos examples/learning-neural.chaos`。对未参加训练的 `[0.75,0.25]`，预测从约 0.10 变到约 0.55，目标为 0.50。

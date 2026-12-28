@@ -1,56 +1,56 @@
 """Chaos public SDK: functional agents, composable workflows and runtime APIs."""
+from importlib import import_module as _import_module
+
 from .version import __version__
-from .client import Client, APIError, ValidationError, NotFoundError, ConflictError, TransportError
-from .extensions import Registry, ToolSpec, ProviderSpec, AgentRequest, ExtensionContext, Final, ToolCall
-from .framework import Framework, RunHandle, RunFailed
-from .workflow import Workflow
 
-__all__ = ['__version__', 'Client', 'Framework', 'Workflow', 'Registry', 'ToolSpec', 'ProviderSpec',
-           'AgentRequest', 'ExtensionContext', 'Final', 'ToolCall', 'RunHandle', 'RunFailed',
-           'APIError', 'ValidationError', 'NotFoundError', 'ConflictError', 'TransportError']
 
-from .language import Evaluator, LanguageError, ResourceLimit
-from .modules import ProgramBundle
-from .program_linking import link_program
-from .compiler import compile_program, compile_bundle
-from .compilation_artifact import compile_artifact, load_artifact
-from .executable_image import compile_objects, link_objects, compile_executable, load_executable, mount_objects
-from .program import parse_program, format_program, validate_program, patch_program, project_program, workflow_source
-from .session import Session
-__all__ += ["compile_artifact","load_artifact","link_program","compile_program","compile_bundle","Evaluator","LanguageError","ResourceLimit","ProgramBundle","Session","parse_program","format_program","validate_program","patch_program","project_program","workflow_source"]
-__all__ += ['compile_objects', 'link_objects', 'compile_executable', 'load_executable', 'mount_objects']
+# One public API for the full SDK and minimal, standard-library launchers.
+# Resolving a symbol returns the original object, never a proxy or subclass.
+_EXPORTS = (
+    ('client', ('Client',)),
+    ('framework', ('Framework',)),
+    ('workflow', ('Workflow',)),
+    ('extensions', ('Registry', 'ToolSpec', 'ProviderSpec', 'AgentRequest', 'ExtensionContext', 'Final', 'ToolCall')),
+    ('framework', ('RunHandle', 'RunFailed')),
+    ('client', ('APIError', 'ValidationError', 'NotFoundError', 'ConflictError', 'TransportError')),
+    ('compilation_artifact', ('compile_artifact', 'load_artifact')),
+    ('program_linking', ('link_program',)),
+    ('compiler', ('compile_program', 'compile_bundle')),
+    ('language', ('Evaluator', 'LanguageError', 'ResourceLimit')),
+    ('modules', ('ProgramBundle',)),
+    ('session', ('Session',)),
+    ('program', ('parse_program', 'format_program', 'validate_program', 'patch_program', 'project_program', 'workflow_source')),
+    ('executable_image', ('compile_objects', 'link_objects', 'compile_executable', 'load_executable', 'mount_objects')),
+    ('workspace', ('Workspace', 'WorkspaceConflict')),
+    ('settings', ('Settings',)),
+    ('plugins', ('PluginHost', 'PluginSpec')),
+    ('portable', ('PackageError', 'build_portable', 'extract_portable', 'verify_portable')),
+    ('devices', ('DeviceSpec',)),
+    ('device_serial', ('SerialHID', 'DeviceTransportError', 'serial_device', 'load_device_registry')),
+    ('device_linux', ('LinuxHID', 'linux_hid_device')),
+    ('robots', ('RobotSpec',)),
+    ('robot_openbot', ('SerialOpenBot', 'RobotTransportError', 'openbot_robot')),
+    ('robot_config', ('load_robot_registry',)),
+    ('computer_adapters', ('ComputerSpec',)),
+    ('mobile_mcp', ('MobileMCP', 'mobile_mcp_computer')),
+    ('noca', ('noca_computer',)),
+    ('computer_config', ('load_computer_registry',)),
+    ('service', ('ServiceSpec', 'ServiceManager', 'ServiceError')),
+    ('native_code_cache', ('NativeCodeCache',)),
+    ('native_objects', ('NativeObjectCache',)),
+)
+_OWNER = {name: module for module, names in _EXPORTS for name in names}
+__all__ = ['__version__', *_OWNER]
 
-from .workspace import Workspace, WorkspaceConflict
-__all__ += ['Workspace','WorkspaceConflict']
 
-from .settings import Settings
-from .plugins import PluginHost, PluginSpec
-__all__ += ['Settings','PluginHost','PluginSpec']
+def __getattr__(name):
+    module = _OWNER.get(name)
+    if module is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(_import_module('.' + module, __name__), name)
+    globals()[name] = value
+    return value
 
-from .portable import PackageError, build_portable, extract_portable, verify_portable
-__all__ += ['PackageError', 'build_portable', 'extract_portable', 'verify_portable']
 
-from .devices import DeviceSpec
-from .device_serial import SerialHID, DeviceTransportError, serial_device, load_device_registry
-__all__ += ['DeviceSpec', 'SerialHID', 'DeviceTransportError', 'serial_device', 'load_device_registry']
-
-from .device_linux import LinuxHID, linux_hid_device
-__all__ += ['LinuxHID', 'linux_hid_device']
-
-from .robots import RobotSpec
-from .robot_openbot import SerialOpenBot, RobotTransportError, openbot_robot
-from .robot_config import load_robot_registry
-__all__ += ['RobotSpec', 'SerialOpenBot', 'RobotTransportError', 'openbot_robot', 'load_robot_registry']
-
-from .computer_adapters import ComputerSpec
-from .mobile_mcp import MobileMCP, mobile_mcp_computer
-from .noca import noca_computer
-from .computer_config import load_computer_registry
-__all__ += ['ComputerSpec','MobileMCP','mobile_mcp_computer','noca_computer','load_computer_registry']
-
-from .service import ServiceSpec, ServiceManager, ServiceError
-__all__ += ['ServiceSpec', 'ServiceManager', 'ServiceError']
-
-from .native_code_cache import NativeCodeCache
-from .native_objects import NativeObjectCache
-__all__ += ['NativeCodeCache', 'NativeObjectCache']
+def __dir__():
+    return sorted(set(globals()) | set(__all__))

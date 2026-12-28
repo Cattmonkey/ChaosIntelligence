@@ -2,14 +2,6 @@
 
 <p align="right"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
 
-<picture>
-  <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/assets/brand/hero-mobile-dark.svg">
-  <source media="(max-width: 700px)" srcset="docs/assets/brand/hero-mobile-light.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/hero-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/hero-light.svg">
-  <img alt="Chaos Intelligence — 把智能体当函数，把想法写成程序。" src="docs/assets/brand/hero-light.svg" width="100%">
-</picture>
-
 <p align="center">
   <a href="#start"><strong>先运行一行</strong></a> ·
   <a href="#film"><strong>看 60 秒短片</strong></a> ·
@@ -19,22 +11,42 @@
   <a href="#支持项目">支持项目</a>
 </p>
 
-**Chaos 是一门能把智能体当作函数调用的编程语言。** 在同一个 `.chaos` 文件里，你可以让智能体起草方案，用普通函数验证结果，再把通过验证的版本交给下一轮。终端、网页 IDE 和 SDK 都能运行这份程序。
+**Chaos 是一门把智能体当作函数调用的编程语言。** 让一个智能体提出方案，把结果交给另一个智能体复核，再用你写的测试决定是否采用。普通函数、智能体、工具和界面可以写在同一份 `.chaos` 程序里。
 
-[**量子计算仿真**](https://chaosl.starsatai.com/#quantum) 从模拟测量结果估计未知角度　·　[**生物智能探索**](https://chaosl.starsatai.com/#bio) 用合成信号观察记忆消退　·　[**底层神经网络引擎**](https://chaosl.starsatai.com/#neural) 训练模型并检验更新
+<a id="film"></a>
 
-[在浏览器里体验三个实验](https://chaosl.starsatai.com/#compute)。前两项是软件模拟，第三项回放 Mac GPU 上的训练记录。
+## AI 给了答案，谁来验证？
+
+[![60 秒短片《谁来验证？》预告。三个智能体分工，函数经历两次验证，IDE 生成交互报告。](showcase/preview.gif)](https://chaosl.starsatai.com/#film)
+
+[▶ 看 60 秒短片](https://chaosl.starsatai.com/#film) · [下载 1080p](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · [中文字幕](showcase/film.zh.vtt) · [查看实验结果](https://chaosl.starsatai.com/#experiment) · [更多影片](#research-film)
+
+**程序能改进自己吗？** 输入 `14`，原函数原样返回 `14`。程序从三组观测中学习，第一次写出 `3 × x`，得到 `42`，三个测试全失败。第二次补上常数项，得到 `43`，三个测试全部通过。你可以检查候选源码和每轮记录，原函数仍保留在磁盘上。
+
+**能把实验变成可用的软件吗？** 下面是 15 秒编辑器实录。运行[项目进展程序](examples/showcase/live-report.chaos)，查看四个小组的演示数据，点击表头排序，再打开真实运行网络检查节点。
+
+[![真实 IDE 录屏，从编写函数到报告、图表与运行关系](showcase/ide.gif)](https://chaosl.starsatai.com/#report)
+
+[打开可交互报告](https://chaosl.starsatai.com/#report) · [跟着录屏操作](examples/showcase/README.md) · [量子仿真、仿生记忆与神经网络实验](https://chaosl.starsatai.com/#compute)
 
 <a id="start"></a>
 
-## 先运行一行
+## 怎么开始第一次实验？
 
-准备好 Python 3.9+，在对应目录打开终端。三种入口都返回 `42`，无需联网或模型密钥。
+下载 [Chaos-Project.zip](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip)，解压后在 `main.chaos` 所在目录打开终端。需要 Python 3.9+。实验可以离线运行，无需配置模型。
 
-| 你拿到的是什么 | macOS / Linux | Windows PowerShell |
+```sh
+./chaos quickstart --open
+```
+
+Windows PowerShell 用 `.\chaos.cmd quickstart --open`。在源码仓库运行 `./bin/chaos quickstart --open`。打开的报告包含**测试结果、改写记录、原始观测**。源码在 `chaos-lab/main.chaos`，可修改后执行 `./chaos run chaos-lab/main.chaos`。已有同名目录时指定一个新名称，如 `./chaos quickstart lab-2 --open`。
+
+### 只想运行一行？
+
+| 入口 | macOS / Linux | Windows PowerShell |
 | --- | --- | --- |
-| [仓库源码](https://github.com/Cattmonkey/ChaosIntelligence/archive/refs/heads/main.zip)，有 `bin/` 和 `examples/` | `./bin/chaos -c '40 + 2'` | `.\bin\chaos.cmd -c '40 + 2'` |
-| [目录包](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip)，有 `main.chaos` | `./chaos -c '40 + 2'` | `.\chaos.cmd -c '40 + 2'` |
+| [目录包](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip) | `./chaos -c '40 + 2'` | `.\chaos.cmd -c '40 + 2'` |
+| [源码](https://github.com/Cattmonkey/ChaosIntelligence/archive/refs/heads/main.zip) | `./bin/chaos -c '40 + 2'` | `.\bin\chaos.cmd -c '40 + 2'` |
 | 已安装命令行 | `chaos -c '40 + 2'` | `chaos -c '40 + 2'` |
 
 ### 把一段程序变成一份报告
@@ -61,29 +73,6 @@
 
 源码版 0.158.0 起，不传输入只返回 `"Task"`，可以离线试用。按[配置步骤](docs/COMPUTERS.md#从一个终端调度多台虚拟机)连接独立的 NVIDIA NOCA Lite 测试机后，再执行[双机检查](examples/noca-fleet.chaos)，或让[视觉智能体翻页查找样本号](examples/noca-reader.chaos)。默认只读，动作需宿主开放及项目授权。
 
-<a id="film"></a>
-
-## 第五次更新，你会接受吗？
-
-[![《第五次更新》预告，智能体协作、合成信号、网络层与逐轮验证](showcase/preview.gif)](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/showcase/film.mp4)
-
-[▶ 观看或下载 60 秒短片](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/showcase/film.mp4) · [打开交互演示的方法](showcase/README.md) · [中文字幕](showcase/film.zh.vtt) · [复核五轮数据](docs/FEEDBACK.md#查看五轮验证结果) · [更多影片](#research-film)
-
-让模型读四个数，判断信号是上升还是下降。每次训练后，程序都用另两条序列检查新模型。第四轮的验证误差是 `0.04186`，第五轮变成 `0.05935`。决定留下哪一版的代码只有一行。
-
-```chaos
-let accept = error < old.error;
-```
-
-[完整示例](examples/torch-controller.chaos)把卷积、转置、Transformer 编码器和全连接层组合起来。安装[可选 PyTorch 后端](docs/INSTALLATION.md#gpu-与-mac-m-系列)后，在 **0.158.0 或更新版本的目录包**中运行以下命令。
-
-```sh
-./chaos --version
-./chaos run --example torch
-```
-
-影片中的角色协作是调用示意。训练部分回放一次 Apple MPS 实跑，五轮采用了第 1、4 轮的权重。数据为合成样本，误差只描述这组验证数据。复现实验无需大模型服务。
-
 ### 用它做什么？
 
 | 你想实现的系统 | 用 Chaos 怎样构建 |
@@ -95,36 +84,12 @@ let accept = error < old.error;
 
 这些能力共享语言、项目配置与工具权限。换模型、增加角色、接入设备，继续组合已有函数和模块。[语言设计与支持范围 →](docs/LANGUAGE_CONTRACT.md)
 
-## 先看看它怎样工作
-
-**40 秒，从代码到看得见的结果。** 编辑 → 运行 → 生成看板 → 查看运行网络。
-
-[![播放 Chaos 40 秒操作演示：从代码到可交互的结果](docs/assets/showcase/overview.png)](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/docs/assets/showcase/overview.mp4)
-
-[▶ 播放／下载操作演示](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/docs/assets/showcase/overview.mp4) · [按步骤复现](examples/showcase/README.md)
-
-`00:00` 编写与排版 · `00:08` 运行与事件 · `00:15` 图表与排序 · `00:26` 网络与节点详情
-
-### 写代码 → 格式化 → 运行 → 看结果
-
-![Chaos IDE：格式化源码、保存并运行，查看结果和公开执行事件](docs/assets/showcase/ide-workflow.gif)
-
-文件、代码、运行结果，一处完成。语义配色、名称补全、参数提示和保存时格式化使用同一语言分析服务；“与助手编程”可以生成可检查、可应用的修改提案。
-
-[IDE 使用指南](docs/IDE.md) · [跟着动图操作](examples/showcase/README.md) · [静态截图](docs/assets/showcase/ide-workflow.png)
-
-### 让程序展示自己的数据与运行状态
-
-![Chaos 生成式界面：报告、图表与真实运行网络](docs/assets/showcase/live-dashboard.gif)
-
-页面和报告是程序返回的值。OpenUI 组件负责展示，`RuntimeGraph` 读取项目结构与实际运行记录，节点详情区分声明关系与实际观测，页面随收到的运行事件更新。
-
-[运行同款报告](examples/showcase/live-report.chaos) · [实时网络页面](docs/LIVE_NETWORK_UI.md) · [静态截图](docs/assets/showcase/live-dashboard.png)
-
 <details>
-<summary>演示来源与数据说明</summary>
+<summary>更多操作演示、录屏来源和适用范围</summary>
 
-操作视频与动图来自 v0.154.3 已验收的真实界面，添加步骤字幕并调整停顿以便阅读。示例无需模型 Key；报告数字是演示输入，网络读取项目结构与实际运行记录。模型生成内容需另行配置；公开执行事件不包含模型内部推理。
+[40 秒详细演示](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/docs/assets/showcase/overview.mp4) · [代码格式化](docs/assets/showcase/ide-workflow.gif) · [运行面板](docs/assets/showcase/live-dashboard.gif) · [IDE 使用指南](docs/IDE.md)
+
+短片人物是角色示意。[函数改写](examples/learning-core/main.chaos)与[报告生成](examples/showcase/live-report.chaos)是两个独立程序。15 秒实录录自 v0.158.0，使用演示数据和真实运行事件。早期 40 秒演示来自 v0.154.3。量子与仿生实验采用软件模拟，神经网络回放使用 Apple GPU 实测结果。
 
 </details>
 
@@ -228,7 +193,16 @@ ui_artifact("page", "系统实时网络",
 
 工具、设备与 GPU 需要相应依赖、硬件和授权。当前实机验收以 macOS、Python 3.9／3.13 为基础；Windows／Linux 的入口适配不代表所有功能均已完成实机验收。抽象计算核心的图灵完备论证与工程范围见[语言契约](docs/LANGUAGE_CONTRACT.md)。
 
-## 更新时保留自己的程序
+## 如何只更新运行环境？
+
+从 v0.159.0 起，目录包用户可在停止本项目的程序与 IDE 后执行下列命令。只有第二条会安装新版。
+
+```sh
+./chaos update --check
+./chaos update
+```
+
+更新从 GitHub 稳定发行版获取完整包，校验摘要与版本并运行自检。`./chaos rollback` 可切回上一环境。旧版首次升级请按下方步骤替换，保留旧启动器的项目按提示使用 `./chaos replace --latest`。[查看更新说明](docs/UPDATES.md)
 
 <details>
 <summary>完整包替换、校验与回退</summary>
@@ -245,6 +219,8 @@ ui_artifact("page", "系统实时网络",
 </details>
 
 ## 更多影片
+
+[上一版《第五次更新》](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/v0.158.0/showcase/film.mp4) · [复现实验](docs/FEEDBACK.md#查看五轮验证结果)
 
 <a id="research-film"></a>
 

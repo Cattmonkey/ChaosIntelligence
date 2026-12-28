@@ -199,8 +199,13 @@ def setup(root, reporter=None, validator=None):
         if backup.exists():
             shutil.rmtree(backup)
     if reporter: reporter('installed', '依赖与自检通过，已切换项目依赖目录')
-    else: print('Dependencies ready. Run: python chaos.py')
+    else: print('Dependencies ready. Run: ' + (r'.\chaos.cmd' if os.name == 'nt' else './chaos'))
     return 0
+
+
+def _exclusive_command(argv):
+    return (argv[:1] in (['setup'], ['configure'], ['replace'], ['rollback'])
+            or (argv[:1] == ['update'] and '--check' not in argv))
 
 
 def _launch(root):
@@ -229,7 +234,7 @@ def _launch(root):
         from chaos.version import __version__
         print(__version__);return 0
     from chaos.project import main
-    lock_mode = 'exclusive' if sys.argv[1:2] in (['setup'], ['configure'], ['replace'], ['rollback']) else 'shared'
+    lock_mode = 'exclusive' if _exclusive_command(sys.argv[1:]) else 'shared'
     kwargs = {'environment_locked': lock_mode} if 'environment_locked' in inspect.signature(main).parameters else {}
     return main(sys.argv[1:], root=root, **kwargs)
 
@@ -239,11 +244,11 @@ def launch():
     if sys.version_info < (3, 9):
         print('Chaos requires Python 3.9 or newer.', file=sys.stderr);return 1
     try:
-        with environment_lock(root, exclusive=sys.argv[1:2] in (['setup'], ['configure'], ['replace'], ['rollback'])):
+        with environment_lock(root, exclusive=_exclusive_command(sys.argv[1:])):
             return _launch(root)
     except (ImportError, importlib.metadata.PackageNotFoundError) as error:
         print('Environment dependency unavailable: ' + str(error), file=sys.stderr)
-        print('Prepare this directory with: python chaos.py setup', file=sys.stderr);return 1
+        print('Prepare this directory with: ' + (r'.\chaos.cmd' if os.name == 'nt' else './chaos') + ' setup', file=sys.stderr);return 1
     except (OSError, ValueError) as error:
         print('Project environment: ' + str(error), file=sys.stderr);return 1
 

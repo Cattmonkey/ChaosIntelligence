@@ -22,7 +22,7 @@ EXAMPLES = {
     'neural': Example('learning-neural.chaos', '神经网络 · 对比一次学习前后的输出'),
     'page': Example('ui-page.chaos', '页面 · 组合标题和正文'),
     'slides': Example('ui-slides.chaos', '演示 · 自动翻页'),
-    'torch': Example('torch-controller.chaos', '神经网络 · 复现短片中的五轮实验', 'PyTorch'),
+    'torch': Example('torch-controller.chaos', '神经网络 · 复现五轮反馈实验', 'PyTorch'),
 }
 
 
