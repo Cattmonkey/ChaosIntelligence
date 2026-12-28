@@ -15,7 +15,7 @@
   <a href="#film"><strong>看 60 秒短片</strong></a> ·
   <a href="https://chaosl.starsatai.com/">交互演示</a> ·
   <a href="docs/README.md">文档中心</a> ·
-  <a href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest">下载使用包</a> ·
+  <a href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip">下载目录包</a> ·
   <a href="#支持项目">支持项目</a>
 </p>
 
@@ -34,10 +34,22 @@
 | 你拿到的是什么 | macOS / Linux | Windows PowerShell |
 | --- | --- | --- |
 | [仓库源码](https://github.com/Cattmonkey/ChaosIntelligence/archive/refs/heads/main.zip)，有 `bin/` 和 `examples/` | `./bin/chaos -c '40 + 2'` | `.\bin\chaos.cmd -c '40 + 2'` |
-| [项目包](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest)，有 `main.chaos` | `./chaos -c '40 + 2'` | `.\chaos.cmd -c '40 + 2'` |
+| [目录包](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip)，有 `main.chaos` | `./chaos -c '40 + 2'` | `.\chaos.cmd -c '40 + 2'` |
 | 已安装命令行 | `chaos -c '40 + 2'` | `chaos -c '40 + 2'` |
 
-想看程序学习？在**源码目录**运行 `./bin/chaos examples/learning-neural.chaos`。六次观测后，对一组新输入的预测从 `0.10` 变为约 `0.55`，目标是 `0.50`。这个[两层网络](examples/learning-neural.chaos)只用 Chaos 标准库。
+### 把一段程序变成一份报告
+
+在解压后的目录包里执行这三条命令。源码目录将 `./chaos` 换成 `./bin/chaos`，已安装 CLI 则用 `chaos`。
+
+```sh
+./chaos examples
+./chaos examples show report
+./chaos run --example report --html report.html
+```
+
+双击新生成的 `report.html`，就能查看四个小组的进度图，点击表头排序。[程序](examples/showcase/live-report.chaos)从演示数据算出已完成 **102** 项、进行中 **15** 项。离线文件保留图表和表格交互，实时网络需在 IDE 中运行查看。
+
+想看程序学习？试试 `./chaos run --example neural`。六次观测后，[两层网络](examples/learning-neural.chaos)对一组新输入的预测从 `0.10` 变为约 `0.55`，目标是 `0.50`。这个实验只用 Chaos 标准库。
 
 ## 能让一个程序同时检查两台机器吗？
 
@@ -63,11 +75,11 @@
 let accept = error < old.error;
 ```
 
-[完整示例](examples/torch-controller.chaos)把卷积、转置、Transformer 编码器和全连接层组合起来。安装[可选 PyTorch 后端](docs/INSTALLATION.md#gpu-与-mac-m-系列)后，在 **0.157.0 或更新版本的源码目录**运行以下命令。发行包与主分支可能不同步，可先检查版本。
+[完整示例](examples/torch-controller.chaos)把卷积、转置、Transformer 编码器和全连接层组合起来。安装[可选 PyTorch 后端](docs/INSTALLATION.md#gpu-与-mac-m-系列)后，在 **0.158.0 或更新版本的目录包**中运行以下命令。
 
 ```sh
-./bin/chaos --version
-./bin/chaos run examples/torch-controller.chaos
+./chaos --version
+./chaos run --example torch
 ```
 
 影片中的角色协作是调用示意。训练部分回放一次 Apple MPS 实跑，五轮采用了第 1、4 轮的权重。数据为合成样本，误差只描述这组验证数据。复现实验无需大模型服务。
@@ -165,7 +177,7 @@ ui_artifact("page", "系统实时网络",
 
 需要 **Python 3.9+**；日常编程使用语言自己的命令。macOS／Linux 使用 `./chaos`，Windows PowerShell 使用 `.\chaos.cmd`。
 
-1. 从[最新发行版](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest)下载 **`Chaos-Project.zip`**，解压到新目录并打开终端。
+1. 下载 [**Chaos-Project.zip**](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip)，解压到新目录并打开终端。
 2. 执行 `./chaos run`，运行自带程序，确认得到 `42`。
 3. 执行以下命令，配置环境并打开当前目录的 IDE：
 

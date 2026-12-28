@@ -10,6 +10,10 @@ def print_help():
     print("""Chaos — functional agent programming language
 
   chaos run FILE.chaos       Run a language program (JSON result)
+  chaos examples            List built-in programs
+  chaos examples show NAME  Read an example entry without running it
+  chaos run --example report --html report.html
+                            Save an offline page, report or slide deck
   chaos FILE.chaos           Shorthand for run
   chaos -c '40 + 2'          Evaluate inline code
   chaos run -               Read UTF-8 source from stdin

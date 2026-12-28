@@ -560,6 +560,9 @@ def main(argv=None):
     if incoming and incoming[0] in ('-h', '--help', 'help'):
         from .command_intelligence import print_help
         return print_help()
+    if incoming and incoming[0] == 'examples':
+        from .example_cli import main as examples_main
+        return examples_main(incoming[1:])
     if incoming == ['--version']:
         print(__version__); return 0
     if incoming and incoming[0] == 'ask':
@@ -615,6 +618,8 @@ def main(argv=None):
     parser.add_argument('file',nargs='?',help='UTF-8 .chaos source file; - reads standard input')
     parser.add_argument('--root',help='Package directory containing the entry and its relative imports')
     if sys.argv[1] == 'run':
+        from . import example_cli
+        example_cli.add_run_options(parser)
         parser.add_argument('-c', dest='source', help='Evaluate inline Chaos source; imports may use std/* only')
     if sys.argv[1] in ('run','repl'):
         parser.add_argument('--config', help='Private model settings file; otherwise use CHAOS_CONFIG or user settings')
@@ -636,7 +641,13 @@ def main(argv=None):
     try:
         if args.command=='repl':return repl(args.file,args.root,args.config)
         inline = args.command == 'run' and args.source is not None
-        if inline and args.file:parser.error('choose a file or -c, not both')
+        destination = None
+        if args.command == 'run':
+            example_cli.validate_options(parser, args)
+            if args.example:
+                args.file = str(example_cli.example_path(args.example))
+            if args.html is not None:
+                destination = example_cli.html_destination(args.html)
         if inline and args.root:parser.error('--root applies to files; inline source supports std/* imports only')
         if not args.file and not inline:parser.error('file is required (or use run -c SOURCE)')
         if args.command=='run' and args.interactive:
@@ -693,6 +704,8 @@ def main(argv=None):
                 from .process_console import stream_run
                 return stream_run(run)
             result=run.result()
+            if destination is not None:
+                result = example_cli.save_html(result, destination)
             print(json.dumps(result,ensure_ascii=False,allow_nan=False))
         return 0
     except KeyboardInterrupt:
