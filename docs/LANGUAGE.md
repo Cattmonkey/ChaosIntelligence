@@ -1,10 +1,12 @@
 # Chaos 语言参考
 
-本页描述当前语言计算核心；新源码默认采用 **源码方言 2**，并兼容明确标注的方言 1。`chaos.program/1` 是结构 IR 的模式标识，不是当前源码方言。软件包版本由 `chaos/version.py` 管理，与语言核心版本分开演进；已安装版本可用 `python -c 'import chaos; print(chaos.__version__)'` 查看。安装和首次运行见[快速开始](GETTING_STARTED.md)，所有内建函数见[标准库](STDLIB.md)，组合、状态与模块设计见[进阶编程](ADVANCED.md)。
+本页描述当前语言计算核心；新源码默认采用 **源码方言 2**，并兼容明确标注的方言 1。`chaos.program/1` 是结构 IR 的模式标识，不是当前源码方言。软件包版本由 `chaos/version.py` 管理，与语言核心版本分开演进；已安装 CLI 用 `chaos --version`，源码目录用 `./bin/chaos --version`，完整目录包用 `./chaos --version`。安装和首次运行见[快速开始](GETTING_STARTED.md)，所有内建函数见[标准库](STDLIB.md)，组合、状态与模块设计见[进阶编程](ADVANCED.md)。
 
 Chaos 是严格求值、词法作用域、函数为一等值的动态语言。解释器运行 `.chaos` 源码，不使用 Python `eval`，也不依赖网页或模型完成普通计算。工具、智能体与工作流是显式效果；纯计算和效果调用使用同一套表达式语法。
 
-通用键状态使用[HashMap 与用户哈希协议](HASH_MAPS.md)；Record 继续只使用字符串键，原生 Set 同样接入用户哈希协议，纯宏／宿主模式保留无钩子边界。
+[单样本训练](FEEDBACK.md#在反馈循环中训练神经网络)和[卷积、注意力、Transformer](GPU_COMPUTE.md#卷积与-transformer)沿用这套语法。层是记录，模型是层列表，训练函数返回一份新模型。普通函数可以比较分数、选择下一轮状态，再通过[反馈循环](FEEDBACK.md#查看五轮验证结果)重复执行。
+
+通用键状态使用[HashMap 与用户哈希协议](HASH_MAPS.md)。Record 只使用字符串键，原生 Set 同样接入用户哈希协议，纯宏与宿主模式保留无钩子边界。
 
 函数还支持按实际类型扩展与组合实现，见[泛型函数与方法组合](GENERIC_FUNCTIONS.md)。泛型值沿用 Function 和普通调用语法，不增加关键词。
 

@@ -158,10 +158,13 @@ class TransformerTests(unittest.TestCase):
     def test_feedback_example_and_layout(self):
         src = (ROOT / 'examples/torch-controller.chaos').read_text()
         self.assertFalse(analyze(src)['diagnostics'])
-        result = Evaluator().run(load_executable(compile_executable(src)))
-        self.assertTrue(0 < result['accepted'] < 5)
-        self.assertLess(result['errorAfter'], 0.05)
-        self.assertGreater(result['prediction'], 0.9)
+        # Five training and validation passes may include a cold GPU startup.
+        result = Evaluator(timeout=120).run(load_executable(compile_executable(src)))
+        self.assertEqual(result['accepted'], 2)
+        self.assertEqual(result['rate'], 0.03125)
+        self.assertAlmostEqual(result['errorBefore'], 1.0)
+        self.assertAlmostEqual(result['errorAfter'], 0.04186, delta=0.001)
+        self.assertAlmostEqual(result['prediction'], 0.99405, delta=0.001)
         for device in self.devices:
             with self.subTest(device=device):
                 g = Evaluator().run(IMPORTS + '''

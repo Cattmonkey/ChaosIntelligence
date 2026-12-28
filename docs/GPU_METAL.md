@@ -89,9 +89,11 @@ let b = await fresh;
 
 安装可选 GPU 依赖后，融合 Metal 还要求提供 `torch.mps.compile_shader` 的 PyTorch；本版硬件验收使用 macOS arm64、Python 3.13、PyTorch 2.14 和实际 MPS GPU。[PyTorch 编译接口](https://docs.pytorch.org/docs/2.14/generated/torch.mps.compile_shader.html)
 
+在源码根目录运行以下命令。要执行硬件版本，请按[GPU 安装说明](INSTALLATION.md#gpu-与-mac-m-系列)为同一解释器准备 PyTorch，再核对可用设备。
+
 ```sh
-python -m pip install 'chaos-intelligence[gpu]'
-python -m chaos run examples/gpu-metal.chaos
+./bin/chaos run examples/gpu-metal.chaos
+./bin/chaos -c 'await gpu_devices()'
 ```
 
 随包脚本使用明确 CPU 路径，可在基础安装验证。页面第一个示例要求真实 MPS。旧 PyTorch 仍可运行既有 tensor 路径，基础 Python 3.9 保留 CPU 映射与矩阵乘法。CUDA 本版沿用 Tensor 后端，尚无 CUDA 代码生成或本机硬件验收。[全连接、卷积和 Transformer 层的自动微分](GPU_COMPUTE.md#用-pytorch-训练同一个模型)由可选的 PyTorch 后端执行。Metal 编译器本身不生成梯度内核。通用 GPU JIT、完整张量库、AOT 与自研 GC 仍未实现。

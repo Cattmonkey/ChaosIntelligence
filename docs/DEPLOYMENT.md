@@ -12,7 +12,7 @@ chaos project configure --directory /absolute/path/my-project --models
 chaos project doctor --directory /absolute/path/my-project --json
 ```
 
-这些命令使用当前安装的 Chaos 运行时。完整目录包要使用其自身选中的版本，应运行 `python3 /absolute/path/my-project/chaos.py setup`；绑定启动器不能通过 `--directory` 切换其他工程。尚未创建项目时先执行 `chaos project init DIR`。只想了解选项可在任何目录运行 `chaos project setup --help`，不会创建状态或安装依赖。
+这些命令使用当前安装的 Chaos 运行时。完整目录包要使用其自身选中的版本，请在目标目录执行 `./chaos setup`。绑定的启动器不能通过 `--directory` 切换其他工程。尚未创建项目时，可在安装 CLI 后执行 `chaos project init DIR`。在任何目录运行 `chaos project setup --help` 都不会创建状态或安装依赖。
 
 ## 第一次使用
 
@@ -32,6 +32,17 @@ chaos project doctor --directory /absolute/path/my-project --json
 ```
 
 核心层运行递归、模块和异步任务自检，不安装第三方依赖。可以用 `./chaos docs list` 和 `./chaos docs show getting-started` 离线查阅随包 Markdown。需要网页文档渲染或模型时，再执行 `./chaos setup --profile standard`。层级表示本项目要准备的运行依赖，不会自动授予 Agent 电脑控制、文件读写或设备权限。
+
+## 区分运行环境和模型服务
+
+| 需要做什么 | 首次准备 | 如何复查 |
+| --- | --- | --- |
+| 运行普通函数、模拟数据和全连接小网络 | `./chaos setup --profile core --yes --no-ai` | `./chaos run` 运行初始项目得到 `42` |
+| 打开 IDE 和网页文档 | `./chaos setup --profile standard --yes` | `./chaos` 打开终端报告的本机地址 |
+| 启用卷积、注意力和 Transformer 训练 | 为选中的解释器[单独安装 PyTorch](INSTALLATION.md#gpu-与-mac-m-系列) | `./chaos -c 'await gpu_devices()'`，再运行[训练示例](PROJECT_README.md#试用神经网络) |
+| 让智能体调用外部模型 | 在标准层执行 `./chaos configure --models` | 在 `/control` 检查路由，确认费用后再试一次实际请求 |
+
+这些操作可以按需组合。本机训练不要求供应商密钥，连接远程模型也不要求本机 GPU。`--profile` 决定依赖层级，`--models` 决定是否输入或导入连接设置，`--ai` 只控制部署建议。
 
 ## 交互填写模型连接
 

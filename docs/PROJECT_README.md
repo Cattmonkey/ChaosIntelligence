@@ -1,8 +1,10 @@
 # Chaos 目录编程环境
 
-目录包的日常入口为 `./chaos`，Windows PowerShell 使用 `.\chaos.cmd`；已安装 CLI 则使用 `chaos`。当前运行时需要 Python 3.9+，命令会自动寻找解释器。旧目录没有这两个入口时，将下文 `./chaos` 换成 `python3 chaos.py`（Windows 为 `py -3 chaos.py`）；换版保留原有根目录文件。
+在一个目录里写函数、组合智能体、运行反馈循环。把完整 project ZIP 解压到新目录，在这里打开终端。请保留隐藏的 `.chaos/` 文件夹，自己的程序放在工程根目录或自建子目录。
 
-将完整 project ZIP 解压到一个新目录，在这个目录打开终端。需要 Python 3.9+；macOS／Linux 使用 `./chaos`，Windows PowerShell 使用 `.\chaos.cmd`。本包包含语言、标准库、网页和文档，不包含 Python、所有第三方依赖、模型密钥或 GPU 驱动。
+- macOS／Linux 使用 `./chaos`。Windows PowerShell 将下文的 `./chaos` 换成 `.\chaos.cmd`。
+- 命令自动查找 Python 3.9+。旧项目缺少平台命令时可用 `python3 chaos.py` 或 `py -3 chaos.py`。
+- 包含语言、标准库、网页和文档。解释器、可选依赖、模型密钥和 GPU 驱动需自行准备。
 
 ## 先运行，再打开 IDE
 
@@ -21,15 +23,23 @@ setup 显式安装当前项目环境的依赖，需要可访问的 Python 包来
 
 ## 试用神经网络
 
-运行 `./chaos -c 'await gpu_devices()'` 查看当前解释器可用的设备。若返回 `backend` 为 `torch`，可在解压后的项目根目录运行：
+先尝试最小的离线训练。下面这一行把零权重和零偏置各更新到 `0.5`，并用同一个输入比较新旧模型。
 
 ```sh
-./chaos .chaos/runtime/chaos/examples/torch-neural.chaos
+./chaos -c 'import "std/neural" as N; let m = [N.dense([[0]], [0])]; let step = N.train(m, [1], 1, 0.5); [N.predict(m, [1]), step.loss, N.predict(step.model, [1])]'
 ```
 
-示例在两条观测上训练最后一层，随后用纯 Chaos 函数复核预测。若没有安装 PyTorch，可直接运行 `./chaos .chaos/runtime/chaos/examples/learning-neural.chaos`。安装说明与自定义梯度示例见 `./chaos docs show gpu-compute`。
+结果 `[0, 0.5, 1.0]` 依次表示原预测、更新前的半平方误差、新预测。这一步不需要 PyTorch。
 
-若已安装 PyTorch，还可运行 `./chaos .chaos/runtime/chaos/examples/torch-controller.chaos`。程序联合训练卷积与 Transformer 编码层，比较更新前后的验证误差，并在候选模型退步时保留原权重。
+要运行完整示例，执行 `./chaos status`，找到 `runtime` 指向的目录。打开其中的 `chaos/examples/`，将下面需要的单文件示例复制到项目根目录，保留自己的同名文件。更新版本后活动目录可能变化，请始终以 `status` 为准。
+
+| 命令 | 看什么 |
+| --- | --- |
+| `./chaos run learning-neural.chaos` | 六次模拟观测后，对新输入的预测由约 0.10 变为 0.55，目标是 0.50 |
+| `./chaos run torch-neural.chaos` | 在两条观测上训练最后一层，再用普通 Chaos 函数复核预测 |
+| `./chaos run torch-controller.chaos` | 用另一组读数验证卷积与 Transformer 的候选权重，五轮更新保留两轮 |
+
+后两项要求安装 PyTorch，即使使用 CPU 也需要。先执行 `./chaos -c 'await gpu_devices()'` 查看当前环境，`backend` 应为 `torch`。实际执行设备看示例返回的 `device`。安装方法见 `./chaos docs show gpu-compute`，逐轮验证见 `./chaos docs show feedback`。
 
 ## 在项目内重建核心编译器
 

@@ -1,6 +1,12 @@
 # Chaos 文档中心
 
-按“运行一个程序 → 查看进度并追加指导 → 使用编程助手 → 组合函数与 Agent → 嵌入或部署”学习。语言目标和有限验收见[语言契约](LANGUAGE_CONTRACT.md)；当前范围与可选演进见[范围与路线图](LANGUAGE_ROADMAP.md)。Python／Lisp 的[能力对照](PYTHON_LISP_CAPABILITIES.md)用于说明差异，不是发布完成清单。
+第一次用 Chaos，先在[快速开始](GETTING_STARTED.md)里选对命令。源码目录用 `./bin/chaos`，项目包用 `./chaos`，已安装的命令行用 `chaos`。三种入口都可以先算出 `42`，无需配置大模型。
+
+- **想让智能体协作**，从[规划、写作、复核](../examples/learning-models/pipeline.chaos)读起。运行前先[配置模型](MODEL_CONFIGURATION.md)，实际调用可能计费。
+- **想看程序怎样改进自己**，比较[改宏时的测试](FEEDBACK.md#在编程时改进宏)和[训练网络时的五轮验证](FEEDBACK.md#查看五轮验证结果)。前者检查行为，后者比较误差。
+- **想做一个能随时接手的 Bot**，先跑[离线互动示例](REALTIME.md#从运行到追加指导)，再把[目标和计划](AGENT_MODES.md)接入[持续进程](PROCESSES.md)。
+
+支持范围见[语言契约](LANGUAGE_CONTRACT.md)、[路线图](LANGUAGE_ROADMAP.md)和 [Python／Lisp 能力对照](PYTHON_LISP_CAPABILITIES.md)。
 
 ## 开始使用
 
@@ -15,7 +21,7 @@
 | 7. 用函数组织复杂工作 | [Agent 函数语言](AGENT_LANGUAGE.md) · [语言参考](LANGUAGE.md) · [标准库](STDLIB.md) |
 | 8. 在编程中改进宏与函数 | [反馈计算与语言扩展](FEEDBACK.md) · [程序版本与恢复](PROGRAM_HISTORY.md) |
 | 9. 编译器如何重建自己 | [自举与程序改写](SELF_PROGRAMMING.md#核心编译器的自动自举) · [图灵完备性证明](SEMANTICS.md#可复核的图灵完备性证明) |
-| 10. 用测量结果训练网络 | [神经网络与混合计算](FEEDBACK.md#在反馈循环中训练神经网络) |
+| 10. 用测量结果训练网络 | [纯 Chaos 小网络](FEEDBACK.md#在反馈循环中训练神经网络) · [可选算子安装](INSTALLATION.md#gpu-与-mac-m-系列) · [五轮验证结果](FEEDBACK.md#查看五轮验证结果) |
 
 project ZIP、portable SDK ZIP 与 wheel 的用途不同，选择方式见[安装](INSTALLATION.md)。项目目录不是内置 Python 的独立 exe；纯计算可离线，首次完整 IDE／模型依赖需要显式 setup。
 
