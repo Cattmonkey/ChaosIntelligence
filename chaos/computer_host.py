@@ -37,7 +37,7 @@ class ComputerHost:
         return resolved
 
     def handle(self,ctx,operation,payload,allowed):
-        from .computer_schema import validate_action,validate_url
+        from .computer_schema import validate_action,validate_observed_action,validate_url
         fields={'attach':{'name','location'},'open':{'url','location'},'connect':{'key','location'},'observe':{'id','image','location'},'act':{'id','observationId','spec','location'},'close':{'id','location'},'release':{'id','location'},'reconcile':{'id','observationId','evidence','location'}}
         if type(payload)is not dict or operation not in fields or set(payload)!=fields[operation]:raise self.error('Invalid Computer operation envelope')
         location=json_copy(payload['location'],max_chars=4000)
@@ -116,9 +116,10 @@ class ComputerHost:
                 observation=self.observations.get(payload['observationId'])
                 if observation is None or observation['computerId']!=key or resource['latest']!=observation['id']:raise self.error('Stale or foreign observation; observe again')
                 spec=validate_action(payload['spec'],registered=resource.get('registered',False));command=copy.deepcopy(spec)
-                if resource.get('registered') and spec['action']not in resource['actions']:raise self.error('Action is not supported by this registered binding')
+                if resource.get('registered') and spec['action'] not in resource['actions']:
+                    raise self.error('Action is not supported by this registered binding')
+                validate_observed_action(spec,observation)
                 if 'ref' in spec:
-                    if not any(row['ref']==spec['ref']for row in observation['targets']):raise self.error('Target ref is not in this observation')
                     command.update({k:observation[k]for k in ('sessionId','controlEpoch','snapshotId')})
                 command['_observation']=[observation[k]for k in ('sessionId','controlEpoch','snapshotId')]
                 command['_capture']=True;command['image']=True
@@ -216,6 +217,11 @@ class ComputerHost:
         try:
             result=resource['broker'].call(copy.deepcopy(value),checkpoint=checkpoint)
             checkpoint();result=validate_computer_packet(result,previous=resource['packet'])
+            if value['action']=='terminal':
+                if result.get('terminal',{}).get('recipe')!=value['recipe']:
+                    raise self.error('Computer returned no matching terminal receipt')
+            elif 'terminal' in result:
+                raise self.error('Unsolicited terminal receipt')
             if value.get('image',True) and not result.get('_images'):raise self.error('Registered Computer did not provide requested image capture')
             resource['packet']=result
             ctx.event('computer.driver.completed',event)
@@ -240,6 +246,7 @@ class ComputerHost:
                     targets=[{k:v for k,v in row.items()if k!='selector'}for row in result['targets']],image=image_info,
                     receipt={'id':action_id,'status':'completed','action':spec['action'],'observationId':observation_id}if action_id else None)
         if resource.get('registered'):data.update({k:resource[k]for k in ('backend','binding','profile','actions')})
+        if resource.get('registered') and 'terminal' in result:data['terminal']=result['terminal']
         if resource.get('persistent'):
             data.update({k:resource[k] for k in ('sessionKey','stableSessionId','generation','requiresReconcile','continued')})
         data=ctx.engine.settings.redact(data)

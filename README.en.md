@@ -24,6 +24,10 @@ Use one `.chaos` source file through the native `chaos` CLI, the browser IDE, or
 | A report that explains its own data | Return UI components, tables, charts, or slides as program values. |
 | An observable intelligent system | Follow public execution events and inspect project structure alongside recorded activity. |
 
+## One terminal, two independent checks
+
+Run `./bin/chaos run examples/noca-fleet.chaos` from source version 0.158.0 or later. Without input it returns `"Task"` offline. With [dedicated NOCA Lite targets](docs/COMPUTERS.md#从一个终端调度多台虚拟机), [one program](examples/noca-fleet.chaos) can check a web page and run a named terminal recipe in parallel. Each result has its own evidence and acceptance decision. The [visual reader](examples/noca-reader.chaos) shows how a model can decide when to scroll and stop. Bindings default to observation only. Live VMs require separate setup and validation.
+
 <a id="film"></a>
 
 ## Would you accept the fifth update?

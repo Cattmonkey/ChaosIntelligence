@@ -1,0 +1,19 @@
+// Pass {"alpha":{"expectedTitle":"Inbox"},"beta":{"expectedTitle":"Notes"}}
+// with trusted --computers bindings and --capability computer.control.
+// No input: demonstrate a cold Task, without connecting to any computer.
+import "std/fleet" as F;
+
+async fn inspect(computer: Computer, job) {
+  let observation = observation_info(await computer_observe(computer, false));
+  {title: observation.title, observationId: observation.id}
+}
+
+fn verify(job, evidence) {
+  evidence.title == job.expectedTitle
+}
+
+if input == null {
+  type_of(F.run({alpha: {expectedTitle: "Inbox"}}, inspect, verify))
+} else {
+  await F.run(input, inspect, verify, stream = true)
+}

@@ -861,7 +861,7 @@ def main():
     parser.add_argument('--state-dir',help='Background task database directory')
     parser.add_argument('--devices',help='Trusted serial/Linux HID device configuration JSON file')
     parser.add_argument('--robots',help='Trusted registered Robot configuration JSON file; registration is not authorization')
-    parser.add_argument('--computers',help='Trusted Computer/Mobile MCP configuration JSON file; registration is not authorization')
+    parser.add_argument('--computers',help='Trusted Mobile MCP or NOCA Lite Computer bindings (JSON). Requires a separate computer.control grant.')
     parser.add_argument('--version', action='version', version=__version__)
     args = parser.parse_args()
     from .settings import Settings

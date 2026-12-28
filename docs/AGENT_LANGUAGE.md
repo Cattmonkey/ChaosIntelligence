@@ -98,6 +98,8 @@ with Framework(registry=registry) as app:
 
 ## 长期机器人与物理设备
 
+当一个目标需要在多台设备上核验时，可让智能体提出计划，由普通函数负责执行与验收。例如，两个测试环境升级后是否都打开了正确的页面？[`std/fleet`](STDLIB.md#多台电脑并发与验收) 把按名称分配的任务交给 `work(computer, job)` 并发执行。所有设备归还后，`verify(job, result)` 逐项核对观察证据。上层函数可以据此决定继续、暂停或请用户复核。参见[多台电脑示例](../examples/computer-fleet.chaos)。
+
 机器人行为由普通函数、AgentTool 和 Team 组合；长期身份由 AgentSession key 表达，跨轮调度与有界数据记忆由 Process 管理，自我修改继续走 Program 测试及 CAS 采用。主角色是显式授权的普通角色，群聊收件人是结构化参数，不从 `@` 或固定回复文本解释控制流。Device／DeviceAction／DeviceReceipt 将已注册外接 HID 的租约、一次性动作、取消和回执接入原 Task／Effect 及资源作用域，不再建立应用专属执行机。可信宿主可选择串口桥或[树莓派 Linux HID](RASPBERRY_PI.md)，同一个函数程序和权限合同无需按后端重写。详见[机器人组合与外接设备](ROBOT_DEVICES.md)。
 
 Computer 与 Device 的受限别名保留能力上限，派生动作和冷任务不能把窄权限恢复为宽权限；别名共享原租约及动作消费状态。视觉数据仍可交给没有浏览器控制权限的只读 Agent。硬件 ACK 不等于目标完成；Process 不保存活设备句柄，每轮重新获取，未知效果仍须显式核验。完整自动群聊、语义记忆整理和无限自我优化没有因此自动实现。
@@ -230,7 +232,7 @@ delattr(component,"answer");
 | 分层角色与可调用实现 | [Team 函数](TEAM_FUNCTIONS.md)、[AgentTool](FUNCTION_TOOLS.md) |
 | 长期身份与跨轮任务 | [AgentSession](SESSIONS.md)、[会话工具](SESSION_TOOLS.md)、[Process](PROCESSES.md) |
 | 目标、计划、录制技能 | [Plan／Goal／Skill](AGENT_MODES.md)、[模式库](MODE_AUTHORING.md) |
-| 浏览器、观察与物理输入 | [Computer](COMPUTERS.md)、[机器人与 Device](ROBOT_DEVICES.md)、[树莓派](RASPBERRY_PI.md) |
+| 浏览器、观察与物理输入 | [Computer](COMPUTERS.md)、[多台电脑并发与验收](STDLIB.md#多台电脑并发与验收)、[机器人与 Device](ROBOT_DEVICES.md)、[树莓派](RASPBERRY_PI.md) |
 | 结构化恢复与数据状态 | [情况和恢复出口](CONDITIONS.md)、[异常](EXCEPTIONS.md)、[任务局部上下文](DYNAMIC_CONTEXTS.md)、[契约](CONTRACTS.md)、[HashMap](HASH_MAPS.md)、[Set](SETS.md) |
 
 旧 workflow 的 function 节点仍有专门的效果限制，不能把它与普通语言 `fn` 等同；源码和通用程序结构 IR 执行同一函数语言。原生 Computer 的接口使用明确的观察和行动；Device 使用一次性动作和回执。物理 HID 影响目标电脑当前焦点，浏览器虚拟光标在隔离页面中工作。

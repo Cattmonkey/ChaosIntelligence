@@ -68,8 +68,17 @@
    const metadata=catalog.tools||{},names=[...new Set([...Object.keys(metadata).filter(name=>metadata[name].scope!=='platform'&&name!=='graph.patch'),...selectedCaps])].sort();
    const readonly=typeof snapshotView!=='undefined'&&snapshotView;
    for(const name of names){const spec=metadata[name],row=permissionNode('label',''),input=document.createElement('input'),copy=permissionNode('span','');input.type='checkbox';input.checked=selectedCaps.has(name);input.disabled=readonly;input.dataset.projectCapability=name;input.setAttribute('aria-label','项目权限 '+name);input.onchange=()=>{if(input.checked)selectedCaps.add(name);else selectedCaps.delete(name);};copy.append(permissionNode('strong',name+' · '+(spec?.label||'未注册权限')),permissionNode('small',spec?.description||'当前宿主未注册；可保留现有草稿或取消此项。'));row.append(input,copy);list.append(row);}
-   for(const [kind,resources]of [['Device',catalog.devices],['Robot',catalog.robots],['Computer',catalog.computers]])for(const [name,resource]of Object.entries(resources||{})){const row=permissionNode('li','');row.append(permissionNode('strong',name),permissionNode('span',' · '+(kind==='Device'?'':kind+' · ')+resource.profile),permissionNode('p',resource.description||'未提供描述'));devices.append(row);}
-   if(!devices.children.length)devices.append(permissionNode('li','当前服务未注册 Device／Robot；由可信宿主启动配置提供。'));
+   for(const [kind,resources]of [['Device',catalog.devices],['Robot',catalog.robots],['Computer',catalog.computers]]){
+    for(const [name,resource]of Object.entries(resources||{})){
+     const row=permissionNode('li','');
+     row.append(permissionNode('strong',name),permissionNode('span',' · '+(kind==='Device'?'':kind+' · ')+resource.profile),permissionNode('p',resource.description||'未提供描述'));
+     if(kind==='Computer'&&Array.isArray(resource.actions)){
+      row.append(permissionNode('small',resource.actions.length?'可用动作 · '+resource.actions.join(' · '):'只读观察'));
+     }
+     devices.append(row);
+    }
+   }
+   if(!devices.children.length)devices.append(permissionNode('li','当前服务未注册 Device、Robot 或 Computer。'));
    permissionNotice(readonly?'执行快照只读，不能修改项目权限。':'应用只更新项目草稿；随后点击保存或运行，按原项目版本提交。不会自动开启工具、连接设备或执行输入。');
    apply.disabled=readonly;
    apply.onclick=()=>{

@@ -18,7 +18,7 @@ MAX_IMAGE_PIXELS = 16_777_216
 IMAGE_LIMITS = {'preview': (180000, 1280), 'model': (16000, 480)}
 IMAGE_FORMATS = {'image/png': 'PNG', 'image/jpeg': 'JPEG', 'image/webp': 'WEBP'}
 DEFAULT_ACTIONS = ('navigate', 'click', 'type', 'press', 'scroll')
-REGISTERED_ACTIONS = DEFAULT_ACTIONS + ('input', 'launch', 'button', 'swipe')
+REGISTERED_ACTIONS = DEFAULT_ACTIONS + ('input', 'launch', 'button', 'swipe', 'point', 'terminal')
 
 
 @dataclass(frozen=True)
@@ -29,6 +29,7 @@ class ComputerSpec:
     profile: str = 'registered/1'
     resource_id: object = None
     actions: tuple = DEFAULT_ACTIONS
+    observe_only: bool = False
 
     def __post_init__(self):
         from .extensions import valid_name
@@ -41,7 +42,9 @@ class ComputerSpec:
             raise ValueError('Invalid Computer profile')
         if self.resource_id is not None and (type(self.resource_id) is not str or not 1 <= len(self.resource_id) <= 1024):
             raise ValueError('Invalid Computer resource identity')
-        if (type(self.actions) is not tuple or not 1 <= len(self.actions) <= len(REGISTERED_ACTIONS) or
+        if (type(self.observe_only) is not bool or type(self.actions) is not tuple or
+                self.observe_only != (len(self.actions) == 0) or
+                len(self.actions) > len(REGISTERED_ACTIONS) or
                 any(type(action) is not str or action not in REGISTERED_ACTIONS for action in self.actions) or
                 len(set(self.actions)) != len(self.actions)):
             raise ValueError('Computer actions must be a unique supported tuple')
@@ -184,8 +187,18 @@ Logical viewport/target coordinates are independent of screenshot pixel density.
 """
     required = {'sessionId', 'controlEpoch', 'snapshotId', 'url', 'title', 'viewport',
                 'cursor', 'truncated', 'snapshot', 'targets'}
-    if type(packet) is not dict or not required <= set(packet) or set(packet) - required - {'_images'}:
+    if type(packet) is not dict or not required <= set(packet) or set(packet) - required - {'_images', 'terminal'}:
         _invalid('packet fields')
+    if 'terminal' in packet:
+        # A process exit is separate from the receipt for dispatching its action.
+        result = packet['terminal']
+        if (type(result) is not dict or set(result) != {'recipe','success','returnCode','output','truncated'}
+                or not _text(result['recipe'], 128, minimum=1, identity=True)
+                or type(result['success']) is not bool or type(result['truncated']) is not bool
+                or not _integer(result['returnCode'], -2**31, 2**32 - 1)
+                or result['success'] and result['returnCode'] != 0
+                or not _text(result['output'], 4000)):
+            _invalid('terminal result')
     session, epoch, snapshot = _identity(packet)
     if previous is not None:
         old_session, old_epoch, old_snapshot = _identity(previous)
@@ -198,7 +211,7 @@ Logical viewport/target coordinates are independent of screenshot pixel density.
     if (type(viewport) is not dict or set(viewport) != {'width', 'height'} or
             any(not _integer(viewport[key], 1, MAX_IMAGE_DIMENSION) for key in ('width', 'height'))):
         _invalid('viewport')
-    if (type(cursor) is not dict or set(cursor) != {'x', 'y'} or
+    if cursor is not None and (type(cursor) is not dict or set(cursor) != {'x', 'y'} or
             not _finite(cursor['x'], 0, viewport['width']) or cursor['x'] == viewport['width'] or
             not _finite(cursor['y'], 0, viewport['height']) or cursor['y'] == viewport['height']):
         _invalid('cursor')

@@ -1,5 +1,6 @@
-"""Pure shared schemas for explicit browser-backed language actions."""
+"""Shared action schemas for browser and host-registered Computers."""
 import copy
+import re
 import urllib.parse
 from .language import LanguageError
 from .session_protocol import data
@@ -31,7 +32,9 @@ def action_schema(*, registered=False):
         variants.extend([variant('input',{'ref':ref,'text':{'type':'string','maxLength':100000}}),
           variant('launch',{'packageName':{'type':'string','minLength':1,'maxLength':240}}),
           variant('button',{'button':{'type':'string','minLength':1,'maxLength':128}}),
-          variant('swipe',{'direction':{'enum':['up','down','left','right']},'distance':{'type':'integer','minimum':1,'maximum':10000}})])
+          variant('swipe',{'direction':{'enum':['up','down','left','right']},'distance':{'type':'integer','minimum':1,'maximum':10000}}),
+          variant('point',{axis:{'type':'integer','minimum':0,'maximum':16383} for axis in ('x','y')}),
+          variant('terminal',{'recipe':{'type':'string','pattern':'^[A-Za-z_][A-Za-z0-9_.-]{0,127}$'}})])
     return {'oneOf':variants}
 
 
@@ -51,10 +54,15 @@ def validate_action(spec, *, registered=False):
     spec=data(spec,110000)
     if type(spec) is not dict:error('ComputerAction needs an explicit record')
     shapes={'navigate':{'action','url'},'click':{'action','ref'},'type':{'action','ref','text'},'press':{'action','ref','key'},'scroll':{'action','deltaX','deltaY'}}
-    if registered:shapes.update(input={'action','ref','text'},launch={'action','packageName'},button={'action','button'},swipe={'action','direction','distance'})
+    if registered:shapes.update(input={'action','ref','text'},launch={'action','packageName'},button={'action','button'},swipe={'action','direction','distance'},
+                                point={'action','x','y'}, terminal={'action','recipe'})
     action=spec.get('action')
     if type(action) is not str or action not in shapes or set(spec)!=shapes[action]:error('Unknown action or unexpected ComputerAction fields')
     if action=='navigate':validate_url(spec['url'])
+    if action=='point' and any(type(spec[k]) is not int or not 0<=spec[k]<16384 for k in ('x','y')):
+        error('Point requires non-negative integer viewport coordinates')
+    if action=='terminal' and (type(spec['recipe']) is not str or not re.fullmatch('[A-Za-z_][A-Za-z0-9_.-]{0,127}',spec['recipe'])):
+        error('Terminal requires a host recipe name')
     if 'ref' in spec and (type(spec['ref']) is not str or not 1<=len(spec['ref'])<=128):error('Action ref must be a bounded target reference')
     if action in ('type','input') and (type(spec['text']) is not str or len(spec['text'])>100000):error('Type text exceeds its bound')
     if action=='press' and (type(spec['key']) is not str or not 1<=len(spec['key'])<=128 or any(ord(c)<32 for c in spec['key'])):error('Press key must be a bounded keyboard key')
@@ -64,3 +72,16 @@ def validate_action(spec, *, registered=False):
         if type(spec[key])is not str or not 1<=len(spec[key])<=maximum or any(ord(c)<32 for c in spec[key]):error('Invalid '+key)
     if action=='swipe' and (type(spec['direction'])is not str or spec['direction']not in ('up','down','left','right') or type(spec['distance'])is not int or not 1<=spec['distance']<=10000):error('Invalid swipe')
     return copy.deepcopy(spec)
+
+
+def validate_observed_action(spec, observation):
+    """Apply the same grounding rules at construction and at host admission."""
+    supported = observation.get('actions')
+    if supported is not None and spec['action'] not in supported:
+        error('Action is not supported by this observed binding')
+    if 'ref' in spec and not any(t['ref'] == spec['ref'] for t in observation['targets']):
+        error('Action ref is absent from this observation')
+    if spec['action'] == 'point':
+        viewport = observation['viewport']
+        if not observation.get('image') or spec['x'] >= viewport['width'] or spec['y'] >= viewport['height']:
+            error('Point requires an image and coordinates inside the observed viewport')

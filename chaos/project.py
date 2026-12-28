@@ -188,7 +188,8 @@ class LocalProjectFacade:
 
 
 class DirectoryIDE:
-    def __init__(self,directory):
+    def __init__(self,directory,*,registry=None):
+        self.registry=registry
         self.project=Project(directory);self.app=self.workspace=self.server=self.watcher=None
         self.stop=threading.Event();self.sync_error=None;self._lock=None
     def open(self):
@@ -216,7 +217,7 @@ class DirectoryIDE:
                 if 'workspace'not in explicit.get('runtime',{}):
                     # Persisted future settings edits must remain relocatable.
                     settings._data['runtime']['workspace']='.chaos/tasks'
-                self.app=Framework(database,settings=settings)
+                self.app=Framework(database,settings=settings,registry=self.registry)
             facade=LocalProjectFacade(self.app)
             if metadata.exists():self.workspace=Workspace.open(self.project.root,facade)
             else:
@@ -279,9 +280,9 @@ class DirectoryIDE:
     def __exit__(self,*args):self.close()
 
 
-def serve(project,*,host='127.0.0.1',port=0,no_browser=False,interval=.5):
+def serve(project,*,host='127.0.0.1',port=0,no_browser=False,interval=.5,registry=None):
     from .server import make_server
-    with working_directory(project.root),DirectoryIDE(project.root)as ide:
+    with working_directory(project.root),DirectoryIDE(project.root,registry=registry)as ide:
         state=project.state()
         ide.server=make_server(host,port,framework=ide.app,state_dir=state/'control',update_home=state/'updates')
         ide.start_sync(interval)
@@ -319,6 +320,7 @@ def _delegate(project,args):
             if args.trace:sys.argv.append('--trace')
             if args.stream:sys.argv.append('--stream')
             if args.interactive:sys.argv.append('--interactive')
+            if args.computers:sys.argv+=['--computers',args.computers]
             for capability in args.capability:sys.argv+=['--capability',capability]
         elif args.action=='fmt':sys.argv+=['--line-width',str(args.line_width),'--indent-size',str(args.indent_size),'--language-version',str(args.language_version)]
         if args.action in ('run','repl') and args.config:
@@ -383,11 +385,13 @@ def main(argv=None,root=None,environment_locked=False):
             command.add_argument('--empty',action='store_true',help='Start a fresh REPL without loading project entry')
         if action=='run':
             command.add_argument('-c',dest='source',help='Inline source (std/* imports only)')
+            command.add_argument('--computers',help='Explicit trusted Computer bindings file (JSON)')
             command.add_argument('--input-json',default='null');command.add_argument('--persistent',action='store_true')
             command.add_argument('--trace',action='store_true');command.add_argument('--stream',action='store_true');command.add_argument('--interactive',action='store_true');command.add_argument('--capability',action='append',default=[])
         elif action=='fmt':
             command.add_argument('--line-width',type=int,default=88);command.add_argument('--indent-size',type=int,default=2);command.add_argument('--language-version',type=int,choices=(1,2),default=2)
     ide=commands.add_parser('ide');ide.add_argument('--directory');ide.add_argument('--host',default='127.0.0.1');ide.add_argument('--port',type=int,default=0);ide.add_argument('--no-browser',action='store_true');ide.add_argument('--interval',type=float,default=.5)
+    ide.add_argument('--computers',help='Explicit trusted Computer bindings file (JSON)')
     args=parser.parse_args(incoming if incoming else ['ide'])
     if args.action == 'repl' and args.empty and args.file:
         parser.error('--empty cannot preload a file')
@@ -408,7 +412,13 @@ def main(argv=None,root=None,environment_locked=False):
             result=(env.replace(project,args.archive,locked=locked) if args.action=='replace' else
                     env.rollback(project,locked=locked) if args.action=='rollback' else env.status(project.root))
             print(json.dumps(result,ensure_ascii=False,indent=2));return 0
-        if args.action=='ide':return serve(project,host=args.host,port=args.port,no_browser=args.no_browser,interval=args.interval)
+        if getattr(args,'computers',None):
+            # Pin the caller's path before changing to the project directory.
+            args.computers=str(Path(args.computers).expanduser().resolve())
+        if args.action=='ide':
+            from .computer_config import load_computer_registry
+            registry=load_computer_registry(args.computers) if args.computers else None
+            return serve(project,host=args.host,port=args.port,no_browser=args.no_browser,interval=args.interval,registry=registry)
         return _delegate(project,args)
     except (OSError,ValueError,RuntimeError,TimeoutError,KeyError,LanguageError)as error:
         print(json.dumps({'error':str(error)},ensure_ascii=False),file=sys.stderr);return 1

@@ -397,4 +397,6 @@ $env:CHAOS_PYTHON = "$HOME\.venvs\chaos-gpu\Scripts\python.exe"
 
 `compiler="metal"` 要求 Apple M 系列可用 MPS 设备及提供 `torch.mps.compile_shader` 的 PyTorch（本版验收 2.14）；旧 PyTorch 的原 tensor GPU 计算仍可使用。基础 Python 3.9 的 CPU 功能不受影响。每次编译创建独立后台子进程，安装和使用无须 Codex App 或模型 key。示例运行 `python -m chaos run examples/gpu-metal.chaos`，明确 CPU 示例可在无 GPU 环境验证；硬件示例见[Metal 指南](GPU_METAL.md)。
 
+需要从 macOS 或 Linux 调度已授权的虚拟机时，运行 Chaos 的环境还需 Pillow。可在源码工程的虚拟环境执行 `python3 -m pip install '.[noca]'`，已有运行时也可单独安装 `Pillow>=10,<13`。请单独准备 NVIDIA NOCA CLI 和专用 Lite 沙箱，按[多机部署与验收](COMPUTERS.md#从一个终端调度多台虚拟机)绑定。目录包的常规 setup 不负责部署虚拟机。
+
 具名移动设备、Mobile MCP 配置与权限边界见[移动设备与跨设备函数](MOBILE_COMPUTERS.md)。
