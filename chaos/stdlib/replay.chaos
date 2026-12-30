@@ -1,0 +1,151 @@
+// Replay data, never effects. Training is an explicit ordered fold over Q.learn.
+// A memory reserves the same number of slots for each named controller run.
+import "std/reinforce" as Q;
+import "std/circuit" as C;
+
+fn label(name: String) {
+  if length(trim(name)) < 1 || length(name) > 128 { throw "Invalid replay name" } else { name }
+}
+
+fn names(items: List) {
+  if length(items) < 1 || length(items) > 16 { throw "Expected 1..16 replay names" } else { null };
+  var seen = {};
+  for item in items {
+    if has(seen, label(item)) { throw "Duplicate replay name" } else { null };
+    seen = set(seen, item, true)
+  };
+  items
+}
+
+fn numeric(xs: List, width: Int) {
+  if length(xs) != width || width < 1 || width > 64 ||
+     any(fn(n) { !contains(["Int","Number"], type_of(n)) }, xs) {
+    throw "Invalid replay vector"
+  } else { null }
+}
+
+// Both offline fixtures and recorded transitions have the same exact schema.
+fn transition(t: Record) {
+  if sort(keys(t)) != ["executed","id","nextActions","nextState","reward","state","terminal"] ||
+     type_of(t.id) != "List" || length(t.id) != 3 ||
+     type_of(t.id[1]) != "Int" || t.id[1] < 0 || type_of(t.id[2]) != "Int" || t.id[2] < 1 ||
+     type_of(t.terminal) != "Bool" || !contains(["Int","Number"], type_of(t.reward)) ||
+     type_of(t.nextActions) != "List" || length(t.nextActions) > 16 ||
+     t.terminal != (length(t.nextActions) == 0) {
+    throw "Invalid replay transition or successor mask"
+  } else { null };
+  label(t.id[0]);
+  let width = length(t.executed);
+  if width > 16 { throw "Too many replay channels" } else { null };
+  numeric(t.executed, width);
+  numeric(t.state, length(t.state));
+  numeric(t.nextState, length(t.state));
+  for a in t.nextActions { numeric(a, width) };
+  t
+}
+
+fn fit(learner: Record, samples: List) -> Record {
+  if length(samples) < 1 || length(samples) > 16 { throw "Expected 1..16 replay samples" } else { null };
+  var q = learner;
+  var updates = [];
+  var seen = {};
+  for item in process_step(samples).state {
+    let t = transition(item);
+    let key = json_stringify(t.id);
+    if has(seen, key) && seen[key] != t { throw "Conflicting replay identity" } else { null };
+    seen = set(seen, key, t);
+    let step = Q.learn(q, t.state, t.executed, t.reward, t.nextState, t.nextActions, t.terminal);
+    q = step.learner;
+    updates = append(updates, {id:t.id, prediction:step.prediction, target:step.target,
+                               error:step.error, loss:step.loss, synced:step.synced})
+  };
+  process_step({learner:q, updates:updates}).state
+}
+
+// Only consecutive transitions from the same run may share a lane. A revision
+// can advance between turns. A terminal lane is sealed even after other writes.
+fn follows(prev, t) {
+  if prev.terminal || t.id[2] != prev.id[2] + 1 || t.id[1] < prev.id[1] ||
+     t.state != prev.nextState {
+    throw "Discontinuous or closed replay run"
+  } else { null }
+}
+
+fn checked(memory: Record) {
+  let m = process_step(memory).state;
+  if sort(keys(m)) != ["capacity","channels","lanes","order"] ||
+     type_of(m.capacity) != "Int" || m.capacity < 1 ||
+     length(names(m.order)) * m.capacity > 16 || sort(keys(m.lanes)) != sort(m.order) {
+    throw "Expected replay lanes with at most 16 total slots"
+  } else { null };
+  let width = length(names(m.channels));
+  var size = null;
+  for key in m.order {
+    let lane = m.lanes[key];
+    if type_of(lane) != "List" || length(lane) > m.capacity { throw "Invalid replay lane" } else { null };
+    var prev = null;
+    for row in lane {
+      let t = transition(row);
+      if size == null { size = length(t.state) } else { null };
+      if t.id[0] != key || length(t.executed) != width || length(t.state) != size {
+        throw "Replay identity or dimensions changed"
+      } else { null };
+      if prev != null { follows(prev, t) } else { null };
+      prev = t
+    }
+  };
+  m
+}
+
+fn create(runs: List, channels: List, *, capacity: Int = 1) -> Record {
+  var lanes = {};
+  for key in names(runs) { lanes = set(lanes, key, []) };
+  checked({capacity:capacity, channels:channels, lanes:lanes, order:runs})
+}
+
+// Ingestion is idempotent for retained evidence. Evicted turns cannot be
+// reintroduced by delivery retries. The last retained turn is the watermark.
+fn record(memory: Record, evidence: Record, nextActions: List = []) -> Record {
+  let m = checked(memory);
+  let t = transition(process_step(set(C.sample(evidence, m.channels), "nextActions", nextActions)).state);
+  let key = t.id[0];
+  if !has(m.lanes, key) { throw "Unregistered replay run" } else { null };
+  let lane = m.lanes[key];
+  for row in lane {
+    if row.id == t.id {
+      if row != t { throw "Conflicting replay identity" } else { return m }
+    } else { null }
+  };
+  if length(lane) > 0 { follows(lane[length(lane)-1], t) } else { null };
+  for other in values(m.lanes) {
+    if length(other) > 0 && length(other[0].state) != length(t.state) {
+      throw "Replay state width changed"
+    } else { null }
+  };
+  let kept = if length(lane) == m.capacity { slice(lane, 1) } else { lane };
+  let lanes = set(m.lanes, key, append(kept, t));
+  process_step(set(m, "lanes", lanes)).state
+}
+
+// Interleave newest-to-oldest within each lane in the declared order. A
+// cursor belongs to this snapshot. Drawing never consumes or duplicates rows.
+fn draw(memory: Record, limit: Int, *, offset: Int = 0) -> Record {
+  let m = checked(memory);
+  if limit < 1 || limit > 16 || offset < 0 { throw "Invalid replay draw" } else { null };
+  var rows = [];
+  for depth in range(m.capacity) {
+    for key in m.order {
+      let lane = m.lanes[key];
+      if length(lane) > depth {
+        rows = append(rows, lane[length(lane) - depth - 1])
+      } else { null }
+    }
+  };
+  let n = length(rows);
+  if n == 0 && offset == 0 { return {samples:[], nextOffset:0} } else { null };
+  if offset >= n { throw "Replay offset outside snapshot" } else { null };
+  let end = min([n, offset + limit]);
+  {samples:slice(rows, offset, end), nextOffset:if end == n { 0 } else { end }}
+}
+
+export {create, record, draw, fit};

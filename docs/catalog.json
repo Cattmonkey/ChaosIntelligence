@@ -142,6 +142,13 @@
       "description": "用同一转移协议组合异步规划、局部控制、动作回执、神经网络与跨代筛选。"
     },
     {
+      "id": "continual-learning",
+      "path": "CONTINUAL_LEARNING.md",
+      "title": "持续学习、经验回放与策略复核",
+      "section": "语言与计算",
+      "description": "从真实动作记录生成训练样本，比较新旧策略，按任务分流，复现遗忘和学习代价的对照实验。"
+    },
+    {
       "id": "motor-control-research",
       "path": "MOTOR_CONTROL_RESEARCH.md",
       "title": "从运动控制研究到智能体反馈",

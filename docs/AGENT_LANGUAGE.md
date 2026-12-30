@@ -10,6 +10,8 @@ Chaos 把智能体视为一等的、有显式外部效果的可调用值。它�
 
 [仿生控制](CIRCUITS.md)把慢速意图、局部控制与学习放在不同的时间尺度。智能体也可以作为规划函数或策略提案函数传入。用 `circuit_decide` 纯计算受限动作，用 `std/circuit` 组合真实观测与回执，再用 `std/reinforce` 和 `std/heredity` 分别更新价值与筛选可继承的策略参数。所有步骤仍共享原有调度器。
 
+[持续学习](CONTINUAL_LEARNING.md)区分记录动作、重放样本与采用策略三步。学习程序可以从同一快照分叉，用任务组比较候选在新旧任务上的表现。只有显式提交的策略才进入共享记忆。
+
 ## 一等可调用值
 
 ```chaos example=agent-callable-values

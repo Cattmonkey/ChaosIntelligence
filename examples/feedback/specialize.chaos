@@ -1,0 +1,37 @@
+// One sensor reading, two incompatible task goals. The task is supplied by
+// the caller before choosing the action. No label is inferred from a reward.
+import "std/neural" as N;
+import "std/reinforce" as Q;
+import "std/replay" as R;
+import "std/heredity" as H;
+
+let actions = [[1],[-1]];
+let base = Q.create([N.dense([[0,1]], [0])], stateWidth=1, rate=0.5, sync=1);
+fn example(key, a) {
+  {id:[key,0,1], state:[0], executed:[a], reward:-a,
+   nextState:[a], terminal:true, nextActions:[]}
+}
+let learned = R.fit(base, [example("pull-1", 1), example("pull-2", -1)]).learner;
+
+// Routing data cannot add executable code or device authority.
+// An absent context must remain undecided, even when a policy scores well.
+fn choose(policy, mode, sensor) {
+  let result = Q.route(policy, mode, [sensor], actions);
+  if result == null { null } else { result.action[0] }
+}
+fn score(c) {
+  map(fn(t) {
+    let action = choose(c.policy, t.mode, t.sensor);
+    if action == t.expected { 1 } else { 0 }
+  }, c.cases)
+}
+let current = {push:base, pull:base};
+let single = {push:learned, pull:learned};
+let split = {push:base, pull:learned};
+let cases = [{mode:"push",sensor:0.25,expected:1}, {mode:"pull",sensor:0.25,expected:-1}];
+let replaced = await H.review(current, single, cases, score);
+let routed = await H.review(current, split, cases, score);
+let active = routed.state;
+{initial:replaced.before, single:replaced.after, replaceAll:replaced.accepted,
+ split:routed.after, adoptSplit:routed.accepted,
+ audit:[choose(active,"push",-0.75), choose(active,"pull",-0.75), choose(active,null,-0.75)]}

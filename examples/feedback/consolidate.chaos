@@ -1,0 +1,36 @@
+// Collect once. The learning and comparison stages use only copied numbers.
+// Use an input of 1 instead of 0 to see the candidate fail the old skill.
+import "std/circuit" as C;
+import "std/replay" as R;
+import "std/heredity" as H;
+import "std/neural" as N;
+import "std/reinforce" as Q;
+
+let x = if input == null { 0 } else { input };
+if x != 0 && x != 1 { throw "Use integer 0 or 1" } else { null };
+let profile = {drive:{minimum:-4, maximum:4, unit:"grid"}};
+let initial = C.create("trial", profile, {drive:3}, [x]);
+let current = Q.create([N.dense([[0,0]], [0])], rate=0.5, sync=1, stateWidth=1);
+fn reward(action) { if action > 0 { 1 } else { 0 } }
+fn predict(c) { [c.observation[0] + c.action.drive] }
+fn simulate(c) {
+  {id:c.id, executed:c.action, observation:predict(c), reward:reward(c.action.drive), done:true}
+}
+let control = C.controller({drive:fn(c){[-1,1]}}, fn(c){{drive:0}}, predict, simulate, fn(c){null});
+let frame = await control({state:initial, turn:1});
+
+let archive = R.record(R.create(["trial"], ["drive"]), frame.output);
+let batch = R.draw(archive, 1);
+let trial = R.fit(current, batch.samples);
+
+// Neither validation observation was used for training. The labels are fixed.
+let checks = [{state:-1, action:-1}, {state:0.25, action:1}];
+fn score(c) {
+  map(fn(t) {
+    -abs(Q.value(c.policy, [t.state], [t.action]) - reward(t.action))
+  }, c.cases)
+}
+let result = await H.review(current, trial.learner, checks, score);
+{requested:frame.output.decision.proposal.drive, trainedOn:batch.samples[0].executed,
+ before:result.before, after:result.after, accepted:result.accepted, regressed:result.regressed,
+ candidateSteps:trial.learner.steps, retainedSteps:result.state.steps}

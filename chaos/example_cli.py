@@ -19,6 +19,8 @@ EXAMPLES = {
     'evolve': Example('learning-core/main.chaos', '函数演化 · 测试候选并选择版本'),
     'quantum': Example('feedback/bell.chaos', '量子模拟 · 两比特测量与反馈'),
     'memory': Example('feedback/reservoir.chaos', '短时记忆 · 观察输入如何随时间衰减'),
+    'consolidate': Example('feedback/consolidate.chaos', '策略复核 · 根据新旧任务成绩决定是否采用候选'),
+    'retention': Example('feedback/retention.chaos', '持续学习 · 对照旧任务遗忘和新任务表现'),
     'circuit': Example('circuit.chaos', '仿生反馈 · 局部限幅、预测误差和价值学习'),
     'neural': Example('learning-neural.chaos', '神经网络 · 对比一次学习前后的输出'),
     'page': Example('ui-page.chaos', '页面 · 组合标题和正文'),

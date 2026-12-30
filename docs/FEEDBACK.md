@@ -31,6 +31,7 @@
 | 暂停和续跑是否改变结果 | [两计数器机](../examples/feedback-machine.chaos) 和 [指令解释器](../examples/counter-machine.chaos) | 直接执行与续跑都在第 5 步停机并得到 42，另一张表用完预算仍未停机 |
 | 测量能否驱动下一条指令 | [Bell 电路](../examples/feedback/bell.chaos) | 两个分支各约 0.5，按首位纠正后第二位为零的概率约为 1，同时输出 OpenQASM 3 |
 | 旧输入多久会消退 | [非线性储备池](../examples/feedback/reservoir.chaos) | 八步内两条状态轨迹的最大分量差从 0.5 降到约 0.00251 |
+| 多练一次新任务，还是回放一次旧任务 | [等预算实验](../examples/feedback/retention.chaos) · [复现实测与分析](CONTINUAL_LEARNING.md) | 两组各做三次更新，分别检查旧任务退步和新任务误差 |
 | 可以只训练读出层吗 | [训练与留出](../examples/feedback/online-readout.chaos) 和 [流式读出库](../examples/feedback/readout.chaos) | 训练 10 步，冻结权重后在不同初值上预测 6 步，留出均方误差约为 0.00000552 |
 
 ## 反馈是一个函数

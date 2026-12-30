@@ -27,6 +27,7 @@ STDLIB = {
     'std/bootstrap': resources.files('chaos').joinpath('stdlib/bootstrap.chaos').read_text(encoding='utf-8'),
     'std/neural': resources.files('chaos').joinpath('stdlib/neural.chaos').read_text(encoding='utf-8'),
     'std/reinforce': resources.files('chaos').joinpath('stdlib/reinforce.chaos').read_text(encoding='utf-8'),
+    'std/replay': resources.files('chaos').joinpath('stdlib/replay.chaos').read_text(encoding='utf-8'),
     'std/heredity': resources.files('chaos').joinpath('stdlib/heredity.chaos').read_text(encoding='utf-8'),
     'std/circuit': resources.files('chaos').joinpath('stdlib/circuit.chaos').read_text(encoding='utf-8'),
     'std/layers': resources.files('chaos').joinpath('stdlib/layers.chaos').read_text(encoding='utf-8'),

@@ -1,0 +1,48 @@
+// Equal budgets for learning a new task and retaining a previous task.
+// One-step simulator: move +1. The reward is +1 when the requested direction
+// is positive (A), -1 when negative (B). Magnitude varies within each task.
+import "std/neural" as N;
+import "std/reinforce" as Q;
+import "std/replay" as R;
+
+fn reward(target) { if target > 0 { 1 } else { -1 } }
+fn experience(key, target) {
+  {id:[key,0,1], state:[target], executed:[1], reward:reward(target),
+   nextState:[target - 1], nextActions:[], terminal:true}
+}
+// The study driver varies the initial state weight and the held-out grid.
+let options = input;
+let study = options != null;
+let slope = if study { options.slope } else { 0.5 };
+let grid = if study { [0.25,0.5,0.75] } else { [0.75] };
+let model = [N.dense([[slope,1]], [0], "relu"), N.dense([[0]], [0])];
+let q = Q.create(model, rate=0.25, stateWidth=1);
+let a = experience("A1", 1);
+let b = experience("B1", -1);
+let checkpoint = R.fit(q, [a]).learner;
+// Fork the exact same A → B checkpoint. Reuse either the latest or the older
+// transition for one additional gradient step, without a new environment call.
+let shared = R.fit(checkpoint, [b]).learner;
+let recent = R.fit(shared, [b]).learner;
+let replay = R.fit(shared, [a]).learner;
+
+// Test at untrained magnitudes. Report equal weights and an alternative
+// use pattern with four new tasks for each old one. Neither score drives updates.
+fn evaluate(learner) {
+  fn error(target) { abs(N.predict(learner.online, [target, 1]) - reward(target)) }
+  let old = sum(map(error, grid)) / length(grid);
+  let fresh = sum(map(fn(x){ error(-x) }, grid)) / length(grid);
+  {steps:learner.steps, oldError:old, newError:fresh,
+   meanError:(old + fresh) / 2, newHeavyError:(old + 4 * fresh) / 5}
+}
+let start = evaluate(checkpoint);
+let latest = evaluate(recent);
+let mixed = evaluate(replay);
+let result = {afterA:start, recentOnly:latest, withReplay:mixed,
+ forgetting:{recentOnly:latest.oldError - start.oldError,
+             withReplay:mixed.oldError - start.oldError},
+ newTaskCost:mixed.newError - latest.newError};
+if study {
+  // Two B updates from the original network. This diagnostic has no A training.
+  merge(result, {slope:slope, grid:grid, onlyB:evaluate(R.fit(q, [b,b]).learner)})
+} else { result }

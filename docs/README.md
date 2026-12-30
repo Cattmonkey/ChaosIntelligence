@@ -24,6 +24,7 @@
 | 9. 编译器如何重建自己 | [自举与程序改写](SELF_PROGRAMMING.md#核心编译器的自动自举) · [图灵完备性证明](SEMANTICS.md#可复核的图灵完备性证明) |
 | 10. 用测量结果训练网络 | [纯 Chaos 小网络](FEEDBACK.md#在反馈循环中训练神经网络) · [可选算子安装](INSTALLATION.md#gpu-与-mac-m-系列) · [五轮验证结果](FEEDBACK.md#查看五轮验证结果) |
 | 11. 让智能体根据动作结果学习 | [仿生控制、强化学习与策略遗传](CIRCUITS.md) · [运动控制研究与实验](MOTOR_CONTROL_RESEARCH.md) |
+| 12. 学习新任务时怎样保留旧能力 | [经验回放、策略复核和任务路由](CONTINUAL_LEARNING.md) · [可运行实验](../examples/feedback/retention.chaos) |
 
 project ZIP、portable SDK ZIP 与 wheel 的用途不同，选择方式见[安装](INSTALLATION.md)。项目目录不是内置 Python 的独立 exe；纯计算可离线，首次完整 IDE／模型依赖需要显式 setup。
 

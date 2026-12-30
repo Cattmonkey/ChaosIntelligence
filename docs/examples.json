@@ -1,5 +1,17 @@
 [
   {
+    "id": "replay-action",
+    "expect": [[1], 2, 1, 0]
+  },
+  {
+    "id": "review-old-skill",
+    "expect": [false, [0], [1], [10, 3]]
+  },
+  {
+    "id": "route-goal",
+    "expect": [[1], [-1], null]
+  },
+  {
     "id": "circuit-decision",
     "expect": [2, ["drive"], null, ["drive"]]
   },

@@ -101,6 +101,20 @@ fn choose(learner: Record, state: List, actions: List, *, explore = null) -> Rec
   {action: actions[index], index: index, values: values}
 }
 
+// Goal context selects an independent learner, never inferred from an outcome.
+// Abstain on missing context or a tied maximum. Do not silently route to another task.
+fn route(policies: Record, context, state: List, actions: List) {
+  if type_of(context) != "String" || length(trim(context)) == 0 || !has(policies, context) {
+    return null
+  } else { null };
+  let choice = choose(policies[context], state, actions);
+  let best = choice.values[choice.index];
+  for i in range(length(actions)) {
+    if i != choice.index && choice.values[i] >= best { return null } else { null }
+  };
+  set(choice, "context", context)
+}
+
 // An optional terminal observation may be recorded but never evaluated by Q.
 fn terminal_vector(xs: List, size: Int) {
   if length(xs) != size || any(fn(x) { !contains(["Int", "Number"], type_of(x)) }, xs) {
@@ -135,4 +149,4 @@ fn learn(learner: Record, state: List, executed: List, reward: Number,
    error: target - step.prediction, loss: step.loss, synced: synced}
 }
 
-export {create, value, choose, learn};
+export {create, value, choose, learn, route};
