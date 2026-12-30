@@ -58,6 +58,7 @@ chaos --help
 - `report`、`page` 和 `slides` 分别生成报告、页面和演示。`evolve` 验证候选函数，`quantum` 模拟量子反馈，`memory` 观察短时记忆，`neural` 训练两层网络。`circuit` 演示[仿生控制与策略遗传](CIRCUITS.md)。`retention` 比较相同预算下的两种学习次序，`consolidate` 演示[复核与拒绝退步的策略](CONTINUAL_LEARNING.md)。`world` 用[世界模型](WORLD_MODELS.md)推演动作并检测偏差。`adapt` 比较行动与停步，`transfer` 演示[跨智能体学习与独立验证](ADAPTATION.md)。这些示例都能离线运行。`torch` 运行五轮训练实验，需额外安装 PyTorch。
 - `library` 演示[从观测生成函数](INDUCTION.md)。目录包用 `./chaos run --example library --persistent`，再次运行加上 `--input-json -3` 召回。安装版和源码版两次都用 `--db ./sensors.sqlite3` 持久化。
 - `discover` 自主选择下一次观测。加 `--input-json 0` 仅查看建议。`abstract` 从三个已验证程序中提取公共计算，跨进程复用命令见[主动观测与共享函数发现](DISCOVERY.md)。
+- `synthesize` 从三组读数自动学习和组合函数。用 `--input-json` 传入自己的样例数组时只做搜索，详见[程序合成与独立验收](SYNTHESIS.md)。
 
 默认 `run` 打印最终结果 JSON。若程序直接返回一个页面、报告或演示，可加 `--html`，例如 `./chaos run my-page.chaos --html my-page.html`。成功后终端输出包含 `path`、`kind` 和 `hash` 的 JSON。导出的文件可离线交互，实时状态需在 IDE 中查看。
 

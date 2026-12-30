@@ -32,6 +32,10 @@
 
 运行 `./bin/chaos run --example discover`，观察候选怎样从四个缩小到一个。用 `./bin/chaos run --example abstract` 查看三个设备的[共享函数](abstract.chaos)。在仓库根目录运行 `python3 -m examples.feedback.discovery_study --html discovery.html` 生成离线报告。详见[主动观测手册](../../docs/DISCOVERY.md)。
 
+## 可以只给读数，让程序自己写函数吗？
+
+运行 `./bin/chaos run --example synthesize`，查看[三个任务](synthesize.chaos)怎样在没有手写提议者时共享函数。使用 `python3 -m examples.feedback.synthesis_study --html synthesis.html` 生成新的[交互报告](synthesis-report.chaos)，比较匹配、缺失和误用旧函数时的表现。详见[程序合成手册](../../docs/SYNTHESIS.md)。
+
 ## 看见一个比特，能决定下一步吗？
 
 [bell.chaos](bell.chaos) 用四个复振幅表示两个量子比特。先对第一位做 Hadamard 变换，再做受控翻转，得到 Bell 态 `(|00⟩ + |11⟩) / √2`。程序分别计算两个测量结果，用振幅模方求概率，投影后除以概率的平方根恢复归一化。

@@ -1,0 +1,101 @@
+// A completed experiment. No search or invocation of generated code while rendering.
+let title = "旧函数能帮新程序找到答案吗？";
+let total = input.total;
+let s = input.scores;
+fn points(xs) { join("、", map(str,xs)) }
+fn metric(label, arm) {
+  ui_node("Metric",[label,str(arm.exact) + " / " + str(total),
+    "训练通过 " + str(arm.matched) + " 项  ·  共尝试 " + str(arm.tried) + " 个候选"])
+}
+fn comparison(label, arm) { [label,arm.wins,total-arm.wins-arm.losses,arm.losses] }
+fn verdict(a) {
+  if a.exact { "全对" } else if a.status == "matched" { "误判" }
+  else if a.status == "exhausted" { "预算用尽" } else { "未找到" }
+}
+fn score(a) { verdict(a) + " · " + str(a.tried) }
+fn line(t) {
+  str(t.slope) + "x" + if t.offset > 0 { "+" + str(t.offset) } else { str(t.offset) }
+}
+let summary = [
+  ui_node("BarChart", ["上限 " + str(input.budget) + " 时实际尝试的候选总数",["空库","同设备","其他设备"],
+    [s.empty.tried,s.aligned.tried,s.shifted.tried]]),
+  ui_node("Table", [["逐项对比空库","胜","平","负"],
+    [comparison("同设备",s.aligned),comparison("其他设备",s.shifted)]]),
+  ui_node("Text", ["同一道题只有一方全对才分胜负。双方都未通过也计作平局。搜索可能提前停止，尝试更少并不保证新输入的预测更准。"]),
+  ui_node("Heading", ["多一次机会，结果会改变吗？",3]),
+  ui_node("Table", [["每题候选上限","空库全对","同设备全对","其他设备全对"],
+    map(fn(i) { [i+1,s.empty.byBudget[i],s.aligned.byBudget[i],s.shifted.byBudget[i]] },range(input.budget))]),
+  ui_node("Text", ["每行都从头搜索，列出各组在新输入上全对的任务数。上方总分和尝试次数只统计候选上限为 " +
+    str(input.budget) + " 的一轮。"]),
+  ui_node("Disclosure", ["三组分别能看到什么？",[
+    ui_node("Text", ["三组看到完全相同的训练读数。空库组从头搜索。同设备组额外得到正确的线性校准函数。其他设备组得到斜率相同、截距符号相反的函数。"]),
+    ui_node("Text", ["给定校准函数等于提前知道部分答案。这里只比较它对候选搜索的影响，没有计算获取先验的成本，也没有测量运行速度。"])
+  ]])
+];
+fn counter(c) {
+  if c == null { "训练全部符合" } else {
+    "输入 " + str(c.input) + "，算出 " + str(c.actual) + "，应为 " + str(c.expect)
+  }
+}
+fn operation(op) {
+  if op[0] == "abs" { "绝对值" }
+  else if op[0] == "upper" { "上限 " + str(op[1]) }
+  else if op[0] == "mul" { "乘 " + str(op[1]) }
+  else { "加 " + str(op[1]) }
+}
+fn trace(arm) {
+  ui_node("Table", [["次序","程序步骤","错误数","训练反馈"],map(fn(i) {
+    let c = arm.trace[i];
+    [i+1,join(" → ",map(operation,c.steps)),c.errors,counter(c.counterexample)]
+  },range(length(arm.trace)))])
+}
+let sample = filter(fn(t) { t.family == "绝对值后限幅" && t.slope == 3 && t.offset == 1 },input.trials)[0];
+let run = sample.aligned;
+let progress = [
+  ui_node("Heading", ["给传感器装上限幅器",3]),
+  ui_node("Text", ["目标是先对 " + line(sample) + " 取绝对值，再把超过 10 的部分截到 10。搜索只看到读数和给定的校准函数。"]),
+  ui_node("Text", ["训练输入与读数  ·  " + join("，",map(fn(r) { str(r.input) + " ↦ " + str(r.expect) },sample.train))]),
+  ui_node("Heading", ["同设备  ·  " + score(run),3]),
+  trace(run),
+  ui_node("Text", ["错误数按训练样例统计。错误不止一个时，表中只列出首个反例。"]),
+  ui_node("Disclosure", ["对照空库的候选轨迹",[trace(sample.empty)]])
+] + if run.predicted == null { [] } else { [
+  ui_node("Disclosure", ["展开生成的 Chaos 程序与独立测试",[
+    ui_node("Code",[run.source,"chaos"]),
+    ui_node("Table", [["未见输入","预测","真实值"], map(fn(i) {
+      [input.audit[i],run.predicted[i],sample.expected[i]]
+    },range(length(input.audit)))])
+  ]])
+] };
+let records = [
+  ui_node("Text", ["每格依次显示独立测试结果和尝试的候选数。点击列名可以排序。"]),
+  ui_node("Table", [["校准函数","后续操作","空库","同设备","其他设备"],
+    map(fn(t) { [line(t),t.family,score(t.empty),score(t.aligned),score(t.shifted)] },input.trials)]),
+  ui_node("Text", ["三种后续操作分别是取绝对值、设置上限 8、取绝对值再设置上限 10。斜率为 2、3、4，截距为 −1 或 1。"])
+];
+let sparse = input.sparse;
+fn value(arm,i) { if arm.predicted == null { "未预测" } else { arm.predicted[i] } }
+let limits = [
+  ui_node("Heading", ["正数样例掩盖了符号差异",3]),
+  ui_node("Text", ["目标为 3x+1。若只看 1 ↦ 4 和 2 ↦ 7，旧函数 abs(3x+1) 也能通过训练。对照下表中的负数输入，观察继承它的代价。"]),
+  ui_node("Table", [["独立输入","真实值","空库","提供旧函数"],map(fn(i) {
+    [input.audit[i],sparse.expected[i],value(sparse.empty,i),value(sparse.prior,i)]
+  },range(length(input.audit)))]),
+  ui_node("Heading", ["未找到时，保留失败记录",3]),
+  ui_node("Text", ["另用相同预算在空库搜索平方函数。结果为「" + verdict(input.square.empty) + "」。有限搜索未能找到合适候选，不能据此推断此任务不可计算。"]),
+  ui_node("Disclosure", ["检查平方任务的候选",[trace(input.square.empty)]]),
+  ui_node("Text", ["这两项额外实验单独展示，均不计入主实验。"])
+];
+ui_artifact("report",title,ui_node("Stack",[[
+  ui_node("Heading",[title,1]),
+  ui_node("Text",["程序合成实验  ·  " + str(total) + " 个模拟校准任务。每组每题最多尝试 " +
+    str(input.budget) + " 个候选，所有新输入都算对才得一分。"]),
+  ui_node("Stack",[[metric("空库",s.empty),metric("同设备校准",s.aligned),metric("其他设备校准",s.shifted)],"row","large"]),
+  ui_node("Tabs",[[ui_node("Tab",["比较结果",summary]),ui_node("Tab",["合成过程",progress]),
+                    ui_node("Tab",["逐项记录",records]),ui_node("Tab",["失败案例",limits])]]),
+  ui_node("Disclosure",["如何检验新程序",[
+    ui_node("Text",["训练输入为 " + points(input.inputs) + "。只把训练读数和允许使用的旧函数交给合成器。它在候选不符合时记录训练反例，找到符合的程序后停止搜索。"]),
+    ui_node("Text",["冻结程序后，在单独的求值器中调用它，测试输入为 " + points(input.audit) +
+      "。独立测试结果不反馈给合成器。所有数据均来自无噪声的整数仿真。"])
+  ]])
+]]))

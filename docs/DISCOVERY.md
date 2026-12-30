@@ -4,6 +4,8 @@
 
 这两个问题分别用 `std/induction.explore` 和 `std/induction.discover` 处理。前者请求新数据来区分候选，后者检查已经通过验证的程序，提取它们共同使用的连续计算步骤。两者都返回普通语言值。只有显式调用 [learn](INDUCTION.md) 才会把新任务写入函数库。
 
+还没有候选函数时，可以先从[样例自动合成程序](SYNTHESIS.md)。若要将共享函数作为合成起点，在 `view.status == "found"` 时使用 `I.synthesize(train,{shared:view.steps})`。
+
 ## 快速试用
 
 在仓库根目录运行。三次都是独立实验，预算分别为 0、1、2 次补测，无需密钥或设备。安装版使用 `chaos`，完整目录包用 `./chaos`。

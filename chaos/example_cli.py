@@ -25,6 +25,7 @@ EXAMPLES = {
     'adapt': Example('feedback/adapt.chaos', '响应变化 · 从回执判断方向与继续行动的收益'),
     'discover': Example('feedback/discover.chaos', '主动观测 · 选择最能区分候选程序的下一次测量'),
     'abstract': Example('feedback/abstract.chaos', '结构发现 · 从多个已验证任务中提取共享函数'),
+    'synthesize': Example('feedback/synthesize.chaos', '程序合成 · 从读数生成程序、组合旧函数并独立验收'),
     'library': Example('feedback/library.chaos', '函数归纳 · 并发提出、组合、验证并跨进程复用函数'),
     'transfer': Example('feedback/transfer.chaos', '跨智能体迁移 · 用独立任务复核共享初始权重'),
     'circuit': Example('circuit.chaos', '仿生反馈 · 局部限幅、预测误差和价值学习'),

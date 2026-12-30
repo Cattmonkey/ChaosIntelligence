@@ -1,5 +1,13 @@
 [
   {
+    "id": "synthesis-start",
+    "expect": [2,[["mul",3],["add",1],["abs"]],[8,1,10]]
+  },
+  {
+    "id": "synthesis-limit",
+    "expect": ["exhausted",2,null,[2,1]]
+  },
+  {
     "id": "discover-choose",
     "expect": ["identified",[9,-1],[6,4]]
   },

@@ -46,15 +46,23 @@ fn expression(steps:List, initial:String) {
   text
 }
 
+fn line_steps(slope:Int, offset:Int) {
+  if slope == 1 { [["add",offset]] } else if offset == 0 {
+    [["mul",slope]]
+  } else { [["mul",slope],["add",offset]] }
+}
+
 fn affine(train:List) -> List {
   let rows = samples(train,[]);
   let slope = round((rows[1].expect - rows[0].expect) / (rows[1].input - rows[0].input));
   let offset = rows[0].expect - slope * rows[0].input;
-  let steps = if slope == 1 { [["add",offset]] } else if offset == 0 {
-    [["mul",slope]]
-  } else { [["mul",slope],["add",offset]] };
+  let steps = line_steps(slope,offset);
   expression(steps,"x");
   steps
+}
+
+fn generated(source:String) -> Program {
+  program_from({kind:"program",entry:"main.chaos",files:{"main.chaos":source},languageVersions:{"main.chaos":2}})
 }
 
 // Compile only the ancestry of this entry. Appending independent tasks leaves
@@ -69,8 +77,7 @@ fn build(previous:Record, parent, suffix:List) {
   let id = "f" + str(base.depth);
   let body = base.body + "fn " + id + "(x:Int) { " + expression(suffix,start) + " }\n";
   let source = body + "let learned = " + id + ";\nexport {learned};\nlearned(input)";
-  let p = program_from({kind:"program",entry:"main.chaos",files:{"main.chaos":source},
-                        languageVersions:{"main.chaos":2}});
+  let p = generated(source);
   {program:p, steps:steps, body:body, depth:base.depth+1}
 }
 
@@ -79,6 +86,138 @@ fn program(steps:List) -> Program { build({},null,steps).program }
 // A generated entry also exports the same function. Instantiating its pure
 // module with a dummy input lets the caller pass the closure to map or fold.
 fn compile(steps:List) -> Function { module_from(program(steps),{input:0}).learned }
+
+// Exact interpolation on two distinct integer values. Never round the slope
+// or let an out-of-range observation create an invalid literal.
+fn fit(x, y, u, v) {
+  let dx = u-x;
+  if dx == 0 || (v-y) % dx != 0 { return null } else { null };
+  let m = floordiv(v-y,dx);
+  let b = y-m*x;
+  if abs(m) > 1000 || abs(b) > 1000 { null } else { line_steps(m,b) }
+}
+
+// Search uses training data alone. A trace is evidence for these examples,
+// not a proof of equivalence. Never merge programs by sampled outputs.
+fn synthesize(train:List, library:Record={}, *, budget:Int=10) -> Record {
+  let rows = samples(train,[]);
+  let ids = sort(keys(library));
+  if budget < 1 || budget > 12 || length(ids) > 8 {
+    throw "Expected 1..12 trials and at most 8 inherited functions"
+  } else { null };
+  let genes = json_copy(library);
+  var points = {};
+  for row in rows { points = set(points,str(row.input),row.expect) };
+  let xs = sort(map(fn(t) { t.input },rows));
+  let ys = map(fn(x) { points[str(x)] },xs);
+  let ceiling = max(ys);
+  var seen = {};
+  var queue = [];
+  var trace = [];
+  var best = length(xs)+1;
+  // Keep one proposal per distinct recipe even when there are aliases.
+  // The first path to generate a recipe records its ancestry.
+  fn candidate(steps, parents, origin, fromIndex) {
+    if steps == null || length(steps) > 6 { return [] } else { null };
+    let key = json_stringify(steps);
+    if has(seen,key) { return [] } else { seen = set(seen,key,true) };
+    [{steps:steps,parents:parents,origin:origin,fromIndex:fromIndex}]
+  }
+  // Validate every inherited body before trying the first one. A single
+  // anonymous module shares the setup cost without interpolating names.
+  var bodies = [];
+  var slots = {};
+  for id in ids {
+    label(id);
+    let body = expression(genes[id],"x");
+    let root = candidate(genes[id],[id],"library",null);
+    if length(root) != 0 {
+      queue = queue + root;
+      slots = set(slots,id,length(bodies));
+      bodies = append(bodies,"fn(x:Int) { "+body+" }")
+    } else { null }
+  };
+  let inherited = if length(bodies) == 0 { [] } else {
+    let source = "let library = [" + join(", ",bodies) + "];\nexport {library};\nnull";
+    module_from(generated(source),{input:0}).library
+  };
+  for i in range(1,length(xs)) {
+    let steps = fit(xs[i-1],ys[i-1],xs[i],ys[i]);
+    queue = queue + candidate(steps,[],"fit",null)
+  };
+  queue = queue + candidate([["add",0]],[],"identity",null) + candidate([["abs"]],[],"magnitude",null);
+  while length(queue) > 0 && length(trace) < budget {
+    let node = queue[0];
+    queue = drop(1,queue);
+    let steps = node.steps;
+    let f = if node.origin == "library" {
+      inherited[slots[node.parents[0]]]
+    } else { compile(steps) };
+    let values = map(f,xs);
+    let index = length(trace);
+    var counter = null;
+    var errors = 0;
+    var reflect = false;
+    var cap = false;
+    for i in range(length(xs)) {
+      let y = ys[i];
+      let actual = values[i];
+      if actual != y {
+        if errors == 0 { counter = {input:xs[i],expect:y,actual:actual} } else { null };
+        errors = errors + 1;
+        if y == abs(actual) { reflect = true } else { null };
+        if y == ceiling && actual > y { cap = true } else { null }
+      } else { null }
+    };
+    trace = append(trace,merge(node,{errors:errors,counterexample:counter}));
+    if errors == 0 {
+      return {status:"matched",steps:steps,parents:node.parents,tried:length(trace),trace:trace}
+    } else { null };
+
+    // Keep a nonlinear basis available for refitting even if its raw
+    // output is on a different scale. Otherwise extend leaders and ties.
+    let feature = steps == [["abs"]];
+    if (errors <= best || feature) && length(steps) < 6 {
+      best = min([errors,best]);
+      var edits = [];
+      var crosses = [];
+      fn extend(suffix, origin) {
+        if suffix != null {
+          edits = edits + candidate(steps+suffix,node.parents,origin,index)
+        } else { null }
+      }
+      if reflect { extend([["abs"]],"reflect") } else { null };
+      if cap && abs(ceiling) <= 1000 { extend([["upper",ceiling]],"cap") } else { null };
+      if node.origin == "library" {
+        for id in ids {
+          if id != node.parents[0] && genes[id] != steps {
+            crosses = crosses + candidate(steps+genes[id],node.parents+[id],"compose",index)
+          } else { null }
+        }
+      } else { null };
+      // Combining two complete functions may change the units of the
+      // intermediate result. Try one such pairing before local repairs.
+      let pair = take(1,crosses);
+      // Recalibrate a nonlinear feature or inherited function in output
+      // space. Two distinct predictions determine the affine correction.
+      if node.origin == "library" || feature || node.origin == "reflect" {
+        for i in range(1,length(xs)) {
+          if values[i] != values[i-1] && ys[i] != ys[i-1] {
+            let line = fit(values[i-1],ys[i-1],values[i],ys[i]);
+            if line != [["add",0]] { extend(line,"refit") } else { null };
+            if !feature { break } else { null }
+          } else { null }
+        }
+      } else { null };
+      // Fewer than two supported points cannot anchor an affine
+      // calibration. Keep these descendants behind independent proposals.
+      let weak = node.origin == "library" && length(xs)-errors < 2;
+      queue = pair + (if weak { queue + edits } else { edits + queue }) + drop(1,crosses)
+    } else { null }
+  };
+  {status:if length(queue) > 0 { "exhausted" } else { "unresolved" },
+   steps:null,parents:[],tried:length(trace),trace:trace}
+}
 
 fn examples(task:Record) {
   if sort(keys(task)) != ["holdout","name","train"] || length(task.holdout) == 0 {
@@ -158,13 +297,11 @@ async fn invoke(callback, arg) {
   } else { result }
 }
 
-async fn propose(previous:Record, train:List, workers:Record) {
+async fn propose(library:Record, train:List, workers:Record) {
   let ids = sort(keys(workers));
   if length(ids) < 1 || length(ids) > 3 { throw "Expected 1..3 workers" } else { null };
   var pool = {};
-  var library = {};
   for id in ids { pool = set(pool,label(id),null) };
-  for id in keys(previous) { library = set(library,id,previous[id].steps) };
   // S.step checks data boundaries recursively. Pass just the role through
   // the swarm and clone the already checked examples once for each worker.
   fn bind(worker) {
@@ -205,10 +342,17 @@ async fn propose(previous:Record, train:List, workers:Record) {
   candidates
 }
 
-async fn select(previous:Record, task:Record, workers:Record) {
+async fn select(previous:Record, task:Record, workers) {
   let cases = task.train + task.holdout;
   let splitAt = length(task.train);
-  let proposals = await propose(previous,task.train,workers);
+  var library = {};
+  for id in keys(previous) { library = set(library,id,previous[id].steps) };
+  // Automatic synthesis freezes at most one candidate before the first
+  // holdout test. Explicit worker competitions retain their original rules.
+  let search = if workers == null { synthesize(task.train,library) } else { null };
+  let proposals = if search == null { await propose(library,task.train,workers) }
+                  else if search.steps == null { [] }
+                  else { [{authors:["synthesize"],steps:search.steps}] };
   var attempts = [];
   var best = null;
   for proposal in proposals {
@@ -231,12 +375,13 @@ async fn select(previous:Record, task:Record, workers:Record) {
   };
   let winner = if best == null { null } else { best.entry.authors };
   let parent = if best == null { null } else { best.entry.parent };
-  {best:best,report:{name:task.name,winner:winner,parent:parent,attempts:attempts}}
+  let report = {name:task.name,winner:winner,parent:parent,attempts:attempts};
+  {best:best,report:if search == null { report } else { set(report,"search",search) }}
 }
 
 // A batch is one optimistic transaction. All checks precede the only write.
 // Keep the original cell revision if any task fails to produce a solution.
-async fn learn(key:String, tasks:List, workers:Record) -> Record {
+async fn learn(key:String, tasks:List, workers=null) -> Record {
   let batch = process_step(tasks).state;
   let cell = M.read(key);
   let state = await restore(cell);
@@ -448,7 +593,7 @@ fn shared_program(entries:List, steps:List) {
   };
   let source = join("\n",lines + ["let functions = [" + join(", ",names) + "];",
                                 "export {shared,functions};","functions[input[0]](input[1])"]);
-  program_from({kind:"program",entry:"main.chaos",files:{"main.chaos":source},languageVersions:{"main.chaos":2}})
+  generated(source)
 }
 
 // Discover one useful operation from the existing, revisioned library. The
@@ -478,4 +623,4 @@ async fn discover(key:String) -> Record {
                     checked:checked,program:p,call:instance.shared,functions:functions,names:names})
 }
 
-export {affine,program,compile,learn,recall,explore,discover};
+export {affine,program,compile,learn,recall,explore,discover,synthesize};

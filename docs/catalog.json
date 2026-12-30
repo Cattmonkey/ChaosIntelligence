@@ -163,6 +163,13 @@
       "description": "预测候选程序的分歧，选择下一次测量，跨任务提取共享函数，检查重写和迁移是否有效。"
     },
     {
+      "id": "synthesis",
+      "path": "SYNTHESIS.md",
+      "title": "从样例自动合成程序",
+      "section": "语言与计算",
+      "description": "从观测生成候选并按反例修正，组合已有函数，独立验收后写入项目记忆。"
+    },
+    {
       "id": "adaptation",
       "path": "ADAPTATION.md",
       "title": "响应变化与跨智能体学习",
