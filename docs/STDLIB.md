@@ -216,6 +216,8 @@ let point = Make(y=3, x=2);
 
 [持续学习](CONTINUAL_LEARNING.md)说明如何从 `std/circuit` 帧记录已执行的动作，使用 `std/replay` 回放，调用 `std/heredity.review` 复核候选网络，再由 `std/reinforce.route` 按明确的任务上下文选择策略。
 
+[适应与迁移](ADAPTATION.md)说明 `std/dynamics.response`、`std/world.recover` 的物理假设，以及 `std/neural` 的分层学习率、单任务适应和 Reptile 共享初值。
+
 `std/feedback` 组合观测、决策和状态推进。相同的转移可用于惰性流或持久 Process。它还提供固定测试驱动的源码改进函数 `refine`。参见[调用协议与离线实验](FEEDBACK.md)。
 
 | 模块路径 | 完整导出 |
@@ -234,11 +236,11 @@ let point = Make(y=3, x=2);
 | [`std/reinforce`](CIRCUITS.md) | `create, value, choose, learn, route` |
 | [`std/heredity`](CIRCUITS.md) | `create, cross, step, review` |
 | [`std/replay`](CONTINUAL_LEARNING.md) | `create, record, draw, fit, transition` |
-| [`std/dynamics`](WORLD_MODELS.md) | `create, predict, learn` |
-| [`std/world`](WORLD_MODELS.md) | `plan, propose, adopt` |
+| [`std/dynamics`](WORLD_MODELS.md) | `create, predict, learn, response` |
+| [`std/world`](WORLD_MODELS.md) | `plan, propose, recover, adopt` |
 | `std/feedback` | `controller, frames, run, refine` |
 | [`std/bootstrap`](SELF_PROGRAMMING.md#核心编译器的自动自举) | `compile, run, rewrite` |
-| [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | `dense, predict, gradients, train` |
+| [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | `dense, predict, gradients, train, adapt, reptile` |
 | [`std/layers`](GPU_COMPUTE.md#卷积与-transformer) | `conv1d, conv2d, transpose, attention, norm, transformer, encoder` |
 | [`std/torch`](GPU_COMPUTE.md#用-pytorch-训练同一个模型) | `predict, gradients, train, batch, features, backward` |
 | `std/swarm` | `create, step, frames, run` |

@@ -23,7 +23,7 @@ class ProposalTests(unittest.TestCase):
     def test_language_service_includes_async_proposals_and_limits(self):
         prefix = 'import "std/world" as W; W.'
         self.assertEqual({item['label'] for item in analyze(prefix)['completions']},
-                         {'plan', 'propose', 'adopt'})
+                         {'plan', 'propose', 'recover', 'adopt'})
         help_ = analyze(prefix + 'propose(')['signatureHelp']
         self.assertEqual([param['name'] for param in help_['parameters']],
                          ['models', 'sample', 'workers', 'horizon', 'cost', 'maxError', 'maxSpread', 'channels'])

@@ -113,4 +113,4 @@ python3 -m examples.feedback.world_study --html world.html
 
 [PETS 第 5 页](https://arxiv.org/pdf/1805.12114#page=5)启发了多模型比较、执行首步后重新规划的设计。[MBPO](https://proceedings.neurips.cc/paper/2019/hash/5faf461eff3099671ad63c6f3f094f7f-Abstract.html)讨论从真实数据出发的短程推演。这里使用确定性网络和有限候选枚举，不主张复现两篇论文的训练算法。[MOBILE](https://proceedings.mlr.press/v202/sun23q.html)讨论状态预测不确定性与价值误差的区别。实验分别报告预测误差、终点误差和拒绝次数。
 
-下一项可验证的假设是，把误差方向和停步代价加入决策，能否减少响应变慢时的误拒，同时维持反向响应时的保护。应在未用来选阈值的增益和带噪观测上检验，并保留逐组退步记录。
+[后续 33 组带噪实验](ADAPTATION.md)使用不同于本页的增益，比较漂移即停、点估计和区间估计。`W.recover` 可在调用方明确选择一步距离目标时重新比较允许的动作。它保留原始漂移证据，不会自动改变本章的默认行为。

@@ -65,6 +65,8 @@ setup 显式安装当前项目环境的依赖，需要可访问的 Python 包来
 | `./chaos run --example quantum` | 模拟两比特测量与反馈。再加 `--input-json 0`，比较 `correctedZero` 的变化 |
 | `./chaos run --example memory` | 比较两组仅首个输入不同的合成信号，观察差异如何随时间衰减 |
 | `./chaos run --example neural` | 六次模拟观测后，对新输入的预测由约 0.10 变为 0.55，目标是 0.50 |
+| `./chaos run --example adapt` | 从实际位移判断能否继续前进。加上 `--input-json -0.25` 模拟方向反转 |
+| `./chaos run --example transfer` | 用独立任务验证初始权重。加上 `--input-json 0.25` 查看某一任务退步时的拒绝记录 |
 | `./chaos run --example torch` | 用独立读数验证卷积与 Transformer 的候选权重，观察五轮实验结果 |
 
 最后一项需要可选的 PyTorch，即使使用 CPU 也需要。先执行 `./chaos -c 'await gpu_devices()'` 查看当前环境，`backend` 应为 `torch`。实际执行设备看示例返回的 `device`。安装方法见 `./chaos docs show gpu-compute`，逐轮验证见 `./chaos docs show feedback`。

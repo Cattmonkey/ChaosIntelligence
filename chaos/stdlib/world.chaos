@@ -122,7 +122,7 @@ fn prepare(models, t, cost, maxError, maxSpread, channels) {
   let base = process_step(merge(check(models,t),
     {maxError:maxError,maxSpread:maxSpread,channels:channels,trials:[],index:null,action:null,intent:null})).state;
   if t.terminal { set(base,"status","terminal") }
-  else if base.error > maxError { set(base,"status","drift") }
+  else if base.error > maxError { process_step(merge(base,{status:"drift",evidence:t})).state }
   else { base }
 }
 
@@ -168,16 +168,66 @@ async fn propose(models: List, sample: Record, workers: List, horizon: Int, cost
   rank(base,models,t,paths,cost)
 }
 
-// Bind channel order at planning time. Only this turn's checkpoint may adopt
-// the first action. C.controller still owns all local limits and effects.
-fn adopt(state: Record, proposal: Record) -> Record {
-  let p = process_step(proposal).state;
-  if p.status != "ready" || p.basis != [state.key,state.revision,state.turn] ||
-     p.observation != state.observation || p.error > p.maxError ||
-     type_of(p.index) != "Int" || p.index < 0 || p.index >= length(p.trials) ||
-     sort(p.channels) != sort(keys(state.actuators)) {
-    throw "Unbound, rejected or stale world plan"
+// Compare moving and stopping in the SAME possible environment. For a
+// fixed coordinate the difference is piecewise linear in gain. Its minimum
+// lies at an endpoint or the stop-loss kink (the moving kink bends down).
+fn advantage(x, u, a, goal, axis) {
+  if a == 0 { return 0 } else { null };
+  let distance = goal - x;
+  let kink = distance / u;
+  fn difference(g) { abs(distance - g*u) - abs(distance - g*(u+a)) }
+  let worst = min([difference(axis.lower),difference(axis.upper)]);
+  if kink >= axis.lower && kink <= axis.upper {
+    min([worst,-abs(kink*a)])
+  } else { worst }
+}
+
+fn compare(t, action, target, bounds, margin) {
+  let terms = [advantage(t.state[i],t.executed[i],action[i],target[i],bounds.axes[i])
+               for i in range(length(target))];
+  let benefit = sum(terms);
+  let scale = sum([abs(target[i] - t.state[i]) +
+                   bounds.axes[i].upper * (abs(t.executed[i]) + abs(action[i]))
+                   for i in range(length(target))]);
+  // Suppress rounding-scale gains at ties. This is not interval arithmetic.
+  let guard = 1e-12 * max([1,scale]);
+  let status = if benefit > margin + guard { "ready" } else { "insufficient" };
+  {actions:[action],status:status,score:-benefit,improvement:benefit,guard:guard,terms:terms}
+}
+
+// Explicit fallback only after drift. The caller opts into a new one-step
+// L1 objective and supplies the allowed actions in the observed transition.
+// No role or model is called again. The original error remains visible.
+fn recover(plan: Record, target: List, *, noise: Number, margin: Number = 0) -> Record {
+  let p = process_step(plan).state;
+  if p.status != "drift" || !has(p,"evidence") || p.action != null || p.index != null ||
+     p.intent != null || p.trials != [] || p.maxError < 0 || p.error <= p.maxError ||
+     p.maxSpread < 0 || margin < 0 || noise < 0 {
+    throw "Recovery requires an unused drift decision and nonnegative bounds"
   } else { null };
+  let t = R.transition(p.evidence);
+  bind(p.channels,length(t.executed));
+  if t.terminal || t.id != p.basis || t.nextState != p.observation ||
+     type_of(p.predictions) != "List" || length(p.predictions) < 1 || length(p.predictions) > 4 ||
+     length(target) != length(t.state) || any(fn(x) { !contains(["Int","Number"],type_of(x)) },target) {
+    throw "Mismatched drift evidence or target"
+  } else { null };
+  for expected in p.predictions { validate([expected],1,length(t.state)) };
+  if p.error != discrepancy(p.predictions,p.observation) {
+    throw "Changed drift error"
+  } else { null };
+  let bounds = D.response(t,noise=noise);
+  let trials = if bounds.positive {
+    [compare(t,a,target,bounds,margin) for a in t.nextActions]
+  } else { [] };
+  let recovery = {drift:p,target:target,bounds:bounds,margin:margin};
+  let result = {basis:t.id,observation:t.nextState,channels:p.channels,error:p.error,
+                recovery:recovery,trials:trials,index:null,action:null,intent:null};
+  process_step(merge(result,select(trials,p.channels))).state
+}
+
+fn verifyForecast(p) {
+  if p.error > p.maxError || p.index >= length(p.trials) { throw "Unusable world plan" } else { null };
   let selected = p.trials[p.index];
   if length(p.predictions) < 1 || p.error != discrepancy(p.predictions,p.observation) ||
      selected.status != "ready" || selected.spread > p.maxSpread ||
@@ -187,8 +237,26 @@ fn adopt(state: Record, proposal: Record) -> Record {
      select(p.trials,p.channels) != {status:p.status,index:p.index,action:p.action,intent:p.intent} {
     throw "Inconsistent world action"
   } else { null };
+}
+
+// Bind channel order at planning time. Only this turn's checkpoint may adopt
+// the first action. C.controller still owns all local limits and effects.
+fn adopt(state: Record, proposal: Record) -> Record {
+  let p = process_step(proposal).state;
+  if p.status != "ready" || p.basis != [state.key,state.revision,state.turn] ||
+     p.observation != state.observation ||
+     type_of(p.index) != "Int" || p.index < 0 ||
+     sort(p.channels) != sort(keys(state.actuators)) {
+    throw "Unbound, rejected or stale world plan"
+  } else { null };
+  if has(p,"recovery") {
+    let r = p.recovery;
+    if p != recover(r.drift,r.target,noise=r.bounds.noise,margin=r.margin) {
+      throw "Inconsistent recovery decision"
+    } else { null }
+  } else { verifyForecast(p) };
   C.adopt(state,{key:state.key,revision:state.revision,issued:state.turn,
                  expires:state.turn+1,intent:p.intent})
 }
 
-export {plan, propose, adopt};
+export {plan, propose, recover, adopt};

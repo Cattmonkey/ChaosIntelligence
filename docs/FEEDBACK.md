@@ -142,7 +142,9 @@ let next = N.train(model, [1], 1, 0.5);
 | `N.dense(weights, bias, activation="linear")` | 每行权重对应一个输出单元。激活支持 linear、softsign、relu。ReLU 在零处导数取零。 |
 | `N.predict(model, x)` | 模型为非空层列表，层宽逐层匹配，末层输出一个数。 |
 | `N.gradients(model, x, target)` | 反向传播，返回预测、半平方误差、每层的权重与偏置梯度和输入梯度。 |
-| `N.train(model, x, target, rate)` | 正学习率，单样本梯度下降，返回新模型及更新前的预测和损失。 |
+| `N.train(model, x, target, rate, plasticity=null)` | 单样本梯度下降，返回新模型和更新前的预测与损失。可选命名参数 `plasticity` 为每层学习率乘数，0 冻结参数，1 使用完整学习率。 |
+| `N.adapt(model, samples, rate=…, plasticity=null)` | 按顺序用一个任务的监督样本更新网络并返回新层列表。 |
+| `N.reptile(model, tasks, rate=…, step=…, plasticity=null)` | 各任务从同一个初值出发，等权合成参数变化，返回共享初值候选和步数记录。参见[跨智能体学习](ADAPTATION.md)。 |
 
 模型是数值记录。可将 `next.model` 作为 `process_step` 的下一状态，保存模型和已读位置，恢复时用 `F.run` 的 `offset` 接续数据。状态仍受 Process 大小限制。此实现适合小型可复核网络。
 

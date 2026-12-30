@@ -81,17 +81,96 @@ fn gradients(model: List, x: List, target: Number) -> Record {
   {prediction: pass.prediction, loss: error * error / 2, layers: reverse(layers), input: upstream}
 }
 
-fn train(model: List, x: List, target: Number, rate: Number) -> Record {
+// Per-layer multipliers only affect the parameter update. Even a frozen
+// readout must pass its gradient to an unfrozen preceding layer.
+fn scales(model, plasticity) {
+  if plasticity == null { return null } else { null };
+  let factors = process_step(plasticity).state;
+  if type_of(factors) != "List" || length(factors) != length(model) ||
+     any(fn(k) { !contains(["Int","Number"],type_of(k)) || k < 0 || k > 1 },factors) {
+    throw "Expected one plasticity multiplier in [0,1] per layer"
+  } else { factors }
+}
+
+fn update(model, x, target, rate: Number, factors) {
   if rate <= 0 { throw "Expected positive neural learning rate" } else { null };
   let g = gradients(model, x, target);
-  fn subtract(p) { map(fn(v) { v[0] - rate * v[1] }, zip(p[0], p[1])) }
-  fn update(p) {
-    let [layer, grad] = p;
+  fn applyLayer(i) {
+    let layer = model[i];
+    let grad = g.layers[i];
+    let factor = if factors == null { 1 } else { factors[i] };
+    if factor == 0 { return layer } else { null };
+    let amount = rate * factor;
+    fn subtract(p) { map(fn(v) { v[0] - amount * v[1] }, zip(p[0], p[1])) }
     let weights = map(subtract, zip(layer.weights, grad.weights));
     let bias = subtract([layer.bias, grad.bias]);
     {weights: weights, bias: bias, activation: layer.activation}
   }
-  {model: map(update, zip(model, g.layers)), prediction: g.prediction, loss: g.loss}
+  {model:map(applyLayer,range(length(model))), prediction:g.prediction, loss:g.loss}
 }
 
-export {dense, predict, gradients, train};
+fn train(model: List, x: List, target: Number, rate: Number, *, plasticity = null) -> Record {
+  update(model,x,target,rate,scales(model,plasticity))
+}
+
+// A local task starts from a private copy of the initialization. Each
+// example is a supervised {x, y} pair, never a callback or an actuator.
+fn fit(initial, samples: List, rate, factors) {
+  if length(samples) < 1 || length(samples) > 16 {
+    throw "Expected 1..16 adaptation examples"
+  } else { null };
+  var current = initial;
+  for sample in samples {
+    if type_of(sample) != "Record" || sort(keys(sample)) != ["x","y"] {
+      throw "Expected an adaptation example with x and y"
+    } else { null };
+    current = update(current,sample.x,sample.y,rate,factors).model
+  };
+  process_step(current).state
+}
+
+fn adapt(model: List, samples: List, *, rate: Number, plasticity = null) -> List {
+  fit(process_step(model).state,process_step(samples).state,rate,scales(model,plasticity))
+}
+
+// One batched Reptile update. Every task adapts the SAME initial network.
+// Average task displacements, not examples. No task receives its siblings'
+// results, and the caller decides whether to adopt the new initialization.
+fn reptile(model: List, tasks: Record, *, rate: Number, step: Number, plasticity = null) -> Record {
+  let initial = process_step(model).state;
+  let batch = process_step(tasks).state;
+  let names = sort(keys(batch));
+  let n = length(names);
+  if n < 1 || n > 8 || rate <= 0 || step <= 0 || step > 1 {
+    throw "Expected 1..8 tasks, positive rate and outer step in (0,1]"
+  } else { null };
+  var runs = [];
+  for name in names {
+    if length(trim(name)) < 1 || length(name) > 128 || type_of(batch[name]) != "List" ||
+       length(batch[name]) < 2 || length(batch[name]) > 16 {
+      throw "Expected a task name and 2..16 ordered examples"
+    } else { null };
+    runs = append(runs,{name:name,steps:length(batch[name])})
+  };
+  let factors = scales(initial,plasticity);
+  let local = [fit(initial,batch[name],rate,factors) for name in names];
+  fn blend(start, vectors) {
+    fn coordinate(i) {
+      let delta = sum([v[i] - start[i] for v in vectors]) / n;
+      start[i] + step * delta
+    }
+    map(coordinate,range(length(start)))
+  }
+  fn layer(i) {
+    let prior = initial[i];
+    if factors != null && factors[i] == 0 { return prior } else { null };
+    let peers = [net[i] for net in local];
+    let bias = blend(prior.bias,[peer.bias for peer in peers]);
+    let weights = [blend(prior.weights[j],[peer.weights[j] for peer in peers])
+                   for j in range(length(prior.weights))];
+    {weights:weights,bias:bias,activation:prior.activation}
+  }
+  process_step({model:map(layer,range(length(initial))),tasks:runs}).state
+}
+
+export {dense, predict, gradients, train, adapt, reptile};

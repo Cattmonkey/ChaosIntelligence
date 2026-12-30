@@ -149,6 +149,13 @@
       "description": "从执行回执学习状态变化，比较多条预测轨迹，检验预测失准时继续执行和停步的代价。"
     },
     {
+      "id": "adaptation",
+      "path": "ADAPTATION.md",
+      "title": "响应变化与跨智能体学习",
+      "section": "语言与计算",
+      "description": "用含噪观测比较行动与停步，按层调节网络可塑性，经 Reptile 合成共享初值并检查迁移退步。"
+    },
+    {
       "id": "continual-learning",
       "path": "CONTINUAL_LEARNING.md",
       "title": "持续学习、经验回放与策略复核",

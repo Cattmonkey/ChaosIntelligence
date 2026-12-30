@@ -69,4 +69,31 @@ fn learn(model: Record, sample: Record) -> Record {
   process_step({model:next, prediction:prediction, residual:residual}).state
 }
 
-export {create, predict, learn};
+// A local diagonal response, not a weight update. For each coordinate,
+// x1 = x0 + gain * executed and |observed - x1| <= noise. The start is
+// known exactly. Never divide by a missing excitation or flip the controls.
+fn response(sample: Record, *, noise: Number) -> Record {
+  let t = R.transition(sample,requireMask=false);
+  if noise < 0 || length(t.state) != length(t.executed) {
+    throw "Expected nonnegative sensor bound and one action per state coordinate"
+  } else { null };
+  var axes = [];
+  for i in range(length(t.state)) {
+    let u = t.executed[i];
+    let delta = t.nextState[i] - t.state[i];
+    let axis = if u == 0 {
+      {lower:null,upper:null,status:"unobserved"}
+    } else {
+      let ends = [(delta - noise) / u, (delta + noise) / u];
+      let lo = min(ends);
+      let hi = max(ends);
+      let status = if hi < 0 { "reversed" } else if lo > 0 { "positive" } else { "ambiguous" };
+      {lower:lo,upper:hi,status:status}
+    };
+    axes = append(axes,axis)
+  };
+  process_step({basis:t.id,noise:noise,axes:axes,
+                positive:all(fn(a) { a.status == "positive" },axes)}).state
+}
+
+export {create, predict, learn, response};

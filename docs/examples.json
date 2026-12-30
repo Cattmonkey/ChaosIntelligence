@@ -1,5 +1,21 @@
 [
   {
+    "id": "adapt-response",
+    "expect": [false, 0.125, 0.375, "reversed"]
+  },
+  {
+    "id": "adapt-recovery",
+    "expect": ["drift", [1], 0.125, "blocked", null]
+  },
+  {
+    "id": "adapt-layers",
+    "expect": [[[3]], [[2]], [[2.5]], [-0.25]]
+  },
+  {
+    "id": "adapt-meta",
+    "expect": [0, 2.0, 2.1875]
+  },
+  {
     "id": "world-learn",
     "expect": [[0], [1], [4.0], 2]
   },

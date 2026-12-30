@@ -1,0 +1,42 @@
+// One observed displacement, three decisions. Only the simulator sees the
+// hidden gains and the signed observation error. The model stays frozen.
+import "std/neural" as N;
+import "std/dynamics" as D;
+import "std/world" as W;
+
+let m = D.create(1,1,models=[[N.dense([[0,1]],[0])]]);
+let firstAction = 1;
+let goal = 2;
+fn cost(path) { abs(path.states[0][0] - goal) }
+
+fn decide(y) {
+  let t = {id:["cart",0,1], state:[0], executed:[firstAction], reward:0, nextState:[y],
+           terminal:false, nextActions:[[1],[0],[-1]]};
+  let p = W.plan([m],t,[[[1]],[[0]],[[-1]]],cost,maxError=0.5,maxSpread=0);
+  if p.status == "drift" {
+    {gated:p, point:W.recover(p,[goal],noise=0), bounded:W.recover(p,[goal],noise=0.125)}
+  } else {
+    {gated:p, point:p, bounded:p}
+  }
+}
+
+fn finish(choice, x, gain) {
+  let u = if choice.action == null { null } else { choice.action[0] };
+  let final = if u == null { x } else { x + gain * u };
+  {status:choice.status, secondAction:u, finalState:final, finalError:abs(final - goal)}
+}
+
+fn simulate(trial) {
+  let x = trial.gain * firstAction;
+  let y = x + trial.noise;
+  let choices = decide(y);
+  let g2 = get(trial,"secondGain",trial.gain);
+  {gain:trial.gain, noise:trial.noise, firstAction:firstAction, observed:y,
+   predictionError:choices.gated.error, secondGain:g2,
+   gated:finish(choices.gated,x,g2), point:finish(choices.point,x,g2),
+   bounded:finish(choices.bounded,x,g2)}
+}
+
+// The host may batch independent cases in a single run.
+if type_of(input) == "List" { map(simulate,input) }
+else { simulate(if input == null { {gain:-0.0625,noise:0.125} } else { input }) }
