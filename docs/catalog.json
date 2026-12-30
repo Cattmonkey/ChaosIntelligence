@@ -184,6 +184,13 @@
       "description": "让 Bot 学习复用、重学或补测的条件，独立复核每次结构改动，在新环境中检验迁移。"
     },
     {
+      "id": "plasticity",
+      "path": "PLASTICITY.md",
+      "title": "神经可塑性与模块生长",
+      "section": "语言与计算",
+      "description": "复用、组合或补学剩余误差，用同一输入重测新旧任务，比较固定容量下的学习与保留。"
+    },
+    {
       "id": "adaptation",
       "path": "ADAPTATION.md",
       "title": "响应变化与跨智能体学习",

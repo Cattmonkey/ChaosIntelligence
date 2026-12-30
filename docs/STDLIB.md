@@ -210,7 +210,7 @@ let point = Make(y=3, x=2);
 
 ## 标准模块完整导出索引
 
-下表列出 38 个标准模块，模块内未导出的辅助函数属于实现细节。
+下表列出 39 个标准模块，模块内未导出的辅助函数属于实现细节。
 
 全局原语 `circuit_decide(actuators, proposal, correction, limits)` 计算各通道修正值与局部许可范围，返回提案、修正、约束、限幅与阻止通道及最终动作。任一通道否决，整份动作置为 `null`。它不调用设备。[控制协议与例子](CIRCUITS.md)也覆盖规划、奖励归因和候选评分。
 
@@ -227,6 +227,8 @@ let point = Make(y=3, x=2);
 [搜索策略](STRATEGY.md)介绍 `std/strategy` 的计划与反馈闭包。用 `I.priors` 读取已复验配方，`I.assess` 和 `I.practice` 做固定与自适应试验，`I.tune` 跨进程保存策略，`I.learn(key,tasks,policy=p)` 选择性启用策略入库。
 
 [元学习](COGNITION.md)用任务记录学习有界决策树。用 `C.episode` 回放读数，`C.evolve` 提议并复核一次改动，`C.run` 运行整数任务，或用 `C.bind` 绑定自己的函数与 Agent。
+
+[神经可塑性与模块生长](PLASTICITY.md)在已有模块无法满足新任务时，训练新网络或学习剩余误差。原任务的参数与连接保持不变。
 
 `std/feedback` 组合观测、决策和状态推进。相同的转移可用于惰性流或持久 Process。它还提供固定测试驱动的源码改进函数 `refine`。参见[调用协议与离线实验](FEEDBACK.md)。
 
@@ -251,9 +253,10 @@ let point = Make(y=3, x=2);
 | [`std/induction`](INDUCTION.md) | `affine, program, compile, learn, recall, explore, discover, synthesize, priors, assess, practice, tune, validate` |
 | [`std/strategy`](STRATEGY.md) | `create, plan, begin` |
 | [`std/cognition`](COGNITION.md) | `create, plan, compile, bind, evolve, revise, run, episode` |
+| [`std/plasticity`](PLASTICITY.md) | `create, compile, readout, learn, revise` |
 | `std/feedback` | `controller, frames, run, refine` |
 | [`std/bootstrap`](SELF_PROGRAMMING.md#核心编译器的自动自举) | `compile, run, rewrite` |
-| [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | `dense, predict, gradients, train, adapt, reptile` |
+| [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | `dense, predict, gradients, train, adapt, reptile, batch` |
 | [`std/layers`](GPU_COMPUTE.md#卷积与-transformer) | `conv1d, conv2d, transpose, attention, norm, transformer, encoder` |
 | [`std/torch`](GPU_COMPUTE.md#用-pytorch-训练同一个模型) | `predict, gradients, train, batch, features, backward` |
 | `std/swarm` | `create, step, frames, run` |

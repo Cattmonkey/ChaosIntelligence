@@ -26,6 +26,8 @@ Chaos 把智能体视为一等的、有显式外部效果的可调用值。它�
 
 [元学习与认知结构进化](COGNITION.md)把决策树作为可传递的值。独立任务复核通过后，`C.compile` 把新树编译成决策闭包，`C.bind` 让它调用宿主显式提供的函数或 Agent。已有闭包继续使用原树。
 
+[神经模块生长与重组](PLASTICITY.md)让同一份权重参与多项任务。用 `P.compile` 将其中一条计算路径变为函数，交给 `C.bind` 或原生 Bot。多个任务处理同一输入时，`P.readout` 让每个需要的网络只执行一次。
+
 ## 一等可调用值
 
 ```chaos example=agent-callable-values

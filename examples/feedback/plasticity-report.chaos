@@ -1,0 +1,103 @@
+// Only the measured routes form the network. The audit never triggers training.
+let title = "学会新任务，旧本领还在吗？";
+let steps = input.stages;
+let bank = input.state;
+let scores = input.scores;
+let arms = ["shared","independent","overwrite","frozen"];
+let names = {shared:"共享重组",independent:"每项独立",overwrite:"连续覆盖",frozen:"冻结首项"};
+let ops = {grow:"新增",reuse:"直接复用",compose:"组合",residual:"补足残差",capacity:"容量已满",budget:"预算不足"};
+let reasons = {accepted:"采用",budget:"无预算",holdout:"留出拒绝"};
+let indices = range(length(steps));
+let tasks = filter(fn(t) { has(bank.routes,t.name) },steps);
+let checks = input.checks;
+let limit = checks[-1];
+fn text(s) { ui_node("Text",[s]) }
+fn metric(label,note,value) { ui_node("Metric",[label,value,note]) }
+fn ratio(a,b) { str(a)+" / "+str(b) }
+fn moduleName(i) { "M"+str(i+1) }
+fn wiring(r) {
+  if r.right == null { moduleName(r.left) }
+  else { moduleName(r.left) + (if r.sign == 1 { " + " } else { " − " }) + moduleName(r.right) }
+}
+fn wires(t) {
+  let r = bank.routes[t.name];
+  let link = {id:t.name+"L",source:moduleName(r.left),target:t.name,kind:"主输出"};
+  if r.right == null { [link] }
+  else { [link,{id:t.name+"R",source:moduleName(r.right),target:t.name,
+    kind:if r.sign == 1 { "相加" } else { "相减" }}] }
+}
+let units = map(fn(i) { {id:moduleName(i),group:"1",label:moduleName(i),status:"open"} },
+                range(length(bank.modules)));
+let outputs = map(fn(t) { {id:t.name,group:"2",label:t.label,status:"completed"} },tasks);
+let edges = flatten(map(wires,tasks));
+let graph = [
+  text("紫色节点是共享模块，绿色节点是已接通的任务。下表列出每条计算路径。"),
+  ui_node("NetworkGraph",["共享模块与任务",units+outputs,edges,"layered","auto"]),
+  ui_node("Table",[["任务","调用","目标权重 [X, Y]"],map(fn(t) {
+    [t.label,wiring(bank.routes[t.name]),json_stringify(t.weights)]
+  },tasks)]),
+  text("按任务分别推理会调用 "+str(length(edges))+" 次模块。共同读取同一个输入时，实际只需运行 "+
+       str(steps[-1].active)+" 次。这个计数不含加减运算。")
+];
+let growth = [
+  text("先找能直接复用的模块，再试两两相加或相减。仍有误差时，如果旧模块能减少误差，就为剩下的部分单独训练一个模块。"),
+  ui_node("Table",[["轮","任务","动作","试过的组合¹","更新步","已用模块"],map(fn(i) {
+    let t = steps[i];
+    [i+1,t.label,ops[t.operation],t.tried,t.updates,t.active]
+  },indices)]),
+  text("¹ 包括单模块和双模块候选。每次训练最多 "+str(input.budget)+" 步，学习率 "+str(input.rate)+"。试过的组合数单独统计。"),
+  ui_node("Card",["为什么停在最后一项？",[
+    text("纵向加倍需要 X + 2Y。现有模块只允许单独调用，或选两个不同的模块相加、相减。找不到符合的组合，也没有空位训练新模块，系统保留原有任务。")
+  ]])
+];
+let prefix = steps[0:-1];
+let compare = [
+  text("先比较双方都能完成的前 "+str(length(prefix))+" 项任务。共享重组用 "+str(prefix[-1].active)+
+       " 个模块和 "+str(sum([p.updates for p in prefix]))+" 次梯度更新，独立训练用 "+str(length(prefix))+
+       " 个网络和 "+str(input.prefixUpdates)+" 次更新。最后一项只有独立训练能同时保留全部旧任务。"),
+  text("每轮都在相同的 "+str(length(input.audit))+" 个独立输入上重测全部已出现的任务。某项任务的所有输入都答对才计为通过。未接通的任务也计入总数。"),
+  ui_node("Table",[["方法","最终通过","网络数","更新步"],map(fn(a) {
+    let s = scores[a];
+    [names[a],ratio(length(s.correct),length(steps)),s.models,s.totalUpdates]
+  },arms)]),
+  ui_node("BarChart",["累计梯度更新次数",map(fn(a) { names[a] },arms),map(fn(a) { scores[a].totalUpdates },arms)]),
+  ui_node("Disclosure",["逐轮查看保留下来的能力",[
+    ui_node("Table",[["学到哪项"]+map(fn(a) { names[a] },arms),map(fn(i) {
+      [steps[i].label]+map(fn(a) { ratio(steps[i].correct[a],i+1) },arms)
+    },indices)])
+  ]]),
+  text("独立训练给每项任务一个新网络，连续覆盖在同一网络上接着训练，冻结首项始终用首次训练的网络回答。共享重组和独立训练都知道任务名称。")
+];
+let stress = [
+  text("从只学过横向和纵向的同一快照分别出发。四次尝试都禁止更新权重，允许调用已有模块。"),
+  ui_node("Table",[["条件","动作","决定","独立测试通过"],map(fn(i) {
+    let r = checks[i];
+    [["合计","加权合计","横向限幅 ±1","横向限幅 ±3"][i],ops[r.operation],reasons[r.reason],
+     if r.predicted == null { null } else { ratio(r.exact,length(input.audit)) }]
+  },range(length(checks)))]),
+  ui_node("Heading",["为什么限幅 ±3 仍会出错？",3]),
+  text("训练时横向读数只到 ±1，留出测试只到 ±2。限幅 ±1 会在留出测试中暴露，限幅 ±3 却直到更远的输入才可见。"),
+  ui_node("Table",[["横向输入","限幅读数","预测"],map(fn(i) {
+    [input.audit[i][0],limit.expected[i],limit.predicted[i]]
+  },range(length(input.audit)))])
+];
+ui_artifact("report",title,ui_node("Stack",[[
+  ui_node("Heading",[title,1]),
+  text("同一台模拟传感器给出横向 X 和纵向 Y 两个读数。只留 "+str(bank.capacity)+" 个神经模块的位置，依次学习 "+str(length(steps))+" 项读数任务。"),
+  ui_node("Stack",[[
+    metric("最终通过","含一次横向备份",ratio(length(scores.shared.correct),length(steps))),
+    metric("模块占用","新任务可复用旧连接",ratio(length(bank.modules),bank.capacity)),
+    metric("梯度更新","独立训练 "+str(scores.independent.totalUpdates)+" 步",str(scores.shared.totalUpdates)+" 步")
+  ],"row","large"]),
+  ui_node("Tabs",[[
+    ui_node("Tab",["模块连接",graph]),
+    ui_node("Tab",["生长过程",growth]),
+    ui_node("Tab",["四组对照",compare]),
+    ui_node("Tab",["零预算与反例",stress])
+  ]]),
+  ui_node("Disclosure",["样本和资源怎样计算？",[
+    text("每个网络是一层线性神经元，初始权重与偏置为零。共享方案只增加模块和连接，已接通的模块保持不变。横向备份和横向任务同式，按两个任务名计数。"),
+    text("训练依次使用 (1,0)、(−1,0)、(0,1)、(0,−1)，留出测试用 (2,1)、(−2,2)、(1,−2)。独立测试点为 "+json_stringify(input.audit)+"。所有测试结果都不用于重训。"),
+    text("网络数只统计训练后保留的网络，未计初值、连接表和任务名称。更新步数不含搜索、推理和测试，不能直接换算成耗时。实验只使用无噪声模拟数据。")
+  ]])
+]]))

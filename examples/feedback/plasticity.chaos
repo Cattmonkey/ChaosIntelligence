@@ -1,0 +1,81 @@
+// A Bot learns one new readout from two calibrated sensor networks.
+// Recreate the starting snapshot by running the first two rounds of
+// plasticity_study.py, or pass a revision to build a bank in project memory.
+import "std/plasticity" as P;
+import "std/neural" as N;
+import "std/memory" as M;
+
+fn sensor(a,b) { [N.dense([[a,b]],[0])] }
+fn axis(i) { {left:i,right:null,sign:1} }
+let prior = {schema:1,capacity:3,generation:2,seed:sensor(0,0),
+             modules:[sensor(1,0),sensor(0,1)],routes:{x:axis(0),y:axis(1)}};
+fn lesson(name, gain, budget, horizontal=1) {
+  fn sample(x,y) { {x:[x,y],y:horizontal*x+gain*y} }
+  let task = {name:name,train:[sample(1,0),sample(-1,0),sample(0,1),sample(0,-1)],
+              holdout:[sample(2,1),sample(-2,2),sample(1,-2)]};
+  {task:task,budget:budget}
+}
+
+fn clipped() {
+  let j = lesson("backup",0,0);
+  set(j,"task",set(j.task,"holdout",[{x:[2,1],y:1}]))
+}
+
+fn plan(s) { {task:s.input.task.name,updates:s.input.budget} }
+async fn execute(p,s) {
+  let r = await P.learn(prior,s.input.task,budget=p.updates);
+  let read = P.readout(r.state,keys(r.state.routes));
+  {task:p.task,operation:r.operation,reason:r.reason,accepted:r.accepted,
+   generation:r.state.generation,modules:length(r.state.modules),route:r.route,
+   updates:r.updates,errors:r.errors,input:[4,-2],result:read([4,-2])}
+}
+fn verify(s) {
+  let trial = s.evidence[-1];
+  {done:trial.accepted,context:{reason:trial.reason},output:trial}
+}
+// A revision explicitly opts in to one durable lesson. Keep the same
+// database between calls. Default and named trials are independent.
+fn step(i:Int) {
+  match i {
+    0 => lesson("x",0,4),
+    1 => lesson("y",1,4,0),
+    2 => lesson("sum",1,4),
+    3 => lesson("backup",0,4),
+    4 => lesson("diff",-1,4),
+    5 => lesson("blend",0.5,4),
+    6 => lesson("heavy",2,4)
+  }
+}
+let key = "lab.plasticity.v1";
+if input == "status" {
+  let cell = M.read(key);
+  if !cell.exists { {revision:cell.revision,tasks:[]} } else {
+    let names = keys(cell.value.routes);
+    let read = P.readout(cell.value,names);
+    {revision:cell.revision,tasks:names,modules:length(cell.value.modules),
+     input:[4,-2],result:read([4,-2])}
+  }
+} else if type_of(input) == "Int" {
+  if input < 0 || input > 6 { throw "Expected a revision from 0 to 6" } else { null };
+  let j = step(input);
+  let initial = if input == 0 { P.create([N.dense([[0,0]],[0])]) } else { null };
+  let r = await P.revise(key,input,j.task,initial=initial,budget=j.budget);
+  if r.status == "conflict" { r } else {
+    {task:j.task.name,revision:r.revision,status:r.status,operation:r.operation,
+     reason:r.reason,updates:r.updates,route:r.route,modules:length(r.state.modules)}
+  }
+} else {
+  let request = match input {
+    null => lesson("blend",0.5,4),
+    "compose" => lesson("sum",1,0),
+    "reuse" => lesson("backup",0,0),
+    "budget" => lesson("blend",0.5,0),
+    "reject" => clipped(),
+    _ => input
+  };
+
+  let learner = bot("Read a new sensor without changing the existing axes",plan,execute,verify,max_iterations=1);
+  let result = await learner(request);
+  if result.status == "needs_reconciliation" { throw "Check Bot receipts" } else { null };
+  merge(result.state.evidence[-1],{bot:result.status})
+}

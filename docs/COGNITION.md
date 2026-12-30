@@ -65,6 +65,8 @@ let r = await send({stable:true}, 41);
 
 也可以传入单参数 Agent 或返回 Task 的函数。`await send(signals,request)` 只调用选中的操作一次，输入与输出需要能复制为 JSON。暂缓分支不调用操作，返回 `invoked:false` 和 `output:null`。自定义操作的预算、验收与外部副作用由应用管理。用原生 [Bot](NATIVE_BOTS.md) 时可以把检查放在 verify 中。
 
+给 `inherit` 传入 [`P.compile(state,name)`](PLASTICITY.md) 可以直接调用已有的神经模块。用 `P.readout` 绑定多个读数，能让不同任务共享一次输入上的中间结果。
+
 ## 怎样生成、复核和保存结构
 
 - `C.create(route="fresh")` 返回 `{schema:1,generation:0,tree:{route}}`。树最多两层判断，最多四个叶子。分支为 `{signal,yes,no}`，同一路径不重复判断同一信号。

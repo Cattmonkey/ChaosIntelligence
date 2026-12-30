@@ -37,20 +37,25 @@ fn slope(kind, z) {
 
 fn dot(a, b) { sum(map(fn(p) { p[0] * p[1] }, zip(a, b))) }
 
-fn forward(model: List, x: List, record: Bool) {
+fn layerAtWidth(raw, width) {
+  if type_of(raw) != "Record" || length(keys(raw)) != 3 ||
+     !has(raw, "weights") || !has(raw, "bias") || !has(raw, "activation") {
+    throw "Expected neural layer with weights, bias and activation"
+  } else { null };
+  let layer = dense(raw.weights, raw.bias, raw.activation);
+  if length(layer.weights[0]) != width {
+    throw "Neural layer input width mismatch"
+  } else { null };
+  layer
+}
+
+fn forward(model: List, x: List, record: Bool, validated=false) {
   if length(model) == 0 { throw "Expected at least one neural layer" } else { null };
   vector(x, length(x));
   var values = x;
   var tape = [];
   for raw in model {
-    if type_of(raw) != "Record" || length(keys(raw)) != 3 ||
-       !has(raw, "weights") || !has(raw, "bias") || !has(raw, "activation") {
-      throw "Expected neural layer with weights, bias and activation"
-    } else { null };
-    let layer = dense(raw.weights, raw.bias, raw.activation);
-    if length(layer.weights[0]) != length(values) {
-      throw "Neural layer input width mismatch"
-    } else { null };
+    let layer = if validated { raw } else { layerAtWidth(raw, length(values)) };
     let z = map(fn(p) { dot(p[0], values) + p[1] }, zip(layer.weights, layer.bias));
     if record { tape = append(tape, {x: values, z: z, layer: layer}) } else { null };
     values = map(fn(v) { activate(layer.activation, v) }, z)
@@ -61,9 +66,22 @@ fn forward(model: List, x: List, record: Bool) {
 
 fn predict(model: List, x: List) -> Number { forward(model, x, false).prediction }
 
+// The first pass checks every parameter and every layer boundary.
+// Subsequent rows share the immutable model but still validate each input.
+fn batch(model: List, inputs: List) -> List {
+  if length(inputs) < 1 || length(inputs) > 16 { throw "Expected 1..16 input rows" } else { null };
+  let first = predict(model, inputs[0]);
+  let width = length(inputs[0]);
+  fn nextRow(x: List) {
+    if length(x) != width { throw "Neural vector width mismatch" } else { null };
+    forward(model,x,false,true).prediction
+  }
+  [first] + map(nextRow, inputs[1:])
+}
+
 // dL/dz = upstream * activation'(z). Compute W^T dL/dz using the original
 // weights at every layer, including the derivative with respect to the input.
-fn gradients(model: List, x: List, target: Number) -> Record {
+fn backward(model: List, x: List, target: Number, needInput: Bool) {
   let pass = forward(model, x, true);
   let error = pass.prediction - target;
   var upstream = [error];
@@ -73,12 +91,19 @@ fn gradients(model: List, x: List, target: Number) -> Record {
     let delta = map(fn(p) { p[0] * slope(layer.activation, p[1]) }, zip(upstream, frame.z));
     let dw = map(fn(d) { map(fn(v) { v * d }, frame.x) }, delta);
     layers = append(layers, {weights: dw, bias: delta});
+    // SGD uses the layer gradients only. Stop after the first layer's
+    // parameter derivatives, never at a frozen intermediate layer.
+    if !needInput && length(layers) == length(model) { break } else { null };
     let rows = zip(layer.weights, delta);
     upstream = map(fn(i) {
       sum(map(fn(p) { p[0][i] * p[1] }, rows))
     }, range(length(frame.x)))
   };
-  {prediction: pass.prediction, loss: error * error / 2, layers: reverse(layers), input: upstream}
+  {prediction: pass.prediction, loss: error * error / 2, layers: reverse(layers), input: if needInput { upstream } else { null }}
+}
+
+fn gradients(model: List, x: List, target: Number) -> Record {
+  backward(model, x, target, true)
 }
 
 // Per-layer multipliers only affect the parameter update. Even a frozen
@@ -94,12 +119,12 @@ fn scales(model, plasticity) {
 
 fn update(model, x, target, rate: Number, factors) {
   if rate <= 0 { throw "Expected positive neural learning rate" } else { null };
-  let g = gradients(model, x, target);
+  let g = backward(model, x, target, false);
   fn applyLayer(i) {
     let layer = model[i];
     let grad = g.layers[i];
     let factor = if factors == null { 1 } else { factors[i] };
-    if factor == 0 { return layer } else { null };
+    if factor <= 0 { return layer } else { null };
     let amount = rate * factor;
     fn subtract(p) { map(fn(v) { v[0] - amount * v[1] }, zip(p[0], p[1])) }
     let weights = map(subtract, zip(layer.weights, grad.weights));
@@ -163,7 +188,7 @@ fn reptile(model: List, tasks: Record, *, rate: Number, step: Number, plasticity
   }
   fn layer(i) {
     let prior = initial[i];
-    if factors != null && factors[i] == 0 { return prior } else { null };
+    if factors != null && factors[i] <= 0 { return prior } else { null };
     let peers = [net[i] for net in local];
     let bias = blend(prior.bias,[peer.bias for peer in peers]);
     let weights = [blend(prior.weights[j],[peer.weights[j] for peer in peers])
@@ -173,4 +198,4 @@ fn reptile(model: List, tasks: Record, *, rate: Number, step: Number, plasticity
   process_step({model:map(layer,range(length(initial))),tasks:runs}).state
 }
 
-export {dense, predict, gradients, train, adapt, reptile};
+export {dense, predict, gradients, train, adapt, reptile, batch};

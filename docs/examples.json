@@ -24,6 +24,18 @@
     "expect": ["observe",true,42]
   },
   {
+    "id": "plasticity-grow",
+    "expect": ["grow",2,6.0,-4.0]
+  },
+  {
+    "id": "plasticity-compose",
+    "expect": ["compose",0,[0,1],4,-2,2]
+  },
+  {
+    "id": "plasticity-dispatch",
+    "expect": [true,3,false,null]
+  },
+  {
     "id": "discover-choose",
     "expect": ["identified",[9,-1],[6,4]]
   },

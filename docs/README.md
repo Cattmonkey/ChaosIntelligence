@@ -32,6 +32,7 @@
 | 17. 只给样例能生成程序吗 | [程序合成与反例筛选](SYNTHESIS.md) · [组合两个旧函数](../examples/feedback/synthesize.chaos) |
 | 18. 上次判断错了，下次怎么搜 | [按验收反馈调整搜索](STRATEGY.md) · [运行四轮](../examples/feedback/strategy.chaos) |
 | 19. 能从不同任务学会怎样学习吗 | [元学习与认知结构进化](COGNITION.md) · [运行 Bot](../examples/feedback/cognition.chaos) |
+| 20. 如何学新任务又保留旧能力 | [神经可塑性与模块生长](PLASTICITY.md) · [运行 Bot](../examples/feedback/plasticity.chaos) |
 
 project ZIP、portable SDK ZIP 与 wheel 的用途不同，选择方式见[安装](INSTALLATION.md)。项目目录不是内置 Python 的独立 exe；纯计算可离线，首次完整 IDE／模型依赖需要显式 setup。
 
