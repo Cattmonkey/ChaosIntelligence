@@ -68,8 +68,9 @@ class IDEAgentTests(unittest.TestCase):
             self.assertIn('async fn',evidence['markdown'])
             self.assertIn('fn*',evidence['markdown'])
             return [('draft.write',{'path':'main.chaos','source':'async fn answer(){42};await answer()'})]
-        job=self.start([[('language.reference',{'topic':'effects'})],check_reference,[('draft.validate',{}),('draft.evaluate',{})],'Used current language reference.'])
-        result=self.wait(job)
+        with patch('chaos.documentation.markdown_parser', side_effect=AssertionError('Unexpected HTML render')):
+            job=self.start([[('language.reference',{'topic':'effects'})],check_reference,[('draft.validate',{}),('draft.evaluate',{})],'Used current language reference.'])
+            result=self.wait(job)
         self.assertEqual(result['status'],'completed')
         self.assertEqual(result['checks'][0]['output'],42)
         self.assertTrue(result['validation']['ok'])
@@ -112,7 +113,7 @@ class IDEAgentTests(unittest.TestCase):
                 self.assertEqual(evidence['error']['type'], 'ValueError')
                 self.assertIn('Unknown language documentation topic', evidence['error']['message'])
             return 'Unknown topics were rejected.'
-        with patch('chaos.documentation.Documentation.page', side_effect=AssertionError('No document read allowed')):
+        with patch('chaos.documentation.Documentation.source', side_effect=AssertionError('No document read allowed')):
             result = self.wait(self.start([[
                 ('language.reference', {'topic': value})
                 for value in ('not-a-guide', '../settings', 'function-composition')
