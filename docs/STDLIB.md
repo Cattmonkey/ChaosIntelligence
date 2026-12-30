@@ -230,6 +230,8 @@ let point = Make(y=3, x=2);
 
 [神经可塑性与模块生长](PLASTICITY.md)在已有模块无法满足新任务时，训练新网络或学习剩余误差。原任务的参数与连接保持不变。
 
+[模块重构与独立复验](CONSOLIDATION.md)提供显式的压缩操作。用 `P.compact` 预演，用 `P.consolidate` 在版本匹配且复验通过时写入项目记忆。
+
 `std/feedback` 组合观测、决策和状态推进。相同的转移可用于惰性流或持久 Process。它还提供固定测试驱动的源码改进函数 `refine`。参见[调用协议与离线实验](FEEDBACK.md)。
 
 | 模块路径 | 完整导出 |
@@ -253,7 +255,7 @@ let point = Make(y=3, x=2);
 | [`std/induction`](INDUCTION.md) | `affine, program, compile, learn, recall, explore, discover, synthesize, priors, assess, practice, tune, validate` |
 | [`std/strategy`](STRATEGY.md) | `create, plan, begin` |
 | [`std/cognition`](COGNITION.md) | `create, plan, compile, bind, evolve, revise, run, episode` |
-| [`std/plasticity`](PLASTICITY.md) | `create, compile, readout, learn, revise` |
+| [`std/plasticity`](PLASTICITY.md) | `create, compile, readout, learn, revise, compact, consolidate` |
 | `std/feedback` | `controller, frames, run, refine` |
 | [`std/bootstrap`](SELF_PROGRAMMING.md#核心编译器的自动自举) | `compile, run, rewrite` |
 | [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | `dense, predict, gradients, train, adapt, reptile, batch` |

@@ -137,6 +137,8 @@ let b = await dispatch({ready:false}, [5,2]);
 | `P.compile(state,name)` | 返回一个接收向量、输出标量的函数。保留编译时的快照 |
 | `P.readout(state,names)` | 指定 1 至 8 个互异的已有任务名，返回接收向量的函数。输出 `{outputs,active}`，其中 `active` 为本次执行的模块编号 |
 | `await P.revise(key,expected,task,initial=null,…)` | 和 `learn` 使用相同的学习参数。先按版本读取项目记忆，通过验收后才比较版本并原子写入。新键必须传入空库，已有键省略 `initial` |
+| [`P.compact(state,probes,review)`](CONSOLIDATION.md) | 搜索更小的共享模块集合并独立复验。返回新快照，无梯度更新 |
+| [`await P.consolidate(key,expected,probes,review)`](CONSOLIDATION.md) | 在已有记忆键上执行重构。复验、覆盖和版本检查都通过才写入 |
 
 `rate` 为正数，`tolerance` 为非负数，默认要求完全匹配。浮点任务宜按业务允许的误差指定容差。`plasticity` 按层设置 0 到 1 的倍率，0 冻结该层，默认全部为 1。它只作用于新训练的网络。
 
@@ -170,5 +172,7 @@ python3 -m examples.feedback.plasticity_study --html plasticity.html > plasticit
 前六项全部通过时，共享方案使用 3 个网络、12 次更新，逐项训练需要 6 个网络、24 次更新。对同一个输入读取全部六项时，共享计算把 9 次模块调用合并为 3 次。这里没有统计种子、路由、搜索与验收开销，不能据此推算总耗时或总内存下降比例。
 
 **两个边界**。第七项在现有连接规则与容量下无法表示。系统没有移除旧任务。另一组实验中，限幅 ±3 的传感器在训练与验收范围内和普通 X 完全一致，验收通过后，独立测试只答对 4/6。旧函数保留和新任务泛化是两件事。
+
+如果多个模块之间存在可利用的冗余，可以显式尝试[重构](CONSOLIDATION.md)。新实验采用不同的任务顺序，使 X − Y、X、Y 三个模块可以压缩为 X 和 Y。这里的 X、Y、0.5Y 在现有连接规则下仍然需要三个位置。
 
 设计借鉴 [Rusu 等的渐进式神经网络](https://arxiv.org/abs/1606.04671) 对既有能力的保留与迁移，以及 [Yoon 等的动态扩展网络](https://arxiv.org/abs/1708.01547) 对按需增加容量的研究。这里实现的是有界标量网络和显式函数组合。实验没有训练大模型、推断未知任务身份或操作真实设备。

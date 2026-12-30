@@ -73,6 +73,8 @@ fn create(seed:List, capacity:Int=3) -> Record {
 
 fn connect(left, right=null, sign=1) { {left:left,right:right,sign:sign} }
 
+fn pairs(a,b) { [connect(a,b),connect(a,b,-1),connect(b,a,-1)] }
+
 fn output(models, route, x) {
   let a = N.predict(models[route.left],x);
   if route.right == null { a } else { a + route.sign*N.predict(models[route.right],x) }
@@ -194,7 +196,7 @@ fn search(models, train, tolerance) {
   var pair = null;
   for a in range(length(models)) {
     for b in range(a+1,length(models)) {
-      for route in [connect(a,b),connect(a,b,-1),connect(b,a,-1)] {
+      for route in pairs(a,b) {
         pair = comparePair(route,cache,targets,tolerance,pair);
         checkedCount = checkedCount+1
       }
@@ -264,20 +266,191 @@ async fn learn(state:Record, task:Record, *, rate:Number=0.5, tolerance:Number=0
                 trainError:draft.trainError,errors:errors}).state
 }
 
-async fn revise(key:String, expected:Int, task:Record, *, initial=null, rate:Number=0.5,
-                tolerance:Number=0, budget:Int=8, plasticity=null) -> Record {
+// A column contains a module's outputs for one whole split. Apply exactly
+// the same arithmetic as readout, including the types of individual results.
+fn projectRoute(columns, route) {
+  let a = columns[route.left];
+  if route.right == null { a } else {
+    [p[0]+route.sign*p[1] for p in zip(a,columns[route.right])]
+  }
+}
+
+// Each task can choose its cheapest matching route independently once
+// the shared subset is fixed. Singles precede pairs in the candidate list.
+fn cover(options, kept) {
+  var routes = {};
+  var links = 0;
+  for name in keys(options) {
+    var chosen = null;
+    for r in options[name] {
+      if contains(kept,r.left) && (r.right == null || contains(kept,r.right)) {
+        chosen = r;
+        break
+      } else { null }
+    };
+    if chosen == null { return null } else { null };
+    routes = set(routes,name,chosen);
+    links = links + if chosen.right == null { 1 } else { 2 }
+  };
+  {kept:kept,routes:routes,links:links}
+}
+
+fn discover(bank, probes) {
+  let n = length(bank.modules);
+  let columns = [N.batch(m,probes) for m in bank.modules];
+  var routes = [connect(i) for i in range(n)];
+  var subsets = [[]];
+  for i in range(n) {
+    subsets = subsets + [append(s,i) for s in subsets];
+    for j in range(i+1,n) { routes = routes + pairs(i,j) }
+  };
+  let choices = [{route:r,values:projectRoute(columns,r)} for r in routes];
+  var options = {};
+  for name in keys(bank.routes) {
+    let wanted = projectRoute(columns,bank.routes[name]);
+    options = set(options,name,[c.route for c in choices if c.values == wanted])
+  };
+  // At most 14 nonempty proper subsets. Stable ties follow ascending
+  // subset mask, with the oldest module at the least significant bit.
+  var best = null;
+  for s in subsets {
+    if length(s) > 0 && length(s) < n && (best == null || length(s) <= length(best.kept)) {
+      let fit = cover(options,s);
+      if fit != null && (best == null || length(s) < length(best.kept) || fit.links < best.links) {
+        best = fit
+      } else { null }
+    } else { null }
+  };
+  best
+}
+
+fn reindex(plan) {
+  var index = {};
+  for i in range(length(plan.kept)) { index = set(index,str(plan.kept[i]),i) };
+  var routes = {};
+  for name in keys(plan.routes) {
+    let r = plan.routes[name];
+    let right = if r.right == null { null } else { index[str(r.right)] };
+    routes = set(routes,name,connect(index[str(r.left)],right,r.sign))
+  };
+  routes
+}
+
+// Independent points may still lie on one line or plane. Normalize each
+// coordinate before subtracting the origin. Complete pivoting keeps small
+// roundoff in a nearly dependent direction from becoming a large pivot.
+fn spans(points,width) {
+  if length(points) <= width { return false } else { null };
+  var columns = [];
+  for j in range(width) {
+    let scale = max([abs(x[j]) for x in points]);
+    if scale <= 0 { return false } else { null };
+    let origin = points[0][j]/scale;
+    columns = append(columns,[x[j]/scale-origin for x in points[1:]])
+  };
+  while length(columns) > 0 {
+    let rows = range(length(columns[0]));
+    var peak = 0;
+    var col = 0;
+    var row = 0;
+    for j in range(length(columns)) {
+      let v = columns[j];
+      for i in rows {
+        if abs(v[i]) > peak {
+          peak = abs(v[i]);
+          col = j;
+          row = i
+        } else { null }
+      }
+    };
+    if peak <= 0.0000000001 { return false } else { null };
+    if length(columns) == 1 { return true } else { null };
+    let pivot = columns[col];
+    var rest = [];
+    for j in range(length(columns)) {
+      if j != col {
+        let v = columns[j];
+        let ratio = v[row]/pivot[row];
+        rest = append(rest,[v[i]-ratio*pivot[i] for i in rows if i != row])
+      } else { null }
+    };
+    columns = rest
+  };
+  false
+}
+
+// Freeze one plan before testing it. A failed review never feeds back into
+// discovery. Test the actual renumbered routes against the original outputs.
+fn compact(state:Record, probes:List, review:List, *, requireSpan:Bool=true) -> Record {
+  let bank = process_step(state).state;
+  let width = checked(bank);
+  if length(probes) < 2 || length(probes) > 8 || length(review) < 1 || length(review) > 6 {
+    throw "Expected 2..8 probes and 1..6 review inputs"
+  } else { null };
+  var seen = [];
+  for x in probes+review {
+    if type_of(x) != "List" || length(x) != width || !all(numeric,x) {
+      throw "Expected numeric vectors of the model width"
+    } else { null };
+    let point = map(coordinate,x);
+    if contains(seen,point) { throw "Expected distinct probe and review inputs" }
+    else { seen = append(seen,point) }
+  };
+  let n = length(bank.modules);
+  let plan = if n < 2 { null } else { discover(bank,probes) };
+  if plan == null {
+    return {state:bank,accepted:false,reason:"unchanged",before:n,after:n,
+            kept:range(n),released:0,failed:[],reviewed:0}
+  } else { null };
+  let routes = reindex(plan);
+  let columns = [N.batch(m,review) for m in bank.modules];
+  let kept = [columns[i] for i in plan.kept];
+  var failed = [];
+  for name in keys(routes) {
+    if projectRoute(columns,bank.routes[name]) != projectRoute(kept,routes[name]) {
+      failed = append(failed,name)
+    } else { null }
+  };
+  let matched = length(failed) == 0;
+  let ok = matched && (!requireSpan || spans(seen,width));
+  let next = if ok {
+    merge(bank,{modules:[bank.modules[i] for i in plan.kept],routes:routes})
+  } else { bank };
+  let count = length(next.modules);
+  {state:next,accepted:ok,reason:if ok { "compacted" } else if matched { "coverage" } else { "review" },
+   before:n,after:count,kept:plan.kept,released:n-count,failed:failed,
+   reviewed:length(review)*bank.generation}
+}
+
+fn readBank(key, expected) {
   if expected < 0 || expected >= 9007199254740991 { throw "Invalid revision" } else { null };
-  let cell = M.read(key);
-  if cell.revision != expected { return {status:"conflict",revision:cell.revision} } else { null };
-  if !cell.exists {
-    if initial == null || initial.generation != 0 { throw "Expected an empty initial state" } else { null }
-  } else if initial != null { throw "Existing bank already initialized" } else { null };
-  let current = if cell.exists { cell.value } else { initial };
-  let result = await learn(current,task,rate=rate,tolerance=tolerance,budget=budget,plasticity=plasticity);
+  M.read(key)
+}
+
+fn publish(key, expected, result) {
   if !result.accepted { return merge(result,{status:"retained",revision:expected}) } else { null };
   let saved = M.compare_exchange(key,expected,result.state);
   if saved.swapped { merge(result,{status:"stored",revision:saved.revision}) }
   else { {status:"conflict",revision:saved.revision} }
 }
 
-export {create,compile,readout,learn,revise};
+async fn revise(key:String, expected:Int, task:Record, *, initial=null, rate:Number=0.5,
+                tolerance:Number=0, budget:Int=8, plasticity=null) -> Record {
+  let cell = readBank(key,expected);
+  if cell.revision != expected { return {status:"conflict",revision:cell.revision} } else { null };
+  if !cell.exists {
+    if initial == null || initial.generation != 0 { throw "Expected an empty initial state" } else { null }
+  } else if initial != null { throw "Existing bank already initialized" } else { null };
+  let current = if cell.exists { cell.value } else { initial };
+  let result = await learn(current,task,rate=rate,tolerance=tolerance,budget=budget,plasticity=plasticity);
+  publish(key,expected,result)
+}
+
+async fn consolidate(key:String, expected:Int, probes:List, review:List) -> Record {
+  let cell = readBank(key,expected);
+  if cell.revision != expected { return {status:"conflict",revision:cell.revision} } else { null };
+  if !cell.exists { throw "Expected an initialized bank" } else { null };
+  publish(key,expected,compact(cell.value,probes,review))
+}
+
+export {create,compile,readout,learn,revise,compact,consolidate};

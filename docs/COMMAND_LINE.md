@@ -62,6 +62,7 @@ chaos --help
 - `strategy` 演示四轮自适应搜索。使用同一个新数据库，依次传入版本号 0、1、2、3。用 `--input-json '"status"'` 查看历史和下轮计划，详见[搜索策略](STRATEGY.md)。
 - `cognition` 让原生 Bot 从多次任务学出分支。加 `--input-json '"shift"'` 查看误判，换成 `'"recover"'` 查看重新学习后的结果。每次独立运行，详见[元学习](COGNITION.md)。
 - `plasticity` 让 Bot 保留两路读数，学习第三种读数。加 `--input-json '"compose"'` 查看不训练就能完成的组合。加 `--input-json '"reject"'` 查看验收否决。用同一个新数据库依次传入数字 0 到 6 可从空库持续学习，详见[神经模块生长](PLASTICITY.md)。
+- `compact` 让 Bot 重组旧任务的计算路径。加 `--input-json '"reject"'` 查看错误合并被拒绝的原因。用新数据库依次传入数字 0 到 4，从零训练、重构并学会第四项任务。详见[模块重构](CONSOLIDATION.md)。
 
 默认 `run` 打印最终结果 JSON。若程序直接返回一个页面、报告或演示，可加 `--html`，例如 `./chaos run my-page.chaos --html my-page.html`。成功后终端输出包含 `path`、`kind` 和 `hash` 的 JSON。导出的文件可离线交互，实时状态需在 IDE 中查看。
 

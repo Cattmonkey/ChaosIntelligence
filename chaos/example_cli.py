@@ -29,6 +29,7 @@ EXAMPLES = {
     'strategy': Example('feedback/strategy.chaos', '学习搜索策略 · 按近期验收反馈选择经验和候选预算'),
     'cognition': Example('feedback/cognition.chaos', '元学习 · 让 Bot 学会何时继承、重算、补测或暂缓判断'),
     'plasticity': Example('feedback/plasticity.chaos', '神经可塑性 · 让 Bot 复用、重组或训练新模块，同时保留旧能力'),
+    'compact': Example('feedback/consolidate_modules.chaos', '模块重构 · 让 Bot 寻找可替代的连接，复验后腾出容量'),
     'library': Example('feedback/library.chaos', '函数归纳 · 并发提出、组合、验证并跨进程复用函数'),
     'transfer': Example('feedback/transfer.chaos', '跨智能体迁移 · 用独立任务复核共享初始权重'),
     'circuit': Example('circuit.chaos', '仿生反馈 · 局部限幅、预测误差和价值学习'),

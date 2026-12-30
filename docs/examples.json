@@ -36,6 +36,14 @@
     "expect": [true,3,false,null]
   },
   {
+    "id": "compact-routes",
+    "expect": ["compacted",[1,2],1,6,3,5,7]
+  },
+  {
+    "id": "compact-coverage",
+    "expect": ["coverage",false,0,true]
+  },
+  {
     "id": "discover-choose",
     "expect": ["identified",[9,-1],[6,4]]
   },

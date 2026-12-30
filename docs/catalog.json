@@ -191,6 +191,13 @@
       "description": "复用、组合或补学剩余误差，用同一输入重测新旧任务，比较固定容量下的学习与保留。"
     },
     {
+      "id": "consolidation",
+      "path": "CONSOLIDATION.md",
+      "title": "模块重构与独立复验",
+      "section": "语言与计算",
+      "description": "自动寻找能承担全部旧任务的较小模块集合，检查复验盲区，腾出空间后再学习。"
+    },
+    {
       "id": "adaptation",
       "path": "ADAPTATION.md",
       "title": "响应变化与跨智能体学习",

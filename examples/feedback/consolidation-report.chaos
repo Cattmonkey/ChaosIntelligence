@@ -1,0 +1,102 @@
+// Display stable module identities through compaction and subsequent growth.
+let title = "三个模块都用满了，还能学会第四项任务吗？";
+let old = input.prior;
+let plan = input.plan;
+let final = input.final;
+let arms = input.arms;
+let methods = ["direct","shared","guarded","blind"];
+let labels = {direct:"不压缩",shared:"二维探针",guarded:"单轴探针",blind:"全单轴（关闭保护）"};
+let decisions = {skip:"跳过",compacted:"通过",review:"拒绝",unchanged:"原样保留"};
+let names = {diff:"差值",x:"横向",blend:"合计",heavy:"纵向加倍"};
+let goals = {diff:"X − Y",x:"X",blend:"X + Y",heavy:"X + 2Y"};
+let tasks = keys(input.targets);
+let original = range(plan.before);
+let retained = plan.kept;
+let grown = retained + range(plan.before,plan.before+length(final.modules)-plan.after);
+fn text(s) { ui_node("Text",[s]) }
+fn table(cols,rows) { ui_node("Table",[cols,rows]) }
+fn ratio(n,total) { str(n)+" / "+str(total) }
+fn metric(label,value,note) { ui_node("Metric",[label,value,note]) }
+fn unit(i) { "M"+str(i+1) }
+fn wiring(state,ids,name) {
+  if !has(state.routes,name) { return "未接入" } else { null };
+  let r = state.routes[name];
+  let left = unit(ids[r.left]);
+  if r.right == null { left } else {
+    left+(if r.sign == 1 { " + " } else { " − " })+unit(ids[r.right])
+  }
+}
+fn links(name) {
+  let r = final.routes[name];
+  let edge = {id:name+"L",source:unit(grown[r.left]),target:name,kind:"主输出"};
+  if r.right == null { [edge] } else {
+    [edge,{id:name+"R",source:unit(grown[r.right]),target:name,kind:if r.sign == 1 { "加" } else { "减" }}]
+  }
+}
+let nodes = [ {id:unit(i),label:unit(i),group:"1",status:"open"} for i in grown ];
+let outputs = [ {id:t,label:names[t],group:"2",status:"completed"} for t in keys(final.routes) ];
+let wiringView = [
+  text("M1 原本单独计算差值。改用 M2 减 M3 后，M1 的位置就可以交给新训练的 M4。图和表按创建顺序标记模块，便于追踪同一组权重。"),
+  ui_node("NetworkGraph",["接入新任务后的连接",nodes+outputs,flatten(map(links,keys(final.routes))),"layered","auto"]),
+  table(["任务","目标","最初","压缩后","继续学习后"],map(fn(t) {
+    [names[t],goals[t],wiring(old,original,t),wiring(plan.state,retained,t),wiring(final,grown,t)]
+  },tasks)),
+  ui_node("Disclosure",["检查实际学到的权重",[
+    table(["模块","X 权重","Y 权重","偏置"],map(fn(i) {
+      let layer = if i < plan.before { old.modules[i][0] } else { final.modules[length(retained)+i-plan.before][0] };
+      [unit(i),layer.weights[0][0],layer.weights[0][1],layer.bias[0]]
+    },range(plan.before+length(grown)-length(retained))))
+  ]])
+];
+let compare = [
+  text("四组从同一份满载快照出发。各组只尝试学习一次纵向加倍。保留要求每个独立输入的输出都与原先相同，通过要求每个输入都符合目标。"),
+  table(["发现条件","压缩","释放","保留旧任务","新任务更新步","最终通过"],map(fn(k) {
+    let a = arms[k];
+    [labels[k],decisions[a.decision],a.released,ratio(a.preserved,old.generation),a.updates,ratio(a.passed,length(tasks))]
+  },methods)),
+  ui_node("BarChart",["通过全部独立测试的任务数",map(fn(k) { labels[k] },methods),map(fn(k) { arms[k].passed },methods)]),
+  text("不压缩和复核拒绝时，库中没有空位训练新模块。更新步为零，表示未训练。"),
+  table(["发现条件"]+map(fn(t) { names[t] },tasks),map(fn(k) {
+    [labels[k]]+map(fn(t) {
+      if t == "heavy" && arms[k].operation == "capacity" { "未接入" }
+      else { ratio(arms[k].hits[t],length(input.audit)) }
+    },tasks)
+  },methods))
+];
+let risks = [
+  ui_node("Heading",["两批输入没有重复，为什么还会漏检？",3]),
+  text("如果两批输入的 Y 都是零，差值、横向和合计就会给出相同的值。即使更换了 X，复核依旧看不出这三项任务的区别。"),
+  table(["条件","发现输入","复核输入","拒绝依据"],map(fn(k) {
+    let a = arms[k];
+    [labels[k],json_stringify(a.probes),json_stringify(a.review),
+      if length(a.failed) == 0 { "—" } else { join("、",map(fn(t) { names[t] },a.failed)) }]
+  },methods[1:])),
+  ui_node("Card",["同样的数据，默认保护拦住了吗？",[
+    text("默认要求发现输入和复核输入合起来覆盖所有仿射方向。两组点都在横轴上，无法判断 Y 对输出的影响。"),
+    text("实际返回 "+input.default.reason+"，释放 "+str(input.default.released)+" 个模块。"+
+      if input.default.state == old { "原库与所有旧连接保持不变。" } else { "原库发生了变化。" })
+  ]]),
+  text("仅在本次离线反例中关闭覆盖保护。下表是两批都沿横轴取样时，继续学习后的独立测试结果。只要 Y 离开零，两项任务就会答错。"),
+  table(["输入 [X,Y]","横向目标","横向输出","合计目标","合计输出"],map(fn(i) {
+    [json_stringify(input.audit[i]),input.targets.x[i],input.blind.x[i],input.targets.blend[i],input.blind.blend[i]]
+  },range(length(input.audit))))
+];
+ui_artifact("report",title,ui_node("Stack",[[
+  ui_node("Heading",[title,1]),
+  text("模拟传感器给出横向 X 和纵向 Y。差值、横向和合计已占满模块库。现在要求多算一项 X + 2Y，同时保留前三项。"),
+  ui_node("Stack",[[
+    metric("压缩时模块数",str(plan.before)+" → "+str(plan.after),"二维探针组，未改权重"),
+    metric("复核通过",str(plan.reviewed)+" 次","逐项比对两次输入"),
+    metric("继续学习后通过",ratio(arms.shared.passed,length(tasks)),"每项覆盖 "+str(length(input.audit))+" 个新输入")
+  ],"row","large"]),
+  ui_node("Tabs",[[
+    ui_node("Tab",["连接变化",wiringView]),
+    ui_node("Tab",["四组对照",compare]),
+    ui_node("Tab",["复核盲区",risks])
+  ]]),
+  ui_node("Disclosure",["如何复现和解读？",[
+    text("从零权重的单层线性网络起步。按差值、横向、合计的顺序学习，每项最多 "+str(input.budget)+" 步，学习率 "+str(input.rate)+"。"),
+    text("每项训练输入为 "+json_stringify([s.x for s in input.sample.train])+"，学习留出输入为 "+json_stringify([s.x for s in input.sample.holdout])+"。独立测试点为 "+json_stringify(input.audit)+"。"),
+    text("压缩只使用无标签输入，先找更少的模块和对应连接，再复核一次。有限测试不能证明所有输入等价。模块数不含种子和路由表，梯度更新步不含搜索和推理成本。")
+  ]])
+]]))

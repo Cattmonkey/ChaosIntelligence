@@ -67,6 +67,8 @@ let r = await send({stable:true}, 41);
 
 给 `inherit` 传入 [`P.compile(state,name)`](PLASTICITY.md) 可以直接调用已有的神经模块。用 `P.readout` 绑定多个读数，能让不同任务共享一次输入上的中间结果。
 
+[重构模块库](CONSOLIDATION.md)后，已经绑定的函数仍引用旧快照。需要使用新连接时，将 `P.compile(result.state,name)` 重新交给 `C.bind`。
+
 ## 怎样生成、复核和保存结构
 
 - `C.create(route="fresh")` 返回 `{schema:1,generation:0,tree:{route}}`。树最多两层判断，最多四个叶子。分支为 `{signal,yes,no}`，同一路径不重复判断同一信号。
