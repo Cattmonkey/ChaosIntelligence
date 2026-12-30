@@ -23,6 +23,17 @@
 | 8. 在编程中改进宏与函数 | [反馈计算与语言扩展](FEEDBACK.md) · [程序版本与恢复](PROGRAM_HISTORY.md) |
 | 9. 编译器如何重建自己 | [自举与程序改写](SELF_PROGRAMMING.md#核心编译器的自动自举) · [图灵完备性证明](SEMANTICS.md#可复核的图灵完备性证明) |
 | 10. 用测量结果训练网络 | [纯 Chaos 小网络](FEEDBACK.md#在反馈循环中训练神经网络) · [可选算子安装](INSTALLATION.md#gpu-与-mac-m-系列) · [五轮验证结果](FEEDBACK.md#查看五轮验证结果) |
+| 11. 让智能体根据动作结果学习 | [仿生控制、强化学习与策略遗传](CIRCUITS.md) · [运动控制研究与实验](MOTOR_CONTROL_RESEARCH.md) |
+| 12. 学习新任务时怎样保留旧能力 | [经验回放、策略复核和任务路由](CONTINUAL_LEARNING.md) · [可运行实验](../examples/feedback/retention.chaos) |
+| 13. 预测失准后还该执行吗 | [世界模型与短程规划](WORLD_MODELS.md) · [控制器示例](../examples/feedback/world.chaos) |
+| 14. 响应发生变化时怎样适应 | [带噪决策、分层可塑性和跨智能体学习](ADAPTATION.md) · [迁移示例](../examples/feedback/transfer.chaos) |
+| 15. 经验能变成下次还可调用的函数吗 | [函数归纳与重启复用](INDUCTION.md) · [可运行示例](../examples/feedback/library.chaos) |
+| 16. 下一次测哪里，学会的函数又能怎样复用 | [主动观测与共享函数发现](DISCOVERY.md) · [函数复用示例](../examples/feedback/abstract.chaos) |
+| 17. 只给样例能生成程序吗 | [程序合成与反例筛选](SYNTHESIS.md) · [组合两个旧函数](../examples/feedback/synthesize.chaos) |
+| 18. 上次判断错了，下次怎么搜 | [按验收反馈调整搜索](STRATEGY.md) · [运行四轮](../examples/feedback/strategy.chaos) |
+| 19. 能从不同任务学会怎样学习吗 | [元学习与认知结构进化](COGNITION.md) · [运行 Bot](../examples/feedback/cognition.chaos) |
+| 20. 如何学新任务又保留旧能力 | [神经可塑性与模块生长](PLASTICITY.md) · [运行 Bot](../examples/feedback/plasticity.chaos) |
+| 21. 模块满了，怎样腾出空间 | [模块重构与独立复验](CONSOLIDATION.md) · [运行 Bot](../examples/feedback/consolidate_modules.chaos) |
 
 project ZIP、portable SDK ZIP 与 wheel 的用途不同，选择方式见[安装](INSTALLATION.md)。项目目录不是内置 Python 的独立 exe；纯计算可离线，首次完整 IDE／模型依赖需要显式 setup。
 

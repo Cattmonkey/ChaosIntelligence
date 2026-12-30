@@ -58,6 +58,10 @@ fn channels(readings:Record)->Record {
 
 原生句柄受解释器、运行周期、当前租约和权限交集检查。JSON、Process state 或历史报告只保存诊断数据，不能恢复活观察、命令或资源。可持久保存注册名及普通策略状态；每轮重新打开资源并取得新包。
 
+## 决策与反馈
+
+可用 [`circuit_decide`](CIRCUITS.md#动作与权限) 对 `robot_info(robot).actuators` 计算局部限制。若 `action` 为 `null`，不要构造新命令。若非空，仍需通过下面的观察和权限检查。传输回执不能直接作为 `std/circuit` 的学习证据。设备适配器应独立核实实际动作和之后的传感器观测。
+
 ## 命令的新鲜度和消费
 
 RobotSpec 的 actuators 是可信声明：通道名各有 `minimum`／`maximum`／`unit`。channels 必须精确包含当前 profile 的全部声明通道；值为有限 Int／Number，拒绝 Bool、未知字段和越界值。最多 16 个通道；观察 readings 最多 32 项。语言不会将任意 Record 当作可调用运动指令。

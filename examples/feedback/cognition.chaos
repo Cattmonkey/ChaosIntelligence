@@ -1,0 +1,58 @@
+// Replay compact scorecards from independent instruments of cognition_study.
+// Each row is the measured reward for (fresh, inherit, observe, abstain).
+// Use "episode" to recompute a scorecard from recorded integer readings.
+import "std/cognition" as C;
+import "std/induction" as I;
+
+fn row(n, replaced, fresh, inherited) {
+  {id:"meter-"+str(n),signals:{replaced:replaced},
+   scores:{fresh:fresh,inherit:inherited,observe:9,abstain:0}}
+}
+
+fn instrument(m, b, signed) {
+  fn sense(x) { let y = m*x+b; if signed { y } else { abs(y) } }
+  fn rows(xs) { map(fn(x) { {input:x,expect:sense(x)} },xs) }
+  {task:{name:"calibrate",train:rows([1,2,3]),holdout:rows([-3,5])},
+   library:{previous:[["mul",m],["add",b],["abs"]]},sense:sense,rows:rows}
+}
+
+if input == "episode" {
+  let meter = instrument(4,2,false);
+  await C.episode("meter-1",{replaced:false,modern:false},meter.task,meter.library,meter.rows([4,-2]))
+} else {
+  if !contains([null,"shift","recover","offline"],input) { throw "Expected shift, recover, offline or episode" } else { null };
+  // This small controller only sees board replacement, not the model year.
+  let first = await C.evolve(C.create("abstain"),[
+    row(1,false,-10,10),row(3,true,-10,10),row(4,true,10,-10)
+  ],[row(7,false,-10,10),row(8,true,10,-10)]);
+  // Original boards now retain direction. Relearn from separate historical
+  // devices only. The last instrument is never part of either update.
+  let update = if input == "recover" {
+    await C.evolve(first.state,[
+      row(18,false,10,-10),row(12,true,10,-10),row(13,true,-10,10)
+    ],[row(21,false,10,-10),row(16,true,-10,10)])
+  } else { null };
+  let state = if update == null { first.state } else { update.state };
+  let decide = C.compile(state);
+  let meter = instrument(401,1,true);
+  let signals = {replaced:input == null || input == "offline"};
+  let observer = if input == "offline" { null } else { meter.sense };
+
+  fn planner(s) { decide(s.input) }
+  async fn execute(proposal,s) {
+    let run = await C.run(state,s.input,meter.task,meter.library,[4,-2],observer);
+    if proposal.route != run.route { throw "Planner disagreed with executor" } else { run }
+  }
+  fn verify(s) {
+    let r = s.evidence[-1];
+    {done:r.outcome == "passed",context:{outcome:r.outcome},output:r}
+  }
+  // No second attempt on a failed holdout. Keep the evidence on failure.
+  let worker = bot("calibrate",planner,execute,verify,max_iterations=1);
+  let result = await worker(signals);
+  if result.status == "needs_reconciliation" { throw "Check the Bot action receipts" } else { null };
+  let trial = result.state.evidence[-1];
+  let forecast = if result.done { I.compile(trial.steps)(-5) } else { null };
+  {generation:state.generation,tree:state.tree,signals:signals,bot:result.status,
+   decision:trial,predictionAtMinus5:forecast}
+}

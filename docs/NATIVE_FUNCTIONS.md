@@ -1,6 +1,6 @@
 # 原生函数与智能体计算内核
 
-原生语言函数的签名、等待结果及字段提示由共享 NativeSpec 描述，当前覆盖全部 337 个全局 Native 及原生可调用资源的合同；相关 Bot 设计见[开源对照](BOT_LANGUAGE_DESIGN.md)。下面的 `compile_function` 则说明编译机器码的执行合同。描述完整不会自动赋予编译、设备或模型权限。
+原生语言函数的签名、等待结果及字段提示由共享 NativeSpec 描述，当前覆盖全部 338 个全局 Native 及原生可调用资源的合同；相关 Bot 设计见[开源对照](BOT_LANGUAGE_DESIGN.md)。下面的 `compile_function` 则说明编译机器码的执行合同。描述完整不会自动赋予编译、设备或模型权限。
 
 `compile_function` 提供可选 LLVM 后端，结果仍是一等 `Function`，使用原有参数绑定、权限、返回契约和任务调用路径。默认 auto/native 目标编译受约束整数区域；auto-control/native-control 在原控制流中选择区域；auto-flow/native-flow 则编译普通函数的外层续接 CFG，调用和受保护语义通过原调度器的宿主事件执行。它可交给 AgentTool、Team 角色或普通高阶函数；智能体不需要另一套计算接口。
 

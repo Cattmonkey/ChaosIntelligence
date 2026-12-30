@@ -1,0 +1,74 @@
+// Run a one-turn review Bot, or build this same bank across CLI sessions.
+import "std/plasticity" as P;
+import "std/neural" as N;
+import "std/memory" as M;
+
+fn sensor(a,b) { [N.dense([[a,b]],[0])] }
+let probes = [[3,0],[0,3],[-2,1]];
+let narrow = [[3,0],[-3,0]];
+let review = [[4,-2],[-1,-2]];
+let key = "lab.compact.v1";
+
+fn lesson(name,gain) {
+  fn sample(x,y) { {x:[x,y],y:x+gain*y} }
+  {name:name,train:[sample(1,0),sample(-1,0),sample(0,1),sample(0,-1)],
+   holdout:[sample(2,1),sample(-2,2)]}
+}
+
+fn summary(r) {
+  {reason:r.reason,before:r.before,after:r.after,kept:r.kept,
+   released:r.released,failed:r.failed,reviewed:r.reviewed,routes:r.state.routes}
+}
+
+async fn step(value) {
+  if value == "status" {
+    let cell = M.read(key);
+    if !cell.exists { return {revision:cell.revision,tasks:[]} } else { null };
+    let names = keys(cell.value.routes);
+    let read = P.readout(cell.value,names);
+    return {revision:cell.revision,tasks:names,generation:cell.value.generation,
+            modules:length(cell.value.modules),input:[5,2],result:read([5,2])}
+  } else { null };
+  if value == 3 || value == "mislead" {
+    let points = if value == 3 { probes } else { narrow };
+    let r = await P.consolidate(key,3,points,review);
+    if r.status == "conflict" { return r } else { null };
+    return merge(summary(r),{revision:r.revision,status:r.status})
+  } else { null };
+  let job = match value {
+    0 => lesson("diff",-1),
+    1 => lesson("x",0),
+    2 => lesson("blend",1),
+    "full" => lesson("heavy",2),
+    4 => lesson("heavy",2),
+    _ => throw "Expected 0..4, full, mislead, status or reject"
+  };
+  let initial = if value == 0 { P.create(sensor(0,0)) } else { null };
+  let revision = if value == "full" { 3 } else { value };
+  let r = await P.revise(key,revision,job,initial=initial,budget=4);
+  if r.status == "conflict" { r } else {
+    {revision:r.revision,status:r.status,task:job.name,operation:r.operation,
+     reason:r.reason,updates:r.updates,modules:length(r.state.modules)}
+  }
+}
+
+fn plan(s) { if s.input == "reject" { narrow } else { probes } }
+fn execute(points,s) {
+  let prior = {schema:1,generation:3,capacity:3,seed:sensor(0,0),
+               modules:[sensor(1,-1),sensor(1,0),sensor(0,1)],
+               routes:{diff:{left:0,right:null,sign:1},x:{left:1,right:null,sign:1},
+                       blend:{left:1,right:2,sign:1}}};
+  let r = P.compact(prior,points,review);
+  let read = P.readout(r.state,keys(prior.routes));
+  merge(summary(r),{input:[5,2],result:read([5,2])})
+}
+fn verify(s) {
+  let trial = s.evidence[-1];
+  {done:trial.released > 0,context:{reason:trial.reason},output:trial}
+}
+if input == null || input == "reject" {
+  let agentBot = bot("Free a module only after checking all tasks",plan,execute,verify,max_iterations=1);
+  let receipt = await agentBot(input);
+  if receipt.status == "needs_reconciliation" { throw "Check Bot receipts" } else { null };
+  merge(receipt.state.evidence[-1],{bot:receipt.status})
+} else { await step(input) }

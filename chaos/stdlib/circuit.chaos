@@ -1,0 +1,189 @@
+// Every state is a Process checkpoint. The slow planner is caller-owned and
+// never awaited by a local turn. No planning result carries an actuator handle.
+let decide = circuit_decide;
+
+fn copy(value) { process_step(value).state }
+
+fn vector(items: List) {
+  if length(items) < 1 || length(items) > 64 { throw "Expected 1..64 sensor coordinates" } else { null };
+  for x in items {
+    if !contains(["Int","Number"], type_of(x)) { throw "Expected numeric observation" } else { null }
+  };
+  items
+}
+
+fn checked(state: Record) {
+  let s = copy(state);
+  if sort(keys(s)) != ["actuators", "expires", "intent", "key", "memory", "observation", "revision", "turn"] ||
+     type_of(s.key) != "String" || length(trim(s.key)) < 1 || length(s.key) > 128 ||
+     type_of(s.turn) != "Int" || s.turn < 0 ||
+     type_of(s.actuators) != "Record" || type_of(s.revision) != "Int" || s.revision < 0 ||
+     type_of(s.expires) != "Int" || s.expires < s.turn || s.expires - s.turn > 1000000 {
+    throw "Invalid circuit checkpoint"
+  } else { null };
+  var zero = {};
+  var veto = {};
+  for name in keys(s.actuators) {
+    zero = set(zero, name, 0);
+    veto = set(veto, name, null)
+  };
+  decide(s.actuators, s.intent, zero, veto);
+  vector(s.observation);
+  s
+}
+
+fn lifetime(ttl: Int) {
+  if ttl < 1 || ttl > 1000000 { throw "Intent lifetime must be 1..1000000 turns" } else { ttl }
+}
+
+fn create(key: String, actuators: Record, intent: Record, observation: List,
+          memory = null, *, ttl: Int = 1) -> Record {
+  checked({key:key, actuators:actuators, turn:0, revision:0, expires:lifetime(ttl),
+           intent:intent, observation:observation, memory:memory})
+}
+
+async fn call(group: TaskGroup, f: Function, arg) {
+  let result = f(copy(arg));
+  copy(if type_of(result) == "Task" { await group.spawn(result) } else { result })
+}
+
+// The controller, not the caller of the model, sets the deadline.
+async fn plan(state: Record, planner: Function, ttl: Int) -> Record {
+  let s = checked(state);
+  let expires = s.turn + lifetime(ttl);
+  let brief = {turn:s.turn, revision:s.revision, observation:s.observation, intent:s.intent};
+  let intent = async with task_group() as group {
+    await group.spawn(call(group, planner, brief))
+  };
+  checked(set(s, "intent", intent));
+  {key:s.key, revision:s.revision, issued:s.turn, expires:expires, intent:intent}
+}
+
+fn adopt(state: Record, draft: Record) -> Record {
+  let s = checked(state);
+  let d = copy(draft);
+  if sort(keys(d)) != ["expires","intent","issued","key","revision"] ||
+     type_of(d.issued) != "Int" || d.issued < 0 || d.issued > s.turn ||
+     type_of(d.expires) != "Int" || d.expires <= s.turn ||
+     type_of(d.revision) != "Int" || d.key != s.key || d.revision != s.revision {
+    throw "Foreign, stale or expired intent"
+  } else { null };
+  lifetime(d.expires - d.issued);
+  checked(merge(s, {revision:s.revision + 1, expires:d.expires, intent:d.intent}))
+}
+
+// Validate inside each worker. A malformed peer must interrupt a blocked sibling.
+async fn local_limit(group, worker, name, view) {
+  let pair = await group.spawn(call(group, worker, {name:name, turn:view.turn,
+                    demand:view.intent[name], observation:view.observation}));
+  if pair != null {
+    if type_of(pair) != "List" || length(pair) != 2 ||
+       any(fn(n) { !contains(["Int","Number"],type_of(n)) }, pair) || pair[0] > pair[1] {
+      throw "Expected a local interval or null"
+    } else { null }
+  } else { null };
+  pair
+}
+
+async fn corrected(group, worker, view, profile) {
+  let delta = await group.spawn(call(group, worker, view));
+  var veto = {};
+  for name in keys(profile) { veto = set(veto, name, null) };
+  decide(profile, view.intent, delta, veto).correction
+}
+
+async fn arbitrate(s, limbs, correct, view) {
+  let names = keys(s.actuators);
+  async with task_group() as group {
+    var pending = {};
+    for name in names {
+      let job = local_limit(group, limbs[name], name, view);
+      pending = set(pending, name, group.spawn(job))
+    };
+    let delta = group.spawn(corrected(group, correct, view, s.actuators));
+    var limits = {};
+    for name in names { limits = set(limits, name, await pending[name]) };
+    decide(s.actuators, s.intent, await delta, limits)
+  }
+}
+
+fn outcome(receipt: Record, id, action, size) {
+  if sort(keys(receipt)) != ["done","executed","id","observation","reward"] ||
+     receipt.id != id || receipt.executed != action || type_of(receipt.done) != "Bool" ||
+     !contains(["Int","Number"], type_of(receipt.reward)) ||
+     length(vector(receipt.observation)) != size {
+    throw "Missing or mismatched circuit evidence"
+  } else { receipt }
+}
+
+// Project observed evidence onto an explicitly ordered action space. Recheck
+// the receipt after transport or persistence, before forming a learning sample.
+fn sample(evidence: Record, channels: List) -> Record {
+  let e = copy(evidence);
+  if e.status != "observed" || type_of(e.id) != "List" || length(e.id) != 3 ||
+     type_of(e.id[0]) != "String" || length(trim(e.id[0])) < 1 || length(e.id[0]) > 128 ||
+     type_of(e.id[1]) != "Int" || e.id[1] < 0 || type_of(e.id[2]) != "Int" || e.id[2] < 1 ||
+     type_of(e.decision.action) != "Record" || e.decision.blocked != [] ||
+     length(channels) < 1 || length(channels) > 16 {
+    throw "Expected an observed action and 1..16 channel names"
+  } else { null };
+  let size = length(vector(e.before));
+  let r = outcome(e.receipt, e.id, e.decision.action, size);
+  var seen = {};
+  var executed = [];
+  for name in channels {
+    if type_of(name) != "String" || has(seen, name) || !has(r.executed, name) {
+      throw "Expected distinct executed channels"
+    } else { null };
+    seen = set(seen, name, true);
+    executed = append(executed, r.executed[name])
+  };
+  {id:e.id, state:e.before, executed:vector(executed), reward:r.reward,
+   nextState:r.observation, terminal:r.done}
+}
+
+// A decision is data. A real Robot still needs its original lease.
+fn controller(limbs: Record, correct: Function, predict: Function,
+              advance: Function, adapt: Function) -> Function {
+  let names = sort(keys(limbs));
+  if length(names) < 1 || length(names) > 16 { throw "Expected 1..16 local controllers" } else { null };
+  var bound = {};
+  for name in names {
+    staticmethod(limbs[name]);
+    bound = set(bound, name, limbs[name])
+  };
+  staticmethod(correct); staticmethod(predict); staticmethod(advance); staticmethod(adapt);
+  async fn step(ctx: Record) -> Record {
+    let s = checked(ctx.state);
+    if type_of(ctx.turn) != "Int" || ctx.turn != s.turn + 1 { throw "Out-of-order circuit turn" } else { null };
+    if sort(keys(s.actuators)) != names { throw "Missing or extra local controller" } else { null };
+    if s.turn >= s.expires {
+      return process_step(s, {status:"expired", turn:s.turn}, true)
+    } else { null };
+    let id = [s.key, s.revision, s.turn + 1];
+    let view = {turn:s.turn + 1, observation:s.observation, intent:s.intent, memory:s.memory};
+    let decision = async with task_group() as round {
+      await round.spawn(arbitrate(s, bound, correct, view))
+    };
+    if decision.action == null {
+      return process_step(s, {status:"blocked", id:id, decision:decision}, true)
+    } else { null };
+    let command = {id:id, observation:s.observation, action:decision.action};
+    let size = length(s.observation);
+    async with task_group() as group {
+      let estimate = await group.spawn(call(group, predict, set(command, "memory", s.memory)));
+      if length(vector(estimate)) != size { throw "Prediction width changed" } else { null };
+      let reply = await group.spawn(call(group, advance, command));
+      let r = outcome(reply, id, decision.action, size);
+      let residual = map(fn(p) { p[0] - p[1] }, zip(r.observation, estimate));
+      let evidence = copy({status:"observed", id:id, decision:decision, before:s.observation,
+                           prediction:estimate, residual:residual, receipt:r});
+      let memory = await group.spawn(call(group, adapt, {memory:s.memory, evidence:evidence}));
+      let next = merge(s, {turn:s.turn+1, observation:r.observation, memory:memory});
+      process_step(next, evidence, r.done)
+    }
+  }
+  step
+}
+
+export {create, decide, plan, adopt, controller, sample};

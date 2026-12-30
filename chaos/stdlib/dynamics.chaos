@@ -1,0 +1,99 @@
+// Residual dynamics: one scalar network per state coordinate, all seeing
+// the same [state..., executed...] vector. No effects or model provider.
+import "std/neural" as N;
+import "std/replay" as R;
+
+fn dimensions(stateWidth: Int, actionWidth: Int, rate: Number, steps: Int) {
+  if stateWidth < 1 || stateWidth > 64 || actionWidth < 1 || actionWidth > 16 ||
+     rate <= 0 || steps < 0 {
+    throw "Expected 1..64 states, 1..16 actions, positive rate and nonnegative steps"
+  } else { null }
+}
+
+fn checked(model: Record) {
+  let m = process_step(model).state;
+  dimensions(m.stateWidth, m.actionWidth, m.rate, m.steps);
+  if length(keys(m)) != 6 || (m.steps == 0 && m.lastId != null) ||
+     (m.steps > 0 && (type_of(m.lastId) != "List" || length(m.lastId) != 3 ||
+       type_of(m.lastId[0]) != "String" || length(trim(m.lastId[0])) < 1 || length(m.lastId[0]) > 128 ||
+       type_of(m.lastId[1]) != "Int" || m.lastId[1] < 0 ||
+       type_of(m.lastId[2]) != "Int" || m.lastId[2] < 1)) ||
+     type_of(m.models) != "List" || length(m.models) != m.stateWidth {
+    throw "Expected one dynamics network per state coordinate"
+  } else { m }
+}
+
+fn create(stateWidth: Int, actionWidth: Int, *, rate: Number = 0.1, models = null) -> Record {
+  dimensions(stateWidth, actionWidth, rate, 0);
+  let zero = [0 for i in range(stateWidth + actionWidth)];
+  let nets = if models == null {
+    let layer = N.dense([zero], [0]);
+    [[layer] for i in range(stateWidth)]
+  } else { models };
+  let m = checked({stateWidth:stateWidth, actionWidth:actionWidth, rate:rate, steps:0, lastId:null, models:nets});
+  if models != null {
+    for net in m.models { N.predict(net, zero) }
+  } else { null };
+  m
+}
+
+fn features(m, state: List, action: List) {
+  if length(state) != m.stateWidth || length(action) != m.actionWidth {
+    throw "Dynamics state or action width changed"
+  } else { flatten([state, action]) }
+}
+
+fn predict(model: Record, state: List, action: List) -> List {
+  let m = checked(model);
+  let x = features(m, state, action);
+  process_step([state[i] + N.predict(m.models[i], x) for i in range(m.stateWidth)]).state
+}
+
+// N.train reports the pre-update prediction. Never score the observation
+// using weights that have already trained on that same observation.
+fn learn(model: Record, sample: Record) -> Record {
+  let m = checked(model);
+  let t = R.transition(sample, requireMask=false);
+  let x = features(m, t.state, t.executed);
+  var nets = [];
+  var prediction = [];
+  var residual = [];
+  for i in range(m.stateWidth) {
+    let step = N.train(m.models[i], x, t.nextState[i] - t.state[i], m.rate);
+    let expected = t.state[i] + step.prediction;
+    nets = append(nets, step.model);
+    prediction = append(prediction, expected);
+    residual = append(residual, t.nextState[i] - expected)
+  };
+  let next = merge(m, {models:nets, steps:m.steps + 1, lastId:t.id});
+  process_step({model:next, prediction:prediction, residual:residual}).state
+}
+
+// A local diagonal response, not a weight update. For each coordinate,
+// x1 = x0 + gain * executed and |observed - x1| <= noise. The start is
+// known exactly. Never divide by a missing excitation or flip the controls.
+fn response(sample: Record, *, noise: Number) -> Record {
+  let t = R.transition(sample,requireMask=false);
+  if noise < 0 || length(t.state) != length(t.executed) {
+    throw "Expected nonnegative sensor bound and one action per state coordinate"
+  } else { null };
+  var axes = [];
+  for i in range(length(t.state)) {
+    let u = t.executed[i];
+    let delta = t.nextState[i] - t.state[i];
+    let axis = if u == 0 {
+      {lower:null,upper:null,status:"unobserved"}
+    } else {
+      let ends = [(delta - noise) / u, (delta + noise) / u];
+      let lo = min(ends);
+      let hi = max(ends);
+      let status = if hi < 0 { "reversed" } else if lo > 0 { "positive" } else { "ambiguous" };
+      {lower:lo,upper:hi,status:status}
+    };
+    axes = append(axes,axis)
+  };
+  process_step({basis:t.id,noise:noise,axes:axes,
+                positive:all(fn(a) { a.status == "positive" },axes)}).state
+}
+
+export {create, predict, learn, response};

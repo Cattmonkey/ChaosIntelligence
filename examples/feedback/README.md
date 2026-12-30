@@ -8,6 +8,50 @@
 ./bin/chaos run examples/feedback/online-readout.chaos
 ```
 
+## 智能体如何从实际动作学习？
+
+从仓库根目录运行 `./bin/chaos run --example circuit`。再用 [credit.chaos](credit.chaos) 比较两种动作归因，用 [agent-heredity.chaos](agent-heredity.chaos) 在四项模拟任务中筛选策略权重。三个程序默认都离线运行。详见[设计、结果与可选模型配置](../../docs/CIRCUITS.md)。
+
+## 新能力值得保留吗？
+
+在仓库根目录运行 `./bin/chaos run --example retention` 对比训练次序。运行 `./bin/chaos run --example consolidate --input-json 1` 查看平均分上升但旧任务退步的拒绝记录。[专门策略](specialize.chaos)演示任务冲突。用 `python3 -m examples.feedback.retention_study --html retention.html` 生成八组初值的交互报告，输出文件须尚不存在。详见[持续学习手册](../../docs/CONTINUAL_LEARNING.md)。
+
+## 预测失准后要不要继续执行？
+
+运行 `./bin/chaos run --example world`，对比加上 `--input-json 1` 后的下一步动作。[控制器](world.chaos)只采纳首步意图。[对照实验](world-study.chaos)让三个策略面对相同扰动。用 `python3 -m examples.feedback.world_study --html world.html` 在仓库根目录生成可离线查看的交互报告，文件名须尚未使用。用[并发提案示例](agent-world.chaos)比较普通函数与智能体提供的路线，默认离线。详见[世界模型手册](../../docs/WORLD_MODELS.md)。
+
+## 如何分辨变慢与倒退？
+
+在仓库根目录运行 `./bin/chaos run --example adapt`，再加 `--input-json -0.25`。用 `python3 -m examples.feedback.adapt_study --html adapt.html` 将 33 组带噪记录和一次突然换向的反例导出到新文件。运行 `./bin/chaos run --example transfer --input-json 0.25`，观察共享权重在平均表现改善时仍被拒绝。参见[实验手册](../../docs/ADAPTATION.md)。
+
+## 记得住上次生成的函数吗？
+
+在仓库根目录用 `./bin/chaos run --example library --db ./sensors.sqlite3` 学习，第二次运行加上 `--input-json -3`。在[函数归纳实验](library.chaos)中查看函数的引用关系。用 `python3 -m examples.feedback.library_study --html library.html` 生成新的离线报告，比较补充一次测量前后的结果。实验设计见[手册](../../docs/INDUCTION.md)。
+
+## 怎样自主选点并发现共享函数？
+
+运行 `./bin/chaos run --example discover`，观察候选怎样从四个缩小到一个。用 `./bin/chaos run --example abstract` 查看三个设备的[共享函数](abstract.chaos)。在仓库根目录运行 `python3 -m examples.feedback.discovery_study --html discovery.html` 生成离线报告。详见[主动观测手册](../../docs/DISCOVERY.md)。
+
+## 可以只给读数，让程序自己写函数吗？
+
+运行 `./bin/chaos run --example synthesize`，查看[三个任务](synthesize.chaos)怎样在没有手写提议者时共享函数。使用 `python3 -m examples.feedback.synthesis_study --html synthesis.html` 生成新的[交互报告](synthesis-report.chaos)，比较匹配、缺失和误用旧函数时的表现。详见[程序合成手册](../../docs/SYNTHESIS.md)。
+
+## 上一轮验收失败后怎么办？
+
+按[四轮示例](../../docs/STRATEGY.md)运行 `./bin/chaos run --example strategy --db ./strategy.sqlite3`，查看[程序](strategy.chaos)如何保留最近六次反馈。研究复现可在源码根目录运行 `python3 -m examples.feedback.strategy_study --html strategy.html > strategy.json`，用[报告模板](strategy-report.chaos)查看固定对照、独立复核和顺序变化。请为每次实验选择新文件名。
+
+## Bot 能学会何时补测吗？
+
+运行 `./bin/chaos run --example cognition` 查看[原生 Bot](cognition.chaos)的决策路径。按[元学习实验](../../docs/COGNITION.md)从源码运行 `python3 -m examples.feedback.cognition_study --html cognition.html > cognition.json`，用[报告模板](cognition-report.chaos)对照两组新设备，检查最后一次剪枝为何被否决。每次导出请用新文件名。
+
+## 只有三个模块的位置，能学会几项任务？
+
+用 `./bin/chaos run --example plasticity` 让[原生 Bot](plasticity.chaos)分配训练步数。参照[实验手册](../../docs/PLASTICITY.md)运行 `python3 -m examples.feedback.plasticity_study --html plasticity.html > plasticity.json` 生成四种方法的对照数据与[离线报告](plasticity-report.chaos)。每次使用新的文件名。
+
+## 容量已满，能腾出一个位置吗？
+
+运行 `./bin/chaos run --example compact` 查看[重构 Bot](consolidate_modules.chaos)保留了哪些模块。按[手册](../../docs/CONSOLIDATION.md)用 `python3 -m examples.feedback.consolidation_study --html compact.html > compact.json` 比较四组实验，打开[交互报告](consolidation-report.chaos)查看复验盲区。每次使用新的文件名。
+
 ## 看见一个比特，能决定下一步吗？
 
 [bell.chaos](bell.chaos) 用四个复振幅表示两个量子比特。先对第一位做 Hadamard 变换，再做受控翻转，得到 Bell 态 `(|00⟩ + |11⟩) / √2`。程序分别计算两个测量结果，用振幅模方求概率，投影后除以概率的平方根恢复归一化。

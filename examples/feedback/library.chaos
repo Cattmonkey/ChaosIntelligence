@@ -1,0 +1,43 @@
+// Integer sensor calibration. Offline by default. Only useModel=true can call a paid provider.
+import "std/induction" as I;
+let key = "sensor.library.v1";
+fn sample(x,y) { {input:x,expect:y} }
+fn linear(c) { I.affine(c.train) }
+fn absolute(c) { [["abs"]] }
+
+// Only an explicit opt-in replaces the second deterministic proposer.
+// The provider receives no stored examples, holdout cases or tool grants.
+agent designer {
+  provider:"model", role:"planner", route:"function-induction", tools:[], maxSteps:1,
+  prompt:"给整数传感器提出一种可能的非线性变换，用于校准后取偏差大小。只返回 1 到 3 步操作的 JSON 数组。每步是 [\"abs\"]、[\"mul\",整数] 或 [\"add\",整数]，整数绝对值不超过 1000。系统会独立尝试与线性校准的组合。"
+}
+fn suggest(c) {
+  let answer = designer(c);
+  if type_of(answer) != "String" || length(answer) > 128 { throw "Expected a short JSON proposal" } else { null };
+  let steps = parse_json(answer);
+  if type_of(steps) != "List" || length(steps) > 3 { throw "Expected at most three steps" } else { steps }
+}
+fn enabled(options) -> Bool {
+  if options == null { false } else if type_of(options) == "Record" && keys(options) == ["useModel"] {
+    options.useModel
+  } else { throw "Use no input to learn, an integer to recall, or reject to test a failed proposal" }
+}
+
+if type_of(input) == "Int" {
+  let saved = await I.recall(key,"magnitude");
+  if saved.status == "missing" { saved } else {
+    {name:saved.name, revision:saved.revision, argument:input, value:saved.call(input),
+     parent:saved.parent, checked:saved.checked, source:program_info(saved.program).files["main.chaos"]}
+  }
+} else if input == "reject" {
+  // A saturating sensor. No proposed function fits the unseen value.
+  let saturation = {name:"saturation",train:[sample(1,4),sample(2,7)],holdout:[sample(4,10)]};
+  await I.learn(key,[saturation],{linear:linear,absolute:absolute})
+} else {
+  let workers = if enabled(input) { {linear:linear,model:suggest} } else { {linear:linear,absolute:absolute} };
+  let calibration = {name:"calibrate",train:[sample(0,1),sample(1,4),sample(2,7)],
+                     holdout:[sample(-1,-2),sample(4,13)]};
+  let magnitude = {name:"magnitude",train:[sample(3,10),sample(5,16),sample(6,19)],
+                   holdout:[sample(-2,5),sample(-4,11)]};
+  await I.learn(key,[calibration,magnitude],workers)
+}

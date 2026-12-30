@@ -1,0 +1,57 @@
+// 怎样挑选智能体提交的方案？离线重放四项合成任务，用独立测试数评分。
+// 默认无网络。只有传入 {"useModel":true} 才会请求项目配置的模型，可能计费。
+import "std/heredity" as H;
+
+fn model_enabled(options) -> Bool {
+  if options == null { false } else {
+    if type_of(options) != "Record" || keys(options) != ["useModel"] {
+      throw "Expected null or a single useModel boolean"
+    } else { options.useModel }
+  }
+}
+let enabled = model_enabled(input);
+
+agent designer {
+  provider: "model",
+  role: "planner",
+  route: "learning-heredity",
+  prompt: "为方案评审提出一组新权重，依次表示目标匹配、证据质量、延迟惩罚。三项指标范围均为 0 到 10。偏重证据，同时避免高延迟与偏题。仅返回含三个数字的 JSON 数组，每项介于对应的 lower 和 upper 之间。",
+  tools: [],
+  maxSteps: 1
+}
+fn suggest(brief) {
+  let text = designer(brief);
+  if type_of(text) != "String" || length(text) > 128 {
+    throw "Expected a short JSON vector from the model"
+  } else { parse_json(text) }
+}
+
+// 评审只能读取 [目标匹配, 证据质量, 延迟]，不能读取事后测试结果。
+// 同分时保留先出现的方案。没有任何工具调用或真实任务派发。
+fn choose(weights, plans) {
+  fn quality(p) { weights[0]*p[0] + weights[1]*p[1] - weights[2]*p[2] }
+  var best = 0;
+  for i in range(1, length(plans)) {
+    if quality(plans[i]) > quality(plans[best]) { best = i } else { null }
+  };
+  best
+}
+fn score(c) {
+  map(fn(task) { task.passed[choose(c.genes, task.plans)] }, c.cases)
+}
+
+let tasks = [
+  {task:"检索", plans:[[10,0,1],[7,7,1]], passed:[4,9]},
+  {task:"修复", plans:[[9,6,2],[1,10,2]], passed:[8,3]},
+  {task:"调度", plans:[[9,7,9],[8,6,2]], passed:[5,9]},
+  {task:"核对", plans:[[0,9,1],[9,3,1],[3,8,1]], passed:[2,4,9]}
+];
+let initial = H.create([3,0,0], [0,0,0], [4,4,4]);
+let result = await H.step(initial, [1,3,0], tasks, score, cut=1, index=2, delta=1,
+                          propose=if enabled { suggest } else { null });
+
+// 最后一项只用于比较，不参与本轮筛选。测试数为演示数据。
+let audit = {task:"报告", plans:[[8,3,2],[6,8,2]], passed:[2,8]};
+fn check(weights) { audit.passed[choose(weights, audit.plans)] }
+{useModel:enabled, tasks:map(fn(t){t.task},tasks), generation:result,
+ audit:{task:audit.task, before:check(initial.genes), after:check(result.state.genes)}}

@@ -112,7 +112,7 @@ def seal(evaluator, roots, ceiling):
         value, ceiling, depth = pending.pop()
         kind = type(value)
         retained_identities[id(value)] = value
-        if charging and (kind in control_nodes or kind is ProtocolBridge and getattr(value,'supplementary',False)):
+        if charging and kind is not Native and (kind in control_nodes or kind is ProtocolBridge and getattr(value,'supplementary',False)):
             supplementary.append((value,ceiling,depth))
             if len(pending)+len(supplementary)+count > 20000:
                 raise ResourceLimit('Generic capture graph exceeds 20000 nodes')
@@ -338,7 +338,26 @@ def seal(evaluator, roots, ceiling):
             ceiling=intersection(ceiling,value.authority)
             children=(value.restart,)+tuple(value.args)+tuple(value.kwargs.values())
         elif kind is Env:
-            children = tuple(value.values.values())+(value.parent,)
+            # Each Env snapshot repeats the prelude. Share only previously
+            # audited inert native leaves within this walk, still charging
+            # every encounter. Adapters and generics must be revisited.
+            # Visit earlier lexical bindings first, before later functions
+            # that captured them. Still apply the full ownership walk to
+            # shadowing bindings, defaults, cells and capability carriers.
+            prior = seen.get(id(value))
+            if id(value) in seen and intersection(prior, ceiling) == prior:
+                continue
+            if len(value.values) > 20000:
+                raise ResourceLimit('Generic capture graph exceeds 20000 nodes')
+            bindings = []
+            for item in value.values.values():
+                if (type(item) is Native and id(item) in seen and item.owner is evaluator
+                        and item.generic is None and type(item.captures) is tuple and not item.captures):
+                    if charging: charged_count += 1
+                    if charging and charged_count % 64 == 0: evaluator.tick()
+                else:
+                    bindings.append(item)
+            children = tuple(reversed(bindings))+(value.parent,)
             supplementary.extend((edge,ceiling,depth+1) for edge in (class_carrier_roots(evaluator,value) or ()))
         elif kind in (Cell,Member): children = (value.value,value.contract)
         elif kind is Method:

@@ -2886,6 +2886,8 @@ class Evaluator:
         functions.update(program_value_builtins(self))
         from .device_values import builtins as device_value_builtins
         functions.update(device_value_builtins(self))
+        from .circuit import circuit_decide
+        functions['circuit_decide'] = circuit_decide
         from .robot_values import builtins as robot_value_builtins
         functions.update(robot_value_builtins(self))
         from .computer_values import builtins as computer_value_builtins

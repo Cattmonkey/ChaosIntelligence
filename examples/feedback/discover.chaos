@@ -1,0 +1,14 @@
+// Choose one reading at a time. The simulated sensor is only called after
+// candidates have been evaluated. An integer input sets the reading budget.
+import "std/induction" as I;
+
+let known = [{input:1,expect:1},{input:2,expect:2},{input:3,expect:3}];
+let candidates = {linear:I.affine(known),magnitude:[["abs"]],limit5:[["upper",5]],limit8:[["upper",8]]};
+async fn sensor(x) { abs(x) }
+let limit = if input == null { 2 } else { input };
+let plan = await I.explore(candidates,known,[0,-1,6,9],sensor,budget=limit);
+if plan.status == "identified" {
+  let f = I.compile(plan.steps);
+  let points = [-8,-2,4,10];
+  merge(plan,{audit:{inputs:points,outputs:map(f,points),expected:map(abs,points)}})
+} else { plan }

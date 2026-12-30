@@ -1,5 +1,113 @@
 [
   {
+    "id": "synthesis-start",
+    "expect": [2,[["mul",3],["add",1],["abs"]],[8,1,10]]
+  },
+  {
+    "id": "synthesis-limit",
+    "expect": ["exhausted",2,null,[2,1]]
+  },
+  {
+    "id": "strategy-choice",
+    "expect": ["inherit","fresh","acceptance",2]
+  },
+  {
+    "id": "strategy-budget",
+    "expect": [2,4,"expand"]
+  },
+  {
+    "id": "cognition-choose",
+    "expect": ["split",true,"inherit","fresh"]
+  },
+  {
+    "id": "cognition-bind",
+    "expect": ["observe",true,42]
+  },
+  {
+    "id": "plasticity-grow",
+    "expect": ["grow",2,6.0,-4.0]
+  },
+  {
+    "id": "plasticity-compose",
+    "expect": ["compose",0,[0,1],4,-2,2]
+  },
+  {
+    "id": "plasticity-dispatch",
+    "expect": [true,3,false,null]
+  },
+  {
+    "id": "compact-routes",
+    "expect": ["compacted",[1,2],1,6,3,5,7]
+  },
+  {
+    "id": "compact-coverage",
+    "expect": ["coverage",false,0,true]
+  },
+  {
+    "id": "discover-choose",
+    "expect": ["identified",[9,-1],[6,4]]
+  },
+  {
+    "id": "discover-abstain",
+    "expect": ["ambiguous",["line","magnitude"],[],null]
+  },
+  {
+    "id": "induce-affine",
+    "expect": [[["mul",3],["add",1]],10,[-8,1,4]]
+  },
+  {
+    "id": "induce-compose",
+    "expect": ["Function",[10,8,1,10]]
+  },
+  {
+    "id": "adapt-response",
+    "expect": [false, 0.125, 0.375, "reversed"]
+  },
+  {
+    "id": "adapt-recovery",
+    "expect": ["drift", [1], 0.125, "blocked", null]
+  },
+  {
+    "id": "adapt-layers",
+    "expect": [[[3]], [[2]], [[2.5]], [-0.25]]
+  },
+  {
+    "id": "adapt-meta",
+    "expect": [0, 2.0, 2.1875]
+  },
+  {
+    "id": "world-learn",
+    "expect": [[0], [1], [4.0], 2]
+  },
+  {
+    "id": "world-select",
+    "expect": ["ready", [0], "uncertain", 2, "drift", null]
+  },
+  {
+    "id": "replay-action",
+    "expect": [[1], 2, 1, 0]
+  },
+  {
+    "id": "review-old-skill",
+    "expect": [false, [0], [1], [10, 3]]
+  },
+  {
+    "id": "route-goal",
+    "expect": [[1], [-1], null]
+  },
+  {
+    "id": "circuit-decision",
+    "expect": [2, ["drive"], null, ["drive"]]
+  },
+  {
+    "id": "circuit-slow-plan",
+    "expect": [1, [1], 1, 3]
+  },
+  {
+    "id": "circuit-selection",
+    "expect": ["child", [0.5], 3]
+  },
+  {
     "id": "bootstrap-core",
     "expect": [42, true]
   },

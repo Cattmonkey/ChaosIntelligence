@@ -1,0 +1,308 @@
+// A small, inspectable controller for choosing how to learn a function.
+// Only training scores can propose a change. Review can veto it, never
+// select another mutation. Live callbacks do not cross the data boundary.
+import "std/induction" as I;
+import "std/heredity" as H;
+import "std/memory" as M;
+
+let routes = ["fresh","inherit","observe","abstain"];
+
+fn leaf(route:String) {
+  if !contains(routes,route) { throw "Unknown learning route" } else { {route:route} }
+}
+
+fn create(route:String="fresh") -> Record {
+  {schema:1,generation:0,tree:leaf(route)}
+}
+
+fn label(name:String) {
+  if length(trim(name)) == 0 || length(name) > 64 { throw "Expected a short identifier" } else { name }
+}
+
+fn features(signals:Record) {
+  let names = sort(keys(signals));
+  if length(names) < 1 || length(names) > 4 { throw "Expected 1..4 boolean signals" } else { null };
+  for name in names {
+    label(name);
+    if type_of(signals[name]) != "Bool" { throw "Expected a boolean signal" } else { null }
+  };
+  names
+}
+
+fn validate_node(node:Record, used:List) {
+  if keys(node) == ["route"] { leaf(node.route); return [] } else { null };
+  if length(used) >= 2 || sort(keys(node)) != ["no","signal","yes"] ||
+     contains(used,label(node.signal)) { throw "Invalid decision branch" } else { null };
+  let next = append(used,node.signal);
+  [node.signal] + validate_node(node.yes,next) + validate_node(node.no,next)
+}
+
+fn checked(state:Record) {
+  if sort(keys(state)) != ["generation","schema","tree"] ||
+     type_of(state.schema) != "Int" || state.schema != 1 ||
+     type_of(state.generation) != "Int" || state.generation < 0 || state.generation > 9007199254740991 {
+    throw "Invalid controller state"
+  } else { validate_node(state.tree,[]) }
+}
+
+fn require_signals(needed, names) {
+  for name in needed {
+    if !contains(names,name) { throw "Missing decision signal" } else { null }
+  }
+}
+
+// Lower both branches once into ordinary captured functions. Only the
+// selected path executes. No identifier supplied by a user becomes source.
+fn lower(node, path) {
+  if has(node,"route") {
+    let action = node.route;
+    return fn(signals) { {route:action,path:json_copy(path)} }
+  } else { null };
+  let name = node.signal;
+  let yes = lower(node.yes,append(path,{signal:name,value:true}));
+  let no = lower(node.no,append(path,{signal:name,value:false}));
+  fn route(signals) { if signals[name] { yes(signals) } else { no(signals) } }
+  route
+}
+
+fn compile(state:Record) -> Function {
+  let needed = checked(state);
+  let decide = lower(state.tree,[]);
+  fn policy(signals:Record) {
+    require_signals(needed,features(signals));
+    decide(signals)
+  }
+  policy
+}
+
+fn plan(state:Record, signals:Record) -> Record { compile(state)(signals) }
+
+// Reuse a decision tree outside integer synthesis. The owner supplies live
+// operators. The checkpoint can select one but cannot carry any authority.
+// Abstention is terminal and never invokes user code.
+fn bind(state:Record, handlers:Record) -> Function {
+  let decide = compile(state);
+  if sort(keys(handlers)) != ["fresh","inherit","observe"] {
+    throw "Expected fresh, inherit and observe callables"
+  } else { null };
+  for handler in values(handlers) { staticmethod(handler) };
+  let actions = {fresh:handlers.fresh,inherit:handlers.inherit,observe:handlers.observe};
+  async fn dispatch(signals:Record, request) {
+    let choice = decide(signals);
+    if choice.route == "abstain" { return merge(choice,{invoked:false,output:null}) } else { null };
+    let value = actions[choice.route](process_step(request).state);
+    let output = if type_of(value) == "Task" {
+      async with task_group() as group { await group.spawn(value) }
+    } else { value };
+    merge(choice,{invoked:true,output:process_step(output).state})
+  }
+  dispatch
+}
+
+fn validate_row(row:Record, names) {
+  if sort(keys(row)) != ["id","scores","signals"] || features(row.signals) != names ||
+     sort(keys(row.scores)) != ["abstain","fresh","inherit","observe"] {
+    throw "Expected consistent episode summaries"
+  } else { null };
+  label(row.id);
+  let s = row.scores;
+  for name in routes {
+    if type_of(s[name]) != "Int" { throw "Expected integer feedback" } else { null }
+  };
+  if s.abstain != 0 || !contains([-10,0,10],s.fresh) || !contains([-10,0,10],s.inherit) ||
+     !contains([-11,-10,-1,0,9,10],s.observe) {
+    throw "Invalid episode score"
+  } else { null }
+}
+
+// Totals for every leaf action. Reuse the parent totals to obtain the
+// complementary partition for each feature. Ties use canonical route order.
+fn totals(rows) {
+  var a = 0;
+  var b = 0;
+  var c = 0;
+  for row in rows {
+    let s = row.scores;
+    a = a+s.fresh;
+    b = b+s.inherit;
+    c = c+s.observe
+  };
+  {fresh:a,inherit:b,observe:c,abstain:0}
+}
+
+fn best(scores) {
+  var action = "fresh";
+  for name in routes { if scores[name] > scores[action] { action = name } else { null } };
+  {tree:leaf(action),score:scores[action]}
+}
+
+fn prefer(current, candidate) {
+  if candidate.gain > current.gain ||
+     (candidate.gain == current.gain && candidate.gain > 0 && candidate.delta < current.delta) {
+    candidate
+  } else { current }
+}
+
+// Each subtree returns its original utility, size and best single edit.
+// Sibling edits are alternatives, never applied together in one generation.
+fn mutate(tree, rows, names, depth) {
+  let sums = totals(rows);
+  let single = best(sums);
+  if has(tree,"route") {
+    let base = sums[tree.route];
+    var winner = {tree:tree,operation:"unchanged",gain:0,delta:0};
+    if single.score > base {
+      winner = {tree:single.tree,operation:"replace",gain:single.score-base,delta:0}
+    } else { null };
+    if depth < 2 && length(rows) >= 2 {
+      for name in names {
+        let positive = filter(fn(r) { r.signals[name] },rows);
+        if length(positive) > 0 && length(positive) < length(rows) {
+          let part = totals(positive);
+          let a = best(part);
+          let b = best({fresh:sums.fresh-part.fresh,inherit:sums.inherit-part.inherit,
+                        observe:sums.observe-part.observe,abstain:0});
+          let branch = {signal:name,yes:a.tree,no:b.tree};
+          winner = prefer(winner,{tree:branch,operation:"split",gain:a.score+b.score-base,delta:1})
+        } else { null }
+      }
+    } else { null };
+    return {base:base,size:0,edit:winner}
+  } else { null };
+  let key = tree.signal;
+  let rest = filter(fn(name) { name != key },names);
+  let left = mutate(tree.yes,filter(fn(r) { r.signals[key] },rows),rest,depth+1);
+  let right = mutate(tree.no,filter(fn(r) { !r.signals[key] },rows),rest,depth+1);
+  let base = left.base+right.base;
+  let size = 1+left.size+right.size;
+  let a = set(left.edit,"tree",set(tree,"yes",left.edit.tree));
+  let b = set(right.edit,"tree",set(tree,"no",right.edit.tree));
+  let prune = {tree:single.tree,operation:"prune",gain:single.score-base,delta:-size};
+  {base:base,size:size,edit:prefer(prefer(a,b),prune)}
+}
+
+fn score(request) {
+  let route = lower(request.policy.tree,[]);
+  map(fn(row) { row.scores[route(row.signals).route] },request.cases)
+}
+
+async fn evolve(state:Record, training:List, review:List) -> Record {
+  if length(training) < 2 || length(training) > 8 || length(review) < 1 || length(review) > 6 {
+    throw "Expected 2..8 training and 1..6 review episodes"
+  } else { null };
+  let current = process_step(state).state;
+  let names = features(training[0].signals);
+  require_signals(checked(current),names);
+  var ids = [];
+  for row in training+review {
+    validate_row(row,names);
+    if contains(ids,row.id) { throw "Episode IDs must be disjoint" } else { ids = append(ids,row.id) }
+  };
+  let fit = mutate(current.tree,training,names,0);
+  let edit = fit.edit;
+  let candidate = if edit.gain == 0 { current } else {
+    if current.generation == 9007199254740991 { throw "Generation exhausted" } else { null };
+    {schema:1,generation:current.generation+1,tree:edit.tree}
+  };
+  let audit = await H.review(current,candidate,review,score);
+  merge(audit,{candidate:candidate,operation:edit.operation,trainingBefore:fit.base,
+               trainingAfter:fit.base+edit.gain})
+}
+
+async fn revise(key:String, expected:Int, training:List, review:List) -> Record {
+  if expected < 0 || expected >= 9007199254740991 { throw "Invalid revision" } else { null };
+  let cell = M.read(key);
+  if cell.revision != expected { return {status:"conflict",revision:cell.revision} } else { null };
+  let state = if cell.exists { cell.value } else { create() };
+  let result = await evolve(state,training,review);
+  if !result.accepted { return merge(result,{status:"retained",revision:expected}) } else { null };
+  let saved = M.compare_exchange(key,expected,result.state);
+  if !saved.swapped { {status:"conflict",revision:saved.revision} }
+  else { merge(result,{status:"stored",revision:saved.revision}) }
+}
+
+// The inner learner. Search does not receive holdout cases. Once selected,
+// a single program is tested without trying a second route on rejection.
+fn limits(budget:Int) {
+  if budget < 2 || budget > 8 { throw "Expected a shared candidate budget of 2..8" } else { null };
+  let n = floordiv(budget,2);
+  {fresh:budget-n,inherit:n}
+}
+
+fn proposal(train, library, budget) {
+  let r = I.synthesize(train,library,budget=budget);
+  {steps:r.steps,tried:r.tried,status:r.status,queries:0,history:[]}
+}
+
+fn abstain(tried) { {steps:null,tried:tried,status:"abstained",queries:0,history:[]} }
+
+// Deterministic synthesis stops at its first match. A shorter budget can
+// only hide that match. This lets offline comparisons share both searches.
+async fn distinguish(train, pool, observe, a, b, cap) {
+  let tried = min([a.tried,cap.fresh])+min([b.tried,cap.inherit]);
+  if a.steps == null || b.steps == null || a.tried > cap.fresh || b.tried > cap.inherit {
+    return abstain(tried)
+  } else { null };
+  if a.steps == b.steps { return set(a,"tried",tried) } else { null };
+  if observe == null || length(pool) == 0 { return abstain(tried) } else { null };
+  let choice = await I.explore({fresh:a.steps,inherit:b.steps},train,pool,observe,budget=1);
+  {steps:choice.steps,tried:tried,queries:length(choice.history),history:choice.history,
+   status:if choice.steps == null { "abstained" } else { "matched" }}
+}
+
+async fn judge(task, draft) {
+  if draft.steps == null { return draft.status } else { null };
+  let proof = await program_probe(I.program(draft.steps),task.train+task.holdout);
+  if proof.passed { "passed" } else { "rejected" }
+}
+
+async fn run(state:Record, signals:Record, task:Record, library:Record, pool:List, observe, *, budget:Int=4) -> Record {
+  let decision = plan(state,signals);
+  let cap = limits(budget);
+  let job = I.validate(task,library,pool);
+  let train = job.task.train;
+  let mode = decision.route;
+  let draft = if mode == "abstain" { abstain(0) }
+              else if mode == "observe" {
+                let a = proposal(train,{},cap.fresh);
+                let b = proposal(train,job.library,cap.inherit);
+                await distinguish(train,job.pool,observe,a,b,cap)
+              } else { proposal(train,if mode == "inherit" { job.library } else { {} },budget) };
+  let outcome = await judge(job.task,draft);
+  merge(decision,{outcome:outcome,steps:if outcome == "passed" { draft.steps } else { null },
+                  tried:draft.tried,queries:draft.queries,history:draft.history})
+}
+
+fn utility(outcome) {
+  if outcome == "passed" { 10 } else if outcome == "rejected" { -10 } else { 0 }
+}
+
+// Only recorded observations are allowed for counterfactual comparisons.
+// All routes choose before any acceptance results become available.
+// The observed finalist, if any, is one of the two frozen programs.
+async fn episode(id:String, signals:Record, task:Record, library:Record, readings:List, *, budget:Int=4) -> Record {
+  label(id);
+  features(signals);
+  let cap = limits(budget);
+  if length(readings) > 12 { throw "Too many observations" } else { null };
+  var pool = [];
+  var recorded = {};
+  for row in readings {
+    if sort(keys(row)) != ["expect","input"] || type_of(row.expect) != "Int" ||
+       abs(row.expect) > 1000000000 { throw "Invalid recorded observation" } else { null };
+    pool = append(pool,row.input);
+    recorded = set(recorded,str(row.input),row.expect)
+  };
+  let job = I.validate(task,library,pool);
+  let train = job.task.train;
+  let a = proposal(train,{},budget);
+  let b = proposal(train,job.library,budget);
+  fn read(x) { recorded[str(x)] }
+  let c = await distinguish(train,job.pool,read,a,b,cap);
+  let first = utility(await judge(job.task,a));
+  let second = if b.steps == a.steps { first } else { utility(await judge(job.task,b)) };
+  let third = if c.steps == null { 0 } else if c.steps == a.steps { first } else { second };
+  {id:id,signals:json_copy(signals),scores:{fresh:first,inherit:second,observe:third-c.queries,abstain:0}}
+}
+
+export {create,plan,compile,bind,evolve,revise,run,episode};

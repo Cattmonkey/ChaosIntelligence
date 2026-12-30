@@ -5,8 +5,11 @@
 | 允许变化的内容 | 程序怎样决定 | 如何验证 |
 | --- | --- | --- |
 | 下一步的状态 | `F.run` 或 `F.frames` 把一轮的返回值传给下一轮 | [停下来再续跑](../examples/feedback-machine.chaos)，检查和连续执行是否相同 |
+| 动作的价值与控制参数 | 先核对实际执行的动作，再更新价值网络或筛选参数 | [仿生控制与动作归因实验](CIRCUITS.md) |
 | 网络的权重 | 训练函数返回一份候选模型，程序选择保留哪一份 | [查看五轮验证结果](#查看五轮验证结果)，找出三次被拒绝的更新 |
+| 神经模块与任务的连接 | `P.learn` 先试已有模块和两两组合，再决定是否增添网络 | [神经可塑性与模块生长](PLASTICITY.md) |
 | 函数或宏的源码 | `F.refine` 比较候选，通过测试后再决定是否采用 | [改进宏](#在编程时改进宏)，同时检查计算结果和工具调用次数 |
+| 项目中可调用的函数库 | `I.learn` 验证组合并提交，`I.recall` 回放后恢复函数 | [函数归纳与复用](INDUCTION.md) |
 
 例如，`amplify!(read())` 应把读数乘三，又要求传感器只读一次。把 `read()` 写三遍，计算结果可能正确，读取次数却已改变。把这两条要求都写进测试，才能区分两个实现。
 
@@ -30,6 +33,7 @@
 | 暂停和续跑是否改变结果 | [两计数器机](../examples/feedback-machine.chaos) 和 [指令解释器](../examples/counter-machine.chaos) | 直接执行与续跑都在第 5 步停机并得到 42，另一张表用完预算仍未停机 |
 | 测量能否驱动下一条指令 | [Bell 电路](../examples/feedback/bell.chaos) | 两个分支各约 0.5，按首位纠正后第二位为零的概率约为 1，同时输出 OpenQASM 3 |
 | 旧输入多久会消退 | [非线性储备池](../examples/feedback/reservoir.chaos) | 八步内两条状态轨迹的最大分量差从 0.5 降到约 0.00251 |
+| 多练一次新任务，还是回放一次旧任务 | [等预算实验](../examples/feedback/retention.chaos) · [复现实测与分析](CONTINUAL_LEARNING.md) | 两组各做三次更新，分别检查旧任务退步和新任务误差 |
 | 可以只训练读出层吗 | [训练与留出](../examples/feedback/online-readout.chaos) 和 [流式读出库](../examples/feedback/readout.chaos) | 训练 10 步，冻结权重后在不同初值上预测 6 步，留出均方误差约为 0.00000552 |
 
 ## 反馈是一个函数
@@ -139,8 +143,11 @@ let next = N.train(model, [1], 1, 0.5);
 | --- | --- |
 | `N.dense(weights, bias, activation="linear")` | 每行权重对应一个输出单元。激活支持 linear、softsign、relu。ReLU 在零处导数取零。 |
 | `N.predict(model, x)` | 模型为非空层列表，层宽逐层匹配，末层输出一个数。 |
+| `N.batch(model, inputs)` | 对 1 至 16 个等宽输入向量做批量预测，按输入顺序返回标量列表。模型结构只检查一次，每个输入仍单独检查。不更新参数。 |
 | `N.gradients(model, x, target)` | 反向传播，返回预测、半平方误差、每层的权重与偏置梯度和输入梯度。 |
-| `N.train(model, x, target, rate)` | 正学习率，单样本梯度下降，返回新模型及更新前的预测和损失。 |
+| `N.train(model, x, target, rate, plasticity=null)` | 单样本梯度下降，返回新模型和更新前的预测与损失。可选命名参数 `plasticity` 为每层学习率乘数，0 冻结参数，1 使用完整学习率。 |
+| `N.adapt(model, samples, rate=…, plasticity=null)` | 按顺序用一个任务的监督样本更新网络并返回新层列表。 |
+| `N.reptile(model, tasks, rate=…, step=…, plasticity=null)` | 各任务从同一个初值出发，等权合成参数变化，返回共享初值候选和步数记录。参见[跨智能体学习](ADAPTATION.md)。 |
 
 模型是数值记录。可将 `next.model` 作为 `process_step` 的下一状态，保存模型和已读位置，恢复时用 `F.run` 的 `offset` 接续数据。状态仍受 Process 大小限制。此实现适合小型可复核网络。
 

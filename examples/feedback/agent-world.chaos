@@ -1,0 +1,34 @@
+// Two concurrent candidate functions, one scoring rule. The optional model
+// sees the goal and allowed moves only. It cannot execute its own suggestion.
+import "std/dynamics" as D;
+import "std/neural" as N;
+import "std/world" as W;
+
+fn enabled(options) -> Bool {
+  if options == null { false }
+  else if type_of(options) == "Record" && keys(options) == ["useModel"] { options.useModel }
+  else { throw "Expected null or a single useModel boolean" }
+}
+let online = enabled(input);
+let target = 2;
+agent navigator {
+  provider:"model", role:"planner", route:"world-navigator", tools:[], maxSteps:1,
+  prompt:"为一维小车选择两步动作以接近目标。每步移动量等于动作值。仅输出由两个单元素数组组成的 JSON 数组，每步从 moves 选择。"
+}
+async fn direct(brief) {
+  if !online { return [[1],[1]] } else { null };
+  let text = navigator({start:brief.state,target:target,moves:brief.nextActions});
+  if type_of(text) != "String" || length(text) > 128 { throw "Expected a short JSON path" } else { null };
+  let actions = parse_json(text);
+  if type_of(actions) != "List" || !all(fn(a) { contains(brief.nextActions,a) },actions) {
+    throw "Expected permitted moves"
+  } else { actions }
+}
+fn cautious(brief) { [[0],[1]] }
+fn cost(path) { abs(target-path.states[1][0]) }
+let t = {id:["demo",0,1], state:[-1], executed:[1], reward:0, nextState:[0],
+         terminal:false, nextActions:[[-1],[0],[1]]};
+let m = D.create(1,1,models=[[N.dense([[0,1]],[0])]]);
+let plan = await W.propose([m],t,[cautious,direct],2,cost,maxError=0,maxSpread=0);
+{useModel:online, status:plan.status, scores:[row.score for row in plan.trials],
+ chosen:plan.index, firstAction:plan.action}

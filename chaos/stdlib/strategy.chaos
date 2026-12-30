@@ -1,0 +1,96 @@
+// A short history per context. Nothing here can observe a task, a recipe,
+// a test input or an expected answer. Only the executed mode gets feedback.
+fn create(limit:Int=4) -> Record {
+  if limit < 1 || limit > 12 { throw "Expected a candidate limit of 1..12" } else { null };
+  {schema:1,turn:0,limit:limit,history:[]}
+}
+
+fn observation(row:Record, limit:Int) {
+  if sort(keys(row)) != ["budget","mode","outcome","tried"] ||
+     !contains(["fresh","inherit"],row.mode) ||
+     !contains(["passed","rejected","unresolved","exhausted"],row.outcome) ||
+     type_of(row.budget) != "Int" || type_of(row.tried) != "Int" ||
+     row.budget < 1 || row.budget > limit || row.tried < 1 || row.tried > row.budget ||
+     (row.outcome == "exhausted" && row.tried != row.budget) {
+    throw "Invalid search observation"
+  } else { row }
+}
+
+fn checked(policy:Record) {
+  if sort(keys(policy)) != ["history","limit","schema","turn"] ||
+     type_of(policy.schema) != "Int" || policy.schema != 1 ||
+     type_of(policy.turn) != "Int" || policy.turn < 0 || policy.turn >= 9007199254740991 ||
+     type_of(policy.limit) != "Int" || policy.limit < 1 || policy.limit > 12 ||
+     type_of(policy.history) != "List" || length(policy.history) != min([6,policy.turn]) {
+    throw "Invalid search strategy"
+  } else { null };
+  for row in policy.history { observation(row,policy.limit) };
+  policy
+}
+
+// Rank recent acceptance first. Compare cost per trial only as a tie-break.
+// Each mode keeps its own working budget. An exhausted short trial means
+// insufficient evidence, so the next allocation can grow again.
+fn stats(history:List, mode:String, limit:Int) {
+  var count = 0;
+  var passed = 0;
+  var cost = 0;
+  var budget = limit;
+  for item in history {
+    if item.mode == mode {
+      count = count+1;
+      cost = cost+item.tried;
+      if item.outcome == "passed" {
+        passed = passed+1;
+        budget = min([limit,item.tried+1])
+      } else { budget = limit }
+    } else { null }
+  };
+  {count:count,passed:passed,cost:cost,budget:budget}
+}
+
+fn decide(p:Record, available:Bool) {
+  let fresh = stats(p.history,"fresh",p.limit);
+  let inherit = stats(p.history,"inherit",p.limit);
+  let last = if p.turn == 0 { null } else { p.history[length(p.history)-1] };
+  fn choose(mode, reason) {
+    let budget = if mode == "fresh" { fresh.budget } else { inherit.budget };
+    {mode:mode,budget:budget,reason:reason,turn:p.turn+1,fresh:fresh,inherit:inherit}
+  }
+  if !available { return choose("fresh","empty") } else { null };
+  if last != null && last.outcome == "exhausted" && last.budget < p.limit {
+    return choose(last.mode,"expand")
+  } else { null };
+  if inherit.count == 0 { return choose("inherit","sample") } else { null };
+  if fresh.count == 0 { return choose("fresh","sample") } else { null };
+  // A wrong prediction is stronger evidence of drift than an exhausted
+  // small budget. Change only the next task, never retry a held-out case.
+  if last.outcome == "rejected" {
+    return choose(if last.mode == "fresh" { "inherit" } else { "fresh" },"switch")
+  } else { null };
+  let success = inherit.passed*fresh.count - fresh.passed*inherit.count;
+  if success != 0 { return choose(if success > 0 { "inherit" } else { "fresh" },"acceptance") } else { null };
+  let cost = inherit.cost*fresh.count - fresh.cost*inherit.count;
+  if cost != 0 { return choose(if cost < 0 { "inherit" } else { "fresh" },"cost") } else { null };
+  choose("fresh","tie")
+}
+
+fn plan(policy:Record, available:Bool) -> Record {
+  decide(checked(policy),available)
+}
+
+// Bind the observation to a frozen plan. The caller cannot accidentally
+// credit one mode with results from the other, or change the spent budget.
+fn begin(policy:Record, available:Bool) -> Record {
+  let state = checked(json_copy(policy));
+  let choice = decide(state,available);
+  let history = state.history;
+  fn finish(tried:Int, outcome:String) {
+    let row = observation({mode:choice.mode,budget:choice.budget,tried:tried,outcome:outcome},state.limit);
+    {schema:1,turn:choice.turn,limit:state.limit,
+     history:append(if length(history) == 6 { drop(1,history) } else { history },row)}
+  }
+  {plan:json_copy(choice),finish:finish}
+}
+
+export {create,plan,begin};

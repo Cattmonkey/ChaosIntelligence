@@ -247,7 +247,8 @@ class IDEAgentService:
                 from .documentation import Documentation
                 topic=value['topic']
                 if topic not in LANGUAGE_REFERENCE_TOPICS:raise ValueError('Unknown language documentation topic')
-                page=Documentation().page(topic)
+                # The assistant needs the registered Markdown, not a full HTML site.
+                page = Documentation().source(topic)
                 return {'topic':topic,'version':page['version'],'markdown':page['markdown']}
             if name == 'draft.list': return {'files': sorted(files), 'entry': entry[0]}
             if name == 'draft.validate': return validate()

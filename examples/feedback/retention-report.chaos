@@ -1,0 +1,48 @@
+// Render the measured sweep. Nothing in this report triggers another training run.
+fn short(v) { round(v * 1000) / 1000 }
+fn delta(r, name) { short(r.withReplay[name] - r.recentOnly[name]) }
+fn card(label, metric, note) {
+  ui_node("Metric", [label, str(input.replayWins[metric]) + " / " + str(input.runs), note])
+}
+fn summary(name, row) {
+  [name, short(row.oldError), short(row.newError), short(row.meanError), short(row.newHeavyError)]
+}
+let a = input.averages;
+let head = "智能体该复习，还是继续学？";
+let notes = [
+  ui_node("Text", ["每组从同一个 A → B 检查点出发。第三步重复训练 B，或回放一次 A。比较从未用于更新的六个状态，误差越低越好。"]),
+  ui_node("BarChart", ["旧任务和新任务的平均绝对误差",
+    ["旧 · 继续 B", "旧 · 回放 A", "新 · 继续 B", "新 · 回放 A"],
+    [short(a.recentOnly.oldError), short(a.withReplay.oldError),
+     short(a.recentOnly.newError), short(a.withReplay.newError)]]),
+  ui_node("Table", [["训练次序", "旧任务 A", "新任务 B", "等权", "新任务占 80%"],
+    [summary("A → B → B", a.recentOnly), summary("A → B → A", a.withReplay)]]),
+  ui_node("Text", ["等权与偏重新任务的评价使用同一批预测。改变评价权重不会重新训练网络。"])
+];
+let details = [
+  ui_node("Text", ["各列为回放 A 减去继续 B 的误差。负数表示回放有益，正数表示回放有代价。点击列名排序，查找排序反转的初值。"]),
+  ui_node("Table", [["初始权重", "旧任务 Δ", "新任务 Δ", "等权 Δ", "新任务占 80% Δ"],
+    map(fn(r) { [r.slope, delta(r,"oldError"), delta(r,"newError"),
+                 delta(r,"meanError"), delta(r,"newHeavyError")] }, input.rows)])
+];
+let method = [
+  ui_node("Card", ["如何测量遗忘", [
+    ui_node("Text", ["旧任务最终误差减去刚学完 A 的误差。正数表示退步，负数表示改善。下表同时给出只学 B 的参考，它少做一步更新。"]),
+    ui_node("Table", [["训练次序", "旧任务误差", "新任务误差", "旧任务遗忘"],
+      [["A", short(a.afterA.oldError),short(a.afterA.newError),0],
+       ["A → B → B",short(a.recentOnly.oldError),short(a.recentOnly.newError),short(a.recentOnly.oldError - a.afterA.oldError)],
+       ["A → B → A",short(a.withReplay.oldError),short(a.withReplay.newError),short(a.withReplay.oldError - a.afterA.oldError)],
+       ["B → B",short(a.onlyB.oldError),short(a.onlyB.newError),null]]])
+  ]]),
+  ui_node("Text", ["单个 ReLU 隐藏单元。固定动作 +1，正目标奖励 +1，负目标奖励 −1。训练用 ±1，测试用 ±0.25、±0.5 和 ±0.75。固定初值扫描只用于解释机制，不能据此推算真实机器人的成功率。"])
+];
+ui_artifact("report", head, ui_node("Stack", [[
+  ui_node("Heading", [head,1]),
+  ui_node("Text", ["CHAOS   /   持续学习实验     ·     同等更新次数下，回放方案胜出的初值组数"]),
+  ui_node("Stack", [[card("旧任务", "oldError", "旧任务误差更低"),
+                     card("新任务", "newError", "新任务误差更低"),
+                     card("同等重要", "meanError", "新旧任务各占一半"),
+                     card("偏重新任务", "newHeavyError", "新任务权重为旧任务的四倍")], "row","large"]),
+  ui_node("Tabs", [[ui_node("Tab", ["对照结果", notes]), ui_node("Tab", ["逐组比较", details]),
+                     ui_node("Tab", ["基线与方法", method])]])
+]]))

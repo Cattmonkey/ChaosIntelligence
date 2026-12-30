@@ -1,0 +1,456 @@
+// A persistent bank of scalar networks. A route names one frozen function
+// or a signed pair. Learning appends a module only when recombination fails.
+import "std/neural" as N;
+import "std/memory" as M;
+
+fn label(name:String) {
+  if length(trim(name)) < 1 || length(name) > 64 { throw "Invalid task name" } else { name }
+}
+
+fn shape(model:List) {
+  if length(model) < 1 || length(model) > 3 { throw "Expected 1..3 dense layers" } else { null };
+  var widths = [];
+  var previous = null;
+  for raw in model {
+    if sort(keys(raw)) != ["activation","bias","weights"] ||
+       length(raw.weights) < 1 || length(raw.weights) > 4 {
+      throw "Invalid module layer"
+    } else { null };
+    let layer = N.dense(raw.weights,raw.bias,raw.activation);
+    let inputs = length(layer.weights[0]);
+    if inputs > 4 || (previous != null && inputs != previous) { throw "Invalid module width" } else { null };
+    previous = length(layer.bias);
+    widths = append(widths,[inputs,previous,layer.activation])
+  };
+  if previous != 1 { throw "Expected scalar output" } else { widths }
+}
+
+fn indices(route:Record, size:Int) {
+  if sort(keys(route)) != ["left","right","sign"] ||
+     type_of(route.left) != "Int" || route.left < 0 || route.left >= size ||
+     type_of(route.sign) != "Int" || !contains([-1,1],route.sign) {
+    throw "Invalid neural route"
+  } else { null };
+  if route.right == null {
+    if route.sign != 1 { throw "Invalid single route" } else { [route.left] }
+  } else {
+    if type_of(route.right) != "Int" || route.right < 0 || route.right >= size ||
+       route.right == route.left { throw "Expected two distinct module indices" }
+    else { [route.left,route.right] }
+  }
+}
+
+fn checked(state:Record) {
+  if sort(keys(state)) != ["capacity","generation","modules","routes","schema","seed"] ||
+     type_of(state.schema) != "Int" || state.schema != 1 ||
+     type_of(state.capacity) != "Int" || state.capacity < 1 || state.capacity > 4 ||
+     type_of(state.modules) != "List" || length(state.modules) > state.capacity ||
+     type_of(state.routes) != "Record" || type_of(state.generation) != "Int" ||
+     state.generation != length(keys(state.routes)) || state.generation > 8 {
+    throw "Invalid plasticity state"
+  } else { null };
+  let dims = shape(state.seed);
+  let n = length(state.modules);
+  for model in state.modules {
+    if shape(model) != dims { throw "Incompatible module architecture" } else { null }
+  };
+  var linked = [];
+  for name in keys(state.routes) {
+    let route = state.routes[label(name)];
+    linked = linked + indices(route,n)
+  };
+  for i in range(n) {
+    if !contains(linked,i) { throw "Unreachable neural module" } else { null }
+  };
+  dims[0][0]
+}
+
+fn create(seed:List, capacity:Int=3) -> Record {
+  let state = process_step({schema:1,generation:0,capacity:capacity,seed:seed,modules:[],routes:{}}).state;
+  checked(state);
+  state
+}
+
+fn connect(left, right=null, sign=1) { {left:left,right:right,sign:sign} }
+
+fn pairs(a,b) { [connect(a,b),connect(a,b,-1),connect(b,a,-1)] }
+
+fn output(models, route, x) {
+  let a = N.predict(models[route.left],x);
+  if route.right == null { a } else { a + route.sign*N.predict(models[route.right],x) }
+}
+
+// Captures are private data, never serialized callbacks. A closure compiled
+// from an old state stays usable after later generations are committed.
+fn compile(state:Record, name:String) -> Function {
+  let frozen = process_step(state).state;
+  checked(frozen);
+  let route = frozen.routes[label(name)];
+  fn run(x:List) { output(frozen.modules,route,x) }
+  run
+}
+
+// Multicast one input. Only the union of requested routes runs, once per
+// module, and the cache is local to this invocation.
+fn readout(state:Record, names:List) -> Function {
+  let frozen = process_step(state).state;
+  checked(frozen);
+  if length(names) < 1 || length(names) > 8 { throw "Expected 1..8 tasks" } else { null };
+  var selected = {};
+  var used = [];
+  for name in names {
+    if has(selected,name) { throw "Duplicate output" } else { null };
+    let route = frozen.routes[label(name)];
+    selected = set(selected,name,route);
+    for i in indices(route,length(frozen.modules)) {
+      if !contains(used,i) { used = append(used,i) } else { null }
+    }
+  };
+  let active = sort(used);
+  fn run(x:List) {
+    var values = {};
+    for i in active { values = set(values,str(i),N.predict(frozen.modules[i],x)) };
+    var outputs = {};
+    for name in keys(selected) {
+      let route = selected[name];
+      let a = values[str(route.left)];
+      let y = if route.right == null { a } else { a + route.sign*values[str(route.right)] };
+      outputs = set(outputs,name,y)
+    };
+    {outputs:outputs,active:active}
+  }
+  run
+}
+
+fn numeric(v) { contains(["Int","Number"],type_of(v)) }
+
+// Structural equality distinguishes Int and Number. Canonicalize only
+// integral floats so that [1,0] and [1.0,-0.0] cannot cross the split.
+// Never round an arbitrary-precision integer through a float.
+fn coordinate(v) {
+  if type_of(v) == "Int" { return v } else { null };
+  let k = floor(v);
+  if v <= k { k } else { v }
+}
+
+fn validate(task:Record, width:Int) {
+  if sort(keys(task)) != ["holdout","name","train"] || type_of(task.train) != "List" ||
+     type_of(task.holdout) != "List" || length(task.train) < 2 || length(task.train) > 8 ||
+     length(task.holdout) < 1 || length(task.holdout) > 6 {
+    throw "Expected a task with 2..8 training and 1..6 holdout samples"
+  } else { null };
+  label(task.name);
+  var seen = [];
+  for sample in task.train+task.holdout {
+    if sort(keys(sample)) != ["x","y"] || type_of(sample.x) != "List" ||
+       length(sample.x) != width || !all(numeric,sample.x) || !numeric(sample.y) {
+      throw "Expected numeric samples of the model width"
+    } else { null };
+    let point = map(coordinate,sample.x);
+    if contains(seen,point) { throw "Expected distinct inputs across training and holdout" }
+    else { seen = append(seen,point) }
+  }
+}
+
+// Rank only the training residuals. A cheap admissible single always
+// takes precedence over a pair. Ties keep the first in module order.
+fn measure(route, residual) {
+  {route:route,residual:residual,loss:sum([v*v for v in residual]),error:max(map(abs,residual))}
+}
+
+// Most combinations can be ruled out by one example. Use exactly the
+// deployed ordering of operations so rounding cannot change eligibility.
+fn comparePair(route, cache, targets, tolerance, best) {
+  let a = cache[route.left];
+  let b = cache[route.right];
+  var peak = 0;
+  var loss = 0;
+  for j in range(length(targets)) {
+    let err = abs(targets[j]-(a[j]+route.sign*b[j]));
+    if err > tolerance { return best } else { null };
+    if err > peak { peak = err } else { null };
+    loss = loss+err*err
+  };
+  if best == null || loss < best.loss { {route:route,error:peak,loss:loss} } else { best }
+}
+
+fn search(models, train, tolerance) {
+  let targets = [s.y for s in train];
+  let inputs = [s.x for s in train];
+  let base = measure(null,targets);
+  var anchor = base;
+  var single = null;
+  var cache = [];
+  var checkedCount = 0;
+  for i in range(length(models)) {
+    let ys = N.batch(models[i],inputs);
+    cache = append(cache,ys);
+    let score = measure(connect(i),[p[0]-p[1] for p in zip(targets,ys)]);
+    checkedCount = checkedCount+1;
+    if score.loss < anchor.loss { anchor = set(score,"predictions",ys) } else { null };
+    if score.error <= tolerance && (single == null || score.loss < single.loss) {
+      single = score
+    } else { null }
+  };
+  if single != null { return {matchRow:single,anchor:anchor,tried:checkedCount} } else { null };
+  var pair = null;
+  for a in range(length(models)) {
+    for b in range(a+1,length(models)) {
+      for route in pairs(a,b) {
+        pair = comparePair(route,cache,targets,tolerance,pair);
+        checkedCount = checkedCount+1
+      }
+    }
+  };
+  {matchRow:pair,anchor:anchor,tried:checkedCount}
+}
+
+fn propose(state, train, rate, tolerance, budget, plasticity) {
+  let bank = state.modules;
+  let n = length(bank);
+  let scan = search(bank,train,tolerance);
+  let found = scan.matchRow;
+  let anchor = scan.anchor;
+  if found != null {
+    return {operation:if found.route.right == null { "reuse" } else { "compose" },
+            modules:bank,route:found.route,updates:0,tried:scan.tried,trainError:found.error}
+  } else { null };
+  if n == state.capacity || length(train) > budget {
+    return {operation:if n == state.capacity { "capacity" } else { "budget" },
+            modules:bank,route:null,updates:0,tried:scan.tried,trainError:null}
+  } else { null };
+  let samples = [{x:p[0].x,y:p[1]} for p in zip(train,anchor.residual)];
+  let model = N.adapt(state.seed,samples,rate=rate,plasticity=plasticity);
+  let models = append(bank,model);
+  let route = if anchor.route == null { connect(n) } else { connect(anchor.route.left,n) };
+  // Reuse the anchor predictions, but add the correction before subtracting
+  // the target, exactly as the deployed route will do in floating point.
+  let ys = N.batch(model,[s.x for s in train]);
+  let predictions = if anchor.route == null { ys } else {
+    [p[0]+p[1] for p in zip(anchor.predictions,ys)]
+  };
+  let err = max([abs(p[0].y-p[1]) for p in zip(train,predictions)]);
+  {operation:if anchor.route == null { "grow" } else { "residual" },
+   modules:models,route:route,updates:length(train),tried:scan.tried,trainError:err}
+}
+
+// Only one candidate reaches the holdout. There is no training on rejection
+// and no second chance to choose a route using acceptance labels.
+async fn learn(state:Record, task:Record, *, rate:Number=0.5, tolerance:Number=0, budget:Int=8, plasticity=null) -> Record {
+  let prior = process_step(state).state;
+  let job = process_step(task).state;
+  validate(job,checked(prior));
+  if has(prior.routes,job.name) { throw "Task already registered" } else { null };
+  if prior.generation >= 8 { throw "Task limit reached" } else { null };
+  if rate <= 0 || tolerance < 0 || budget < 0 || budget > 8 {
+    throw "Expected a positive rate, nonnegative tolerance and 0..8 updates"
+  } else { null };
+  if plasticity != null && (type_of(plasticity) != "List" || length(plasticity) != length(prior.seed) ||
+     any(fn(k) { !numeric(k) || k < 0 || k > 1 },plasticity)) {
+    throw "Expected one plasticity multiplier in [0,1] per layer"
+  } else { null };
+  let draft = propose(prior,job.train,rate,tolerance,budget,plasticity);
+  let ready = draft.route != null && draft.trainError <= tolerance;
+  let errors = if ready {
+    [abs(s.y-output(draft.modules,draft.route,s.x)) for s in job.holdout]
+  } else { [] };
+  let accepted = ready && max(errors) <= tolerance;
+  let next = if accepted {
+    merge(prior,{generation:prior.generation+1,modules:draft.modules,
+                 routes:set(prior.routes,job.name,draft.route)})
+  } else { prior };
+  let reason = if draft.route == null { draft.operation } else if !ready { "training" }
+               else if !accepted { "holdout" } else { "accepted" };
+  process_step({state:next,accepted:accepted,reason:reason,operation:draft.operation,
+                route:draft.route,updates:draft.updates,tried:draft.tried,
+                trainError:draft.trainError,errors:errors}).state
+}
+
+// A column contains a module's outputs for one whole split. Apply exactly
+// the same arithmetic as readout, including the types of individual results.
+fn projectRoute(columns, route) {
+  let a = columns[route.left];
+  if route.right == null { a } else {
+    [p[0]+route.sign*p[1] for p in zip(a,columns[route.right])]
+  }
+}
+
+// Each task can choose its cheapest matching route independently once
+// the shared subset is fixed. Singles precede pairs in the candidate list.
+fn cover(options, kept) {
+  var routes = {};
+  var links = 0;
+  for name in keys(options) {
+    var chosen = null;
+    for r in options[name] {
+      if contains(kept,r.left) && (r.right == null || contains(kept,r.right)) {
+        chosen = r;
+        break
+      } else { null }
+    };
+    if chosen == null { return null } else { null };
+    routes = set(routes,name,chosen);
+    links = links + if chosen.right == null { 1 } else { 2 }
+  };
+  {kept:kept,routes:routes,links:links}
+}
+
+fn discover(bank, probes) {
+  let n = length(bank.modules);
+  let columns = [N.batch(m,probes) for m in bank.modules];
+  var routes = [connect(i) for i in range(n)];
+  var subsets = [[]];
+  for i in range(n) {
+    subsets = subsets + [append(s,i) for s in subsets];
+    for j in range(i+1,n) { routes = routes + pairs(i,j) }
+  };
+  let choices = [{route:r,values:projectRoute(columns,r)} for r in routes];
+  var options = {};
+  for name in keys(bank.routes) {
+    let wanted = projectRoute(columns,bank.routes[name]);
+    options = set(options,name,[c.route for c in choices if c.values == wanted])
+  };
+  // At most 14 nonempty proper subsets. Stable ties follow ascending
+  // subset mask, with the oldest module at the least significant bit.
+  var best = null;
+  for s in subsets {
+    if length(s) > 0 && length(s) < n && (best == null || length(s) <= length(best.kept)) {
+      let fit = cover(options,s);
+      if fit != null && (best == null || length(s) < length(best.kept) || fit.links < best.links) {
+        best = fit
+      } else { null }
+    } else { null }
+  };
+  best
+}
+
+fn reindex(plan) {
+  var index = {};
+  for i in range(length(plan.kept)) { index = set(index,str(plan.kept[i]),i) };
+  var routes = {};
+  for name in keys(plan.routes) {
+    let r = plan.routes[name];
+    let right = if r.right == null { null } else { index[str(r.right)] };
+    routes = set(routes,name,connect(index[str(r.left)],right,r.sign))
+  };
+  routes
+}
+
+// Independent points may still lie on one line or plane. Normalize each
+// coordinate before subtracting the origin. Complete pivoting keeps small
+// roundoff in a nearly dependent direction from becoming a large pivot.
+fn spans(points,width) {
+  if length(points) <= width { return false } else { null };
+  var columns = [];
+  for j in range(width) {
+    let scale = max([abs(x[j]) for x in points]);
+    if scale <= 0 { return false } else { null };
+    let origin = points[0][j]/scale;
+    columns = append(columns,[x[j]/scale-origin for x in points[1:]])
+  };
+  while length(columns) > 0 {
+    let rows = range(length(columns[0]));
+    var peak = 0;
+    var col = 0;
+    var row = 0;
+    for j in range(length(columns)) {
+      let v = columns[j];
+      for i in rows {
+        if abs(v[i]) > peak {
+          peak = abs(v[i]);
+          col = j;
+          row = i
+        } else { null }
+      }
+    };
+    if peak <= 0.0000000001 { return false } else { null };
+    if length(columns) == 1 { return true } else { null };
+    let pivot = columns[col];
+    var rest = [];
+    for j in range(length(columns)) {
+      if j != col {
+        let v = columns[j];
+        let ratio = v[row]/pivot[row];
+        rest = append(rest,[v[i]-ratio*pivot[i] for i in rows if i != row])
+      } else { null }
+    };
+    columns = rest
+  };
+  false
+}
+
+// Freeze one plan before testing it. A failed review never feeds back into
+// discovery. Test the actual renumbered routes against the original outputs.
+fn compact(state:Record, probes:List, review:List, *, requireSpan:Bool=true) -> Record {
+  let bank = process_step(state).state;
+  let width = checked(bank);
+  if length(probes) < 2 || length(probes) > 8 || length(review) < 1 || length(review) > 6 {
+    throw "Expected 2..8 probes and 1..6 review inputs"
+  } else { null };
+  var seen = [];
+  for x in probes+review {
+    if type_of(x) != "List" || length(x) != width || !all(numeric,x) {
+      throw "Expected numeric vectors of the model width"
+    } else { null };
+    let point = map(coordinate,x);
+    if contains(seen,point) { throw "Expected distinct probe and review inputs" }
+    else { seen = append(seen,point) }
+  };
+  let n = length(bank.modules);
+  let plan = if n < 2 { null } else { discover(bank,probes) };
+  if plan == null {
+    return {state:bank,accepted:false,reason:"unchanged",before:n,after:n,
+            kept:range(n),released:0,failed:[],reviewed:0}
+  } else { null };
+  let routes = reindex(plan);
+  let columns = [N.batch(m,review) for m in bank.modules];
+  let kept = [columns[i] for i in plan.kept];
+  var failed = [];
+  for name in keys(routes) {
+    if projectRoute(columns,bank.routes[name]) != projectRoute(kept,routes[name]) {
+      failed = append(failed,name)
+    } else { null }
+  };
+  let matched = length(failed) == 0;
+  let ok = matched && (!requireSpan || spans(seen,width));
+  let next = if ok {
+    merge(bank,{modules:[bank.modules[i] for i in plan.kept],routes:routes})
+  } else { bank };
+  let count = length(next.modules);
+  {state:next,accepted:ok,reason:if ok { "compacted" } else if matched { "coverage" } else { "review" },
+   before:n,after:count,kept:plan.kept,released:n-count,failed:failed,
+   reviewed:length(review)*bank.generation}
+}
+
+fn readBank(key, expected) {
+  if expected < 0 || expected >= 9007199254740991 { throw "Invalid revision" } else { null };
+  M.read(key)
+}
+
+fn publish(key, expected, result) {
+  if !result.accepted { return merge(result,{status:"retained",revision:expected}) } else { null };
+  let saved = M.compare_exchange(key,expected,result.state);
+  if saved.swapped { merge(result,{status:"stored",revision:saved.revision}) }
+  else { {status:"conflict",revision:saved.revision} }
+}
+
+async fn revise(key:String, expected:Int, task:Record, *, initial=null, rate:Number=0.5,
+                tolerance:Number=0, budget:Int=8, plasticity=null) -> Record {
+  let cell = readBank(key,expected);
+  if cell.revision != expected { return {status:"conflict",revision:cell.revision} } else { null };
+  if !cell.exists {
+    if initial == null || initial.generation != 0 { throw "Expected an empty initial state" } else { null }
+  } else if initial != null { throw "Existing bank already initialized" } else { null };
+  let current = if cell.exists { cell.value } else { initial };
+  let result = await learn(current,task,rate=rate,tolerance=tolerance,budget=budget,plasticity=plasticity);
+  publish(key,expected,result)
+}
+
+async fn consolidate(key:String, expected:Int, probes:List, review:List) -> Record {
+  let cell = readBank(key,expected);
+  if cell.revision != expected { return {status:"conflict",revision:cell.revision} } else { null };
+  if !cell.exists { throw "Expected an initialized bank" } else { null };
+  publish(key,expected,compact(cell.value,probes,review))
+}
+
+export {create,compile,readout,learn,revise,compact,consolidate};

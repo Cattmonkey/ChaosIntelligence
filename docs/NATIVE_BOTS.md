@@ -2,6 +2,8 @@
 
 Bot 是当前解释器所有的原生可调用值，保存长期目标、动态上下文和真实 planner／execute／verify 回调。`bot(...)` 不选择默认模型、解释自然语言关键词或自动授予工具；显式回调可组合普通函数、Agent、绑定 AgentTool、Team、Code 与 Program。调用返回原调度器的冷 Task，只有 await 后才进入控制器。完整运行源码见[两步验证示例](../examples/native-bot.chaos)。
 
+[元学习示例](COGNITION.md)把学习到的闭包放入 planner，execute 执行选定路线，verify 根据独立验收结果决定任务是否完成。决策阶段创建的迭代器会在该阶段结束前关闭，包括已耗尽但尚未关闭的适配器。
+
 | 接口 | 合同 |
 | --- | --- |
 | `bot(goal,planner,execute,verify,context=null,max_iterations=20,*,mailbox="auto",role=null)` | 返回 Bot；goal/context 是有界复制 JSON，三个回调保留活身份；max_iterations 为 1..10000 的 Int 或 null；mailbox 只能是 auto／scoped，role 为显式 Process 角色键或 null；null 轮次仍受原运行预算及取消限制 |

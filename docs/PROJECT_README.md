@@ -65,6 +65,15 @@ setup 显式安装当前项目环境的依赖，需要可访问的 Python 包来
 | `./chaos run --example quantum` | 模拟两比特测量与反馈。再加 `--input-json 0`，比较 `correctedZero` 的变化 |
 | `./chaos run --example memory` | 比较两组仅首个输入不同的合成信号，观察差异如何随时间衰减 |
 | `./chaos run --example neural` | 六次模拟观测后，对新输入的预测由约 0.10 变为 0.55，目标是 0.50 |
+| `./chaos run --example adapt` | 从实际位移判断能否继续前进。加上 `--input-json -0.25` 模拟方向反转 |
+| `./chaos run --example transfer` | 用独立任务验证初始权重。加上 `--input-json 0.25` 查看某一任务退步时的拒绝记录 |
+| `./chaos run --example library --persistent` | 学习并保存两个函数。在同一目录再次运行时加 `--input-json -3`，查看复用源码和结果 8。用 `./chaos docs show function-induction` 查看手册 |
+| `./chaos run --example discover` | 自主选点。以 `./chaos run --example abstract --persistent` 提取三个设备共享的函数。用 `./chaos docs show discovery` 查看第四个任务的迁移步骤 |
+| `./chaos run --example synthesize --persistent` | 用新库自动学习三项任务。再加 `--input-json -8` 查看仪表读数 21。用 `./chaos docs show synthesis` 查看怎样添加上限和验收 |
+| `./chaos run --example strategy --persistent` | 按验收调整下一次搜索。随后依次加 `--input-json 1`、`--input-json 2`、`--input-json 3`。用 `./chaos docs show strategy` 查看原理和案例 |
+| `./chaos run --example cognition` | 让 Bot 学习何时复用、何时补测。加 `--input-json '"offline"'` 观察证据不足时的处理。用 `./chaos docs show cognition` 阅读实验 |
+| `./chaos run --example plasticity` | 用两个已有模块和一个新增模块计算三种读数。加 `--input-json '"compose"'` 试试零训练预算。从空库开始请加 `--persistent --input-json 0`，随后把 0 换成 1 至 6。用 `./chaos docs show plasticity` 阅读手册 |
+| `./chaos run --example compact` | 判断三个模块能否缩减到两个。加 `--persistent --input-json 0`，依次把 0 换成 1 至 4，体验重构后再学习。用 `./chaos docs show consolidation` 阅读手册 |
 | `./chaos run --example torch` | 用独立读数验证卷积与 Transformer 的候选权重，观察五轮实验结果 |
 
 最后一项需要可选的 PyTorch，即使使用 CPU 也需要。先执行 `./chaos -c 'await gpu_devices()'` 查看当前环境，`backend` 应为 `torch`。实际执行设备看示例返回的 `device`。安装方法见 `./chaos docs show gpu-compute`，逐轮验证见 `./chaos docs show feedback`。

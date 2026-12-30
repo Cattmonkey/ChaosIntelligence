@@ -1,0 +1,42 @@
+// Three sets of measurements, no supplied formula or worker. The second
+// task calibrates the output of the first. An input list runs a read-only
+// search on your own observations. An integer reads the stored example.
+import "std/induction" as I;
+
+let key = "lab.synthesis.v1";
+fn readings(xs,ys) {
+  map(fn(p) { {input:p[0],expect:p[1]} },zip(xs,ys))
+}
+let distance = {name:"distance",
+  train:readings([-2,0,2,4],[4,2,0,2]),
+  holdout:readings([-6,7],[8,5])};
+let gain = {name:"gain",
+  train:readings([0,1,3],[1,3,7]),
+  holdout:readings([-1,6],[-1,13])};
+let meter = {name:"meter",
+  train:readings([-2,0,2,4,6],[9,5,1,5,9]),
+  holdout:readings([-5,7],[15,11])};
+
+if type_of(input) == "List" {
+  I.synthesize(input)
+} else if input == null {
+  await I.learn(key,[distance,gain,meter])
+} else if input == "limit" {
+  let limited = {name:"limited",
+    train:readings([-6,-2,0,2,4,6],[9,9,5,1,5,9]),
+    holdout:readings([-9,3,8],[9,3,9])};
+  await I.learn(key,[limited])
+} else if input == "reject" {
+  // The training points hide a change above the measured range. A failed
+  // test rejects the whole proposal without telling the search to try again.
+  let unseen = {name:"drift",train:gain.train,holdout:readings([5],[8])};
+  await I.learn(key,[unseen])
+} else if type_of(input) == "Int" {
+  let saved = await I.recall(key,"meter");
+  if saved.status == "missing" { saved } else {
+    let extra = await I.recall(key,"limited");
+    {revision:saved.revision,argument:input,meter:saved.call(input),
+     limited:if extra.status == "ready" { extra.call(input) } else { null },
+     source:program_info(saved.program).files["main.chaos"]}
+  }
+} else { throw "Expected training rows, no input, an integer, limit or reject" }

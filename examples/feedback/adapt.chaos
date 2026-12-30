@@ -1,0 +1,36 @@
+// Inherit one response model, then observe an independent simulated cart.
+// Run again with --input-json 1 (no drift) or -0.25 (reversed motion).
+import "std/neural" as N;
+import "std/dynamics" as D;
+import "std/circuit" as C;
+import "std/world" as W;
+
+fn task(k) { [{x:[0,1],y:k},{x:[0,-1],y:-k}] }
+let shared = N.reptile([N.dense([[0,0]],[0])],{A:task(0.5),B:task(1.5)},rate=0.5,step=1);
+let frozen = D.create(1,1,models=[shared.model]);
+let gain = if input == null { 0.25 } else { input };
+let profile = {drive:{minimum:-2,maximum:2,unit:"grid"}};
+let start = C.create("probe",profile,{drive:2},[0]);
+
+fn simulate(c) {
+  let x = c.observation[0] + gain * c.action.drive;
+  {id:c.id,executed:c.action,done:c.id[2] == 2,observation:[x],reward:-abs(2-x)}
+}
+let step = C.controller({drive:fn(c){[-1,1]}},fn(c){{drive:0}},
+  fn(c){ D.predict(frozen,c.observation,[c.action.drive]) },simulate,fn(c){null});
+let first = await step({turn:1,state:start});
+let channels = ["drive"];
+let t = set(C.sample(first.output,channels),"nextActions",[[1],[0],[-1]]);
+fn cost(path) { abs(2-path.states[0][0]) }
+let paths = [[a] for a in t.nextActions];
+let p = W.plan([frozen],t,paths,cost,maxError=0.5,maxSpread=0,channels=channels);
+
+// The local fallback changes neither the initial weights nor the receipt.
+let q = if p.status == "drift" { W.recover(p,[2],noise=0.125) } else { p };
+let final = if q.status == "ready" {
+  let second = await step({turn:2,state:W.adopt(first.state,q)});
+  second.state.observation
+} else { t.nextState };
+{applied:t.executed, predicted:first.output.prediction, observed:t.nextState,
+ forecast:p.status, decision:q.status, action:q.action, final:final,
+ bounds:if has(q,"recovery") { q.recovery.bounds.axes } else { [] }}

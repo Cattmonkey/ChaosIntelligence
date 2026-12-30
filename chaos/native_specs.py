@@ -54,6 +54,8 @@ SHAPES = MappingProxyType({
     'ProgramMetadataInfo': (F('definitionHash','String'),F('origin','Any')),
     'ProgramIRInfo': (F('schema','String'),F('languageVersion','Int'),F('file','String'),F('root','Record'),F('semanticHash','String')),
     'ProgramHistoryInfo': (F('items','List'),F('nextCursor','Any'),F('currentVersion','Int'),F('firstAvailableVersion','Int')),
+    'CircuitDecision': (F('proposal','Record'), F('correction','Record'), F('limits','Record'),
+                        F('limited','List'), F('blocked','List'), F('action','Record',True)),
     'RobotInfo': (F('id','String'),F('name','String'),F('generation','Int'),F('profile','String'),F('status','String'),F('actuators','Record'),F('maxObservationAgeMs','Int'),F('latestObservationId','String',True)),
     'RobotObservationInfo': (F('id','String'),F('robotId','String'),F('generation','Int'),F('sequence','Int'),F('receivedAtNs','Int'),F('readings','Record')),
     'RobotCommandInfo': (F('id','String'),F('robotId','String'),F('generation','Int'),F('observationId','String'),F('channels','Record'),F('ttlMs','Int'),F('used','Bool')),
@@ -460,6 +462,8 @@ _CONTROL_PROMPT_SPECS = (
 )
 
 _ROBOT_SPECS = (
+    NativeSpec('circuit_decide',(P('actuators','Record'),P('proposal','Record'),P('correction','Record'),P('limits','Record')),
+               'Record',result_shape='CircuitDecision',summary='合并动作提案与预测修正，按通道取局部和配置范围交集。任一否决则 action 为 null，不执行动作'),
     NativeSpec('robot_open',(P('name','String'),),'Task',awaited_type='Robot',summary='冷 Task；await 时打开可信宿主按名注册的 Robot；需要 robot.control，源码不能提供串口或驱动'),
     NativeSpec('robot_info',(P('robot','Robot'),),'Record',result_shape='RobotInfo',summary='纯复制本轮租约、声明通道及观察龄上限；不打开、观察或授予权限'),
     NativeSpec('robot_observe',(P('robot','Robot'),P('timeout_ms','Int',optional=True,default_display='1000')),'Task',awaited_type='RobotObservation',summary='冷 Task；读取一个完整遥测包，保留原 receivedAtNs／sequence 和带单位 readings；不刷新缓存或推测图像'),

@@ -1,0 +1,42 @@
+// Each simulated cart starts from rest at x=0 for each trial. Only the
+// simulator uses its gain. The network predicts displacement from [x, u].
+import "std/neural" as N;
+import "std/replay" as R;
+import "std/heredity" as H;
+
+fn sample(cart, gain: Number, u) {
+  let t = R.transition({id:[cart + "/" + str(u),0,1], state:[0], executed:[u],
+                        nextState:[gain * u], reward:0, terminal:true}, requireMask=false);
+  {x:[t.state[0], t.executed[0]], y:t.nextState[0] - t.state[0]}
+}
+
+// Two local updates per source cart from the same zero initialization.
+let initial = [N.dense([[0,0]], [0])];
+let sources = {A:[sample("A",0.5,1), sample("A",0.5,-1)],
+               B:[sample("B",1.5,1), sample("B",1.5,-1)]};
+let candidate = N.reptile(initial, sources, rate=0.5, step=1);
+
+// Both initializations get one calibration at +1 per new cart. Score only
+// the prediction at +2. Try --input-json 0.25 to make cart C worse off.
+fn trial(cart, gain) {
+  {support:sample(cart,gain,1), query:sample(cart,gain,2)}
+}
+fn predict(model, support, x) {
+  let local = N.adapt(model, [support], rate=0.5);
+  N.predict(local, x)
+}
+fn score(c) {
+  [-abs(predict(c.policy,t.support,t.query.x) - t.query.y) for t in c.cases]
+}
+let gains = [if input == null { 0.75 } else { input }, 1.25];
+let heldout = [trial("C",gains[0]), trial("D",gains[1])];
+let review = await H.review(initial, candidate.model, heldout, score);
+
+// Cart E plays no part in selection. Start it from the admitted weights.
+let audit = trial("E",1.125);
+{tasks:candidate.tasks, gains:gains, before:review.before, after:review.after,
+ improved:review.improved, regressed:review.regressed, accepted:review.accepted,
+ candidate:candidate.model, selected:review.state,
+ audit:{initial:N.predict(review.state,audit.query.x),
+        adapted:predict(review.state,audit.support,audit.query.x),
+        observed:audit.query.y}}

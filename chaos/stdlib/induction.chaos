@@ -1,0 +1,749 @@
+// A bounded integer function library. Workers propose data, never source.
+// Memory holds only checked suffixes and evidence, not executable handles.
+import "std/swarm" as S;
+import "std/memory" as M;
+import "std/strategy" as Strategy;
+
+fn label(name:String) {
+  if length(trim(name)) == 0 || length(name) > 64 { throw "Expected a short nonblank name" } else { name }
+}
+
+fn samples(train:List, holdout:List) {
+  if length(train) < 2 || length(train) > 8 || length(holdout) > 8 {
+    throw "Expected 2..8 observations and at most 8 tests"
+  } else { null };
+  var seen = [];
+  for row in train + holdout {
+    if type_of(row) != "Record" || sort(keys(row)) != ["expect","input"] ||
+       type_of(row.input) != "Int" || type_of(row.expect) != "Int" ||
+       abs(row.input) > 1000000 || abs(row.expect) > 1000000000 || contains(seen,row.input) {
+      throw "Expected bounded integer examples with disjoint, distinct inputs"
+    } else { seen = append(seen,row.input) }
+  };
+  train + holdout
+}
+
+// Only these fixed operators and bounded integer literals enter the compiler.
+fn expression(steps:List, initial:String) {
+  if length(steps) < 1 || length(steps) > 6 { throw "Expected 1..6 operations" } else { null };
+  var text = initial;
+  for op in steps {
+    if type_of(op) != "List" { throw "Expected an operation" } else { null };
+    if op == ["abs"] {
+      text = "abs(" + text + ")"
+    } else {
+      if length(op) != 2 || !contains(["add","mul","upper"],op[0]) ||
+         type_of(op[1]) != "Int" || abs(op[1]) > 1000 {
+        throw "Expected abs, add, mul or upper with a bounded integer"
+      } else { null };
+      if op[0] == "upper" {
+        text = "min([" + text + ", " + str(op[1]) + "])"
+      } else {
+        let symbol = if op[0] == "add" { " + " } else { " * " };
+        text = "(" + text + symbol + str(op[1]) + ")"
+      }
+    }
+  };
+  text
+}
+
+fn line_steps(slope:Int, offset:Int) {
+  if slope == 1 { [["add",offset]] } else if offset == 0 {
+    [["mul",slope]]
+  } else { [["mul",slope],["add",offset]] }
+}
+
+fn affine(train:List) -> List {
+  let rows = samples(train,[]);
+  let slope = round((rows[1].expect - rows[0].expect) / (rows[1].input - rows[0].input));
+  let offset = rows[0].expect - slope * rows[0].input;
+  let steps = line_steps(slope,offset);
+  expression(steps,"x");
+  steps
+}
+
+fn generated(source:String) -> Program {
+  program_from({kind:"program",entry:"main.chaos",files:{"main.chaos":source},languageVersions:{"main.chaos":2}})
+}
+
+// Compile only the ancestry of this entry. Appending independent tasks leaves
+// earlier sources and hashes unchanged. User-supplied names never enter code.
+fn build(previous:Record, parent, suffix:List) {
+  if parent != null && length(previous[parent].steps) < 2 { throw "Invalid shared prefix" } else { null };
+  let base = if parent == null { {steps:[],body:"",depth:0} } else { previous[parent] };
+  if parent != null && length(suffix) == 0 { return base } else { null };
+  let steps = base.steps + suffix;
+  if length(steps) > 6 { throw "Function chain too long" } else { null };
+  let start = if parent == null { "x" } else { "f" + str(base.depth-1) + "(x)" };
+  let id = "f" + str(base.depth);
+  let body = base.body + "fn " + id + "(x:Int) { " + expression(suffix,start) + " }\n";
+  let source = body + "let learned = " + id + ";\nexport {learned};\nlearned(input)";
+  let p = generated(source);
+  {program:p, steps:steps, body:body, depth:base.depth+1}
+}
+
+fn program(steps:List) -> Program { build({},null,steps).program }
+
+// A generated entry also exports the same function. Instantiating its pure
+// module with a dummy input lets the caller pass the closure to map or fold.
+fn compile(steps:List) -> Function { module_from(program(steps),{input:0}).learned }
+
+// Exact interpolation on two distinct integer values. Never round the slope
+// or let an out-of-range observation create an invalid literal.
+fn fit(x, y, u, v) {
+  let dx = u-x;
+  if dx == 0 || (v-y) % dx != 0 { return null } else { null };
+  let m = floordiv(v-y,dx);
+  let b = y-m*x;
+  if abs(m) > 1000 || abs(b) > 1000 { null } else { line_steps(m,b) }
+}
+
+// Search uses training data alone. A trace is evidence for these examples,
+// not a proof of equivalence. Never merge programs by sampled outputs.
+fn synthesize(train:List, library:Record={}, *, budget:Int=10) -> Record {
+  let rows = samples(train,[]);
+  let ids = sort(keys(library));
+  if budget < 1 || budget > 12 || length(ids) > 8 {
+    throw "Expected 1..12 trials and at most 8 inherited functions"
+  } else { null };
+  let genes = json_copy(library);
+  var points = {};
+  for row in rows { points = set(points,str(row.input),row.expect) };
+  let xs = sort(map(fn(t) { t.input },rows));
+  let ys = map(fn(x) { points[str(x)] },xs);
+  let ceiling = max(ys);
+  var seen = {};
+  var queue = [];
+  var trace = [];
+  var best = length(xs)+1;
+  // Keep one proposal per distinct recipe even when there are aliases.
+  // The first path to generate a recipe records its ancestry.
+  fn candidate(steps, parents, origin, fromIndex) {
+    if steps == null || length(steps) > 6 { return [] } else { null };
+    let key = json_stringify(steps);
+    if has(seen,key) { return [] } else { seen = set(seen,key,true) };
+    [{steps:steps,parents:parents,origin:origin,fromIndex:fromIndex}]
+  }
+  // Validate every inherited body before trying the first one. A single
+  // anonymous module shares the setup cost without interpolating names.
+  var bodies = [];
+  var slots = {};
+  var unique = [];
+  for id in ids {
+    label(id);
+    let body = expression(genes[id],"x");
+    let root = candidate(genes[id],[id],"library",null);
+    if length(root) != 0 {
+      queue = queue + root;
+      unique = append(unique,id);
+      slots = set(slots,id,length(bodies));
+      bodies = append(bodies,"fn(x:Int) { "+body+" }")
+    } else { null }
+  };
+  let inherited = if length(bodies) == 0 { [] } else {
+    let source = "let library = [" + join(", ",bodies) + "];\nexport {library};\nnull";
+    module_from(generated(source),{input:0}).library
+  };
+  for i in range(1,length(xs)) {
+    let steps = fit(xs[i-1],ys[i-1],xs[i],ys[i]);
+    queue = queue + candidate(steps,[],"fit",null)
+  };
+  queue = queue + candidate([["add",0]],[],"identity",null) + candidate([["abs"]],[],"magnitude",null);
+  // Ordered training predictions are local to this search. A composition
+  // applies an already compiled function to its first parent's predictions.
+  // Neither partial predictions nor the cache reach the independent probe.
+  var projections = {};
+  while length(queue) > 0 && length(trace) < budget {
+    let node = queue[0];
+    queue = drop(1,queue);
+    let steps = node.steps;
+    let values = if node.origin == "library" {
+      let id = node.parents[0];
+      let outputs = map(inherited[slots[id]],xs);
+      projections = set(projections,id,outputs);
+      outputs
+    } else if node.origin == "compose" {
+      map(inherited[slots[node.parents[1]]],projections[node.parents[0]])
+    } else { map(compile(steps),xs) };
+    let index = length(trace);
+    // With other work pending, the last miss is already exhausted. An
+    // empty queue must still test for descendants before saying unresolved.
+    let finalMiss = index+1 == budget && length(queue) > 0;
+    let expandable = length(steps) < 6 && !finalMiss;
+    var counter = null;
+    var errors = 0;
+    var reflect = false;
+    var cap = false;
+    for i in range(length(xs)) {
+      let y = ys[i];
+      let actual = values[i];
+      if actual != y {
+        if errors == 0 { counter = {input:xs[i],expect:y,actual:actual} } else { null };
+        errors = errors + 1;
+        if expandable {
+          if y == abs(actual) { reflect = true } else { null };
+          if y == ceiling && actual > y { cap = true } else { null }
+        } else { null }
+      } else { null }
+    };
+    trace = append(trace,merge(node,{errors:errors,counterexample:counter}));
+    if errors == 0 {
+      return {status:"matched",steps:steps,parents:node.parents,tried:length(trace),trace:trace}
+    } else { null };
+
+    // Keep a nonlinear basis available for refitting even if its raw
+    // output is on a different scale. Otherwise extend leaders and ties.
+    let feature = steps == [["abs"]];
+    if expandable && (errors <= best || feature) {
+      best = min([errors,best]);
+      var edits = [];
+      var crosses = [];
+      fn extend(suffix, origin) {
+        if suffix != null {
+          edits = edits + candidate(steps+suffix,node.parents,origin,index)
+        } else { null }
+      }
+      if reflect { extend([["abs"]],"reflect") } else { null };
+      if cap && abs(ceiling) <= 1000 { extend([["upper",ceiling]],"cap") } else { null };
+      if node.origin == "library" {
+        let space = 6-length(steps);
+        for id in unique {
+          if id != node.parents[0] && length(genes[id]) <= space {
+            crosses = crosses + candidate(steps+genes[id],node.parents+[id],"compose",index)
+          } else { null }
+        }
+      } else { null };
+      // Combining two complete functions may change the units of the
+      // intermediate result. Try one such pairing before local repairs.
+      let pair = take(1,crosses);
+      // Recalibrate a nonlinear feature or inherited function in output
+      // space. Two distinct predictions determine the affine correction.
+      if node.origin == "library" || feature || node.origin == "reflect" {
+        for i in range(1,length(xs)) {
+          if values[i] != values[i-1] && ys[i] != ys[i-1] {
+            let line = fit(values[i-1],ys[i-1],values[i],ys[i]);
+            if line != [["add",0]] { extend(line,"refit") } else { null };
+            if !feature { break } else { null }
+          } else { null }
+        }
+      } else { null };
+      // Fewer than two supported points cannot anchor an affine
+      // calibration. Keep these descendants behind independent proposals.
+      let weak = node.origin == "library" && length(xs)-errors < 2;
+      queue = pair + (if weak { queue + edits } else { edits + queue }) + drop(1,crosses)
+    } else { null }
+  };
+  {status:if length(queue) > 0 { "exhausted" } else { "unresolved" },
+   steps:null,parents:[],tried:length(trace),trace:trace}
+}
+
+fn examples(task:Record) {
+  if sort(keys(task)) != ["holdout","name","train"] || length(task.holdout) == 0 {
+    throw "Expected name, train and nonempty holdout"
+  } else { null };
+  label(task.name);
+  samples(task.train,task.holdout)
+}
+
+fn check_pool(known:List, pool:List) {
+  if length(pool) > 12 { throw "Expected at most 12 observation inputs" } else { null };
+  var used = map(fn(row) { row.input },known);
+  for x in pool {
+    if type_of(x) != "Int" || abs(x) > 1000000 || contains(used,x) {
+      throw "Expected distinct, unobserved integer inputs in range"
+    } else { used = append(used,x) }
+  }
+}
+
+fn check_library(library:Record) {
+  if length(keys(library)) > 8 { throw "Expected at most 8 inherited functions" } else { null };
+  for id in keys(library) { label(id); expression(library[id],"x") }
+}
+
+// Validate the entire job before allowing any observation callback.
+// Pool inputs must be separate even from the hidden acceptance cases.
+fn validate(task:Record, library:Record={}, pool:List=[]) -> Record {
+  let frozen = process_step({task:task,library:library,pool:pool}).state;
+  check_pool(examples(frozen.task),frozen.pool);
+  check_library(frozen.library);
+  frozen
+}
+
+fn authors(ids:List) {
+  if length(ids) < 1 || length(ids) > 2 || (length(ids) == 2 && ids[0] == ids[1]) {
+    throw "Invalid proposal authors"
+  } else { map(label,ids) }
+}
+
+async fn restore(cell:Record) {
+  let book = if cell.exists { cell.value } else { {schema:1,entries:[]} };
+  if type_of(book) != "Record" || sort(keys(book)) != ["entries","schema"] ||
+     type_of(book.schema) != "Int" || book.schema != 1 ||
+     type_of(book.entries) != "List" || length(book.entries) > 8 { throw "Invalid function library" } else { null };
+  var previous = {};
+  for e in book.entries {
+    if sort(keys(e)) != ["authors","casesHash","definitionHash","parent","suffix","task"] {
+      throw "Invalid function entry"
+    } else { null };
+    let cases = examples(e.task);
+    let name = e.task.name;
+    authors(e.authors);
+    if has(previous,name) || (e.parent != null && !has(previous,label(e.parent))) {
+      throw "Duplicate name or unresolved parent"
+    } else { null };
+    let item = build(previous,e.parent,e.suffix);
+    let proof = await program_probe(item.program,cases);
+    if !proof.passed || proof.definitionHash != e.definitionHash || proof.casesHash != e.casesHash {
+      throw "Stored function failed replay"
+    } else { previous = set(previous,name,item) }
+  };
+  {entries:book.entries,previous:previous}
+}
+
+async fn recall(key:String, name:String) -> Record {
+  label(name);
+  let cell = M.read(key);
+  let state = await restore(cell);
+  for e in state.entries {
+    if e.task.name == name {
+      let p = state.previous[name].program;
+      return {status:"ready",revision:cell.revision,name:name,program:p,call:module_from(p,{input:0}).learned,
+              checked:length(e.task.train)+length(e.task.holdout),parent:e.parent,
+              authors:e.authors,definitionHash:e.definitionHash,casesHash:e.casesHash}
+    } else { null }
+  };
+  {status:"missing",revision:cell.revision,name:name}
+}
+
+// Reuse the longest previously verified prefix if one call saves operations.
+fn factor(previous:Record, steps:List) {
+  var parent = null;
+  var size = 0;
+  for id in sort(keys(previous)) {
+    let prefix = previous[id].steps;
+    let n = length(prefix);
+    if n >= 2 && n > size && prefix == take(n,steps) {
+      parent = id;
+      size = n
+    } else { null }
+  };
+  {parent:parent,suffix:drop(size,steps)}
+}
+
+// A single cold task has the same ownership boundary as a swarm worker.
+// Do not construct and validate a whole graph for one isolated callback.
+async fn invoke(callback, arg) {
+  let result = callback(arg);
+  if type_of(result) == "Task" {
+    async with task_group() as group { await group.spawn(result) }
+  } else { result }
+}
+
+async fn propose(library:Record, train:List, workers:Record) {
+  let ids = sort(keys(workers));
+  if length(ids) < 1 || length(ids) > 3 { throw "Expected 1..3 workers" } else { null };
+  var pool = {};
+  for id in ids { pool = set(pool,label(id),null) };
+  // S.step checks data boundaries recursively. Pass just the role through
+  // the swarm and clone the already checked examples once for each worker.
+  fn bind(worker) {
+    staticmethod(worker);
+    fn run(c) { worker(json_copy({id:c.id,train:train,library:library})) }
+    run
+  }
+  if length(ids) == 1 {
+    let id = ids[0];
+    let run = bind(workers[id]);
+    let steps = async with task_group() as group {
+      json_copy(await group.spawn(invoke(run,{id:id})))
+    };
+    expression(steps,"x");
+    return [{authors:[id],steps:steps}]
+  } else { null };
+  var bound = {};
+  for id in ids { bound = set(bound,id,bind(workers[id])) };
+  let round = await S.step(S.create(pool),bound);
+  var candidates = [];
+  var seen = [];
+  fn add_candidate(ids,steps) {
+    if length(steps) <= 6 && !contains(seen,steps) {
+      seen = append(seen,steps);
+      candidates = append(candidates,{authors:ids,steps:steps})
+    } else { null }
+  }
+  for id in ids {
+    let steps = round.states[id];
+    expression(steps,"x");
+    add_candidate([id],steps)
+  };
+  for a in ids {
+    for b in ids {
+      if a != b { add_candidate([a,b],round.states[a] + round.states[b]) } else { null }
+    }
+  };
+  candidates
+}
+
+fn finalist(search:Record) {
+  if search.steps == null { [] } else { [{authors:["synthesize"],steps:search.steps}] }
+}
+
+async fn verify(previous:Record, task:Record, proposals:List, search) {
+  let cases = task.train + task.holdout;
+  let splitAt = length(task.train);
+  var attempts = [];
+  var best = null;
+  for proposal in proposals {
+    let link = factor(previous,proposal.steps);
+    let item = build(previous,link.parent,link.suffix);
+    let proof = await program_probe(item.program,cases);
+    let training = all(fn(t) { t.passed },take(splitAt,proof.checks));
+    let misses = filter(fn(t) { !t.passed },drop(splitAt,proof.checks));
+    let counter = if length(misses) == 0 { null } else {
+      set(cases[misses[0].index],"actual",get(misses[0],"actual",null))
+    };
+    let cost = length(link.suffix) + if link.parent == null { 0 } else { 1 };
+    attempts = append(attempts,{authors:proposal.authors,steps:length(item.steps),cost:cost,
+                                training:training,holdout:counter == null,counterexample:counter});
+    if proof.passed && (best == null || cost < best.cost) {
+      let entry = merge(link,{task:task,authors:proposal.authors,
+                              definitionHash:proof.definitionHash,casesHash:proof.casesHash});
+      best = {cost:cost,entry:entry,item:item}
+    } else { null }
+  };
+  let winner = if best == null { null } else { best.entry.authors };
+  let parent = if best == null { null } else { best.entry.parent };
+  let report = {name:task.name,winner:winner,parent:parent,attempts:attempts};
+  {best:best,report:if search == null { report } else { set(report,"search",search) }}
+}
+
+fn recipes(previous:Record) {
+  var library = {};
+  for id in keys(previous) { library = set(library,id,previous[id].steps) };
+  library
+}
+
+// Only replayed recipes leave the library, without the original samples.
+async fn priors(key:String) -> Record {
+  let cell = M.read(key);
+  let state = await restore(cell);
+  {revision:cell.revision,library:recipes(state.previous)}
+}
+
+// A fixed trial and an adaptive one share the same compiler, one finalist,
+// and the same holdout check as ordinary automatic library admission.
+async fn trial(previous:Record, task:Record, library:Record, policy, budget:Int) {
+  let available = length(keys(library)) > 0;
+  let turn = if policy == null { null } else { Strategy.begin(policy,available) };
+  let plan = if turn == null { null } else { turn.plan };
+  let fresh = plan != null && plan.mode == "fresh";
+  if fresh && available {
+    // Reject an invalid library even when this particular turn ignores it.
+    check_library(library)
+  } else { null };
+  let prior = if fresh { {} } else { library };
+  let limit = if plan == null { budget } else { plan.budget };
+  let search = synthesize(task.train,prior,budget=limit);
+  let selected = await verify(previous,task,finalist(search),search);
+  let outcome = if search.steps == null { search.status }
+                else if selected.best == null { "rejected" } else { "passed" };
+  let next = if plan == null { null } else {
+    turn.finish(search.tried,outcome)
+  };
+  let report = if plan == null { selected.report } else {
+    merge(selected.report,{plan:plan,outcome:outcome})
+  };
+  {best:selected.best,report:report,outcome:outcome,policy:next}
+}
+
+// A fresh search ignores inherited candidates. Linking can still
+// reuse an identical verified prefix once search has selected the program.
+async fn select(previous:Record, task:Record, workers, policy) {
+  let library = recipes(previous);
+  if workers == null {
+    await trial(previous,task,library,policy,10)
+  } else {
+    let proposals = await propose(library,task.train,workers);
+    await verify(previous,task,proposals,null)
+  }
+}
+
+async fn study(task:Record, library:Record, policy, budget:Int) {
+  let frozen = process_step(task).state;
+  examples(frozen);
+  let result = await trial({},frozen,library,policy,budget);
+  let report = result.report;
+  let steps = if result.outcome == "passed" { report.search.steps } else { null };
+  let summary = {outcome:result.outcome,steps:steps,search:report.search,attempts:report.attempts};
+  if policy == null { summary } else { merge(summary,{plan:report.plan,policy:result.policy}) }
+}
+
+async fn assess(task:Record, library:Record={}, *, budget:Int=4) -> Record {
+  await study(task,library,null,budget)
+}
+
+async fn practice(policy:Record, task:Record, library:Record={}) -> Record {
+  await study(task,library,policy,policy.limit)
+}
+
+// Persistent practice owns one separate memory key. A failed test is
+// evidence about the route, never authority to publish a new function.
+async fn tune(key:String, expected:Int, task:Record, library:Record={}, *, limit:Int=4) -> Record {
+  if expected < 0 || expected >= 9007199254740991 { throw "Invalid strategy revision" } else { null };
+  let initial = Strategy.create(limit);
+  let cell = M.read(key);
+  if cell.revision != expected { return {status:"conflict",revision:cell.revision} } else { null };
+  let policy = if cell.exists { cell.value } else { initial };
+  if policy.limit != limit { throw "Use a new strategy key to change the candidate limit" } else { null };
+  let result = await practice(policy,task,library);
+  let saved = M.compare_exchange(key,expected,result.policy);
+  if !saved.swapped { {status:"conflict",revision:saved.revision} } else {
+    merge(result,{status:"recorded",revision:saved.revision})
+  }
+}
+
+// A batch is one optimistic transaction. All checks precede the only write.
+// Keep the original cell revision if any task fails to produce a solution.
+async fn learn(key:String, tasks:List, workers=null, *, policy=null) -> Record {
+  if policy != null && workers != null { throw "Choose automatic strategy or explicit workers" } else { null };
+  var current = if policy == null { null } else { json_copy(policy) };
+  let batch = process_step(tasks).state;
+  let cell = M.read(key);
+  let state = await restore(cell);
+  var previous = state.previous;
+  var entries = state.entries;
+  if length(batch) < 1 || length(batch) > 3 || length(entries)+length(batch) > 8 {
+    throw "Expected 1..3 new tasks and at most 8 entries in total"
+  } else { null };
+  var names = keys(previous);
+  for task in batch {
+    examples(task);
+    if contains(names,task.name) { throw "Function names are immutable" } else { names = append(names,task.name) }
+  };
+  var reports = [];
+  for task in batch {
+    let choice = await select(previous,task,workers,current);
+    if current != null { current = choice.policy } else { null };
+    reports = append(reports,choice.report);
+    if choice.best == null {
+      let failure = {status:"rejected",revision:cell.revision,tasks:reports};
+      return if current == null { failure } else { set(failure,"policy",current) }
+    } else { null };
+    entries = append(entries,choice.best.entry);
+    previous = set(previous,task.name,choice.best.item)
+  };
+  let saved = M.compare_exchange(key,cell.revision,{schema:1,entries:entries});
+  let report = {status:if saved.swapped { "stored" } else { "conflict" },revision:saved.revision,tasks:reports};
+  if saved.swapped && current != null { set(report,"policy",current) } else { report }
+}
+
+// A query partitions the remaining programs by their predicted integer.
+// Minimize the largest partition first, then sum of squared sizes. Pools
+// are sorted so a tie never depends on worker scheduling or record order.
+// Keep one histogram per useful point. Once a point stops separating
+// hypotheses it cannot separate any smaller subset. Update only the bins
+// that lose candidates instead of reevaluating the surviving programs.
+fn rank(columns:List, removed:List) {
+  var best = null;
+  var useful = [];
+  for column in columns {
+    var counts = column.counts;
+    var squares = column.squares;
+    for id in removed {
+      let bucket = str(column.values[id]);
+      let n = counts[bucket];
+      counts = set(counts,bucket,n-1);
+      squares = squares - 2*n + 1
+    };
+    let largest = max(values(counts));
+    if largest*largest < squares {
+      let query = {input:column.input,worst:largest,squares:squares};
+      useful = append(useful,{input:query.input,values:column.values,counts:counts,squares:squares});
+      if best == null || largest < best.worst || (largest == best.worst && squares < best.squares) {
+        best = query
+      } else { null }
+    } else { null }
+  };
+  {query:best,columns:useful}
+}
+
+async fn reading(observer, point:Int) {
+  let result = await invoke(observer,point);
+  if type_of(result) != "Int" || abs(result) > 1000000000 {
+    throw "Expected a bounded integer observation"
+  } else { result }
+}
+
+// The observer receives exactly one integer and only when a split is useful.
+// No memory effects. An identified hypothesis still needs independent tests.
+async fn explore(candidates:Record, known:List, pool:List, observe, *, budget:Int=2) -> Record {
+  let names = sort(keys(candidates));
+  if length(names) < 1 || length(names) > 8 || length(pool) > 12 || budget < 0 || budget > 8 {
+    throw "Expected 1..8 hypotheses, at most 12 inputs and a budget of 0..8"
+  } else { null };
+  staticmethod(observe);
+  let frozen = json_copy(candidates);
+  let rows = samples(known,[]);
+  check_pool(rows,pool);
+
+  // Identical recipes have one vote. Different recipes agreeing only on
+  // the supplied points stay distinct, even if they predict the same values.
+  var ids = [];
+  var recipes = {};
+  var functions = {};
+  var aliases = {};
+  for name in names {
+    label(name);
+    let steps = frozen[name];
+    let key = json_stringify(steps);
+    if has(recipes,key) {
+      aliases = set(aliases,name,recipes[key])
+    } else {
+      let f = compile(steps);
+      recipes = set(recipes,key,name);
+      if all(fn(row) { f(row.input) == row.expect },rows) {
+        functions = set(functions,name,f);
+        ids = append(ids,name)
+      } else { null }
+    }
+  };
+  let initial = ids;
+  var columns = [];
+  if length(ids) > 1 {
+    for x in sort(pool) {
+      var predictions = {};
+      var counts = {};
+      var squares = 0;
+      for id in ids {
+        let value = functions[id](x);
+        let bucket = str(value);
+        let n = get(counts,bucket,0);
+        counts = set(counts,bucket,n+1);
+        squares = squares + 2*n + 1;
+        predictions = set(predictions,id,value)
+      };
+      if length(keys(counts)) > 1 {
+        columns = append(columns,{input:x,values:predictions,counts:counts,squares:squares})
+      } else { null }
+    }
+  } else { null };
+
+  var history = [];
+  var pending = null;
+  var removed = [];
+  while length(ids) > 1 {
+    let ranked = rank(columns,removed);
+    let query = ranked.query;
+    if query == null { break } else { null };
+    if length(history) >= budget { pending = query; break } else { null };
+    let actual = await reading(observe,query.input);
+    let column = filter(fn(c) { c.input == query.input },ranked.columns)[0].values;
+    let survivors = filter(fn(id) { column[id] == actual },ids);
+    history = append(history,merge(query,{actual:actual,before:length(ids),after:length(survivors)}));
+    removed = filter(fn(id) { column[id] != actual },ids);
+    ids = survivors;
+    columns = filter(fn(c) { c.input != query.input },ranked.columns)
+  };
+  let status = if length(ids) == 0 { "contradiction" } else if length(ids) == 1 { "identified" }
+               else if pending == null { "ambiguous" } else { "exhausted" };
+  {status:status,initial:initial,remaining:ids,aliases:aliases,history:history,next:pending,
+   steps:if length(ids) == 1 { frozen[ids[0]] } else { null }}
+}
+
+// Count each non-overlapping occurrence in a stored suffix exactly once.
+// A parent call is already shared. Its body belongs only to its first owner.
+fn mine(entries:List) {
+  var totals = {};
+  var best = null;
+  var cost = 0;
+  for i in range(length(entries)) {
+    let e = entries[i];
+    let ops = e.suffix;
+    let n = length(ops);
+    cost = cost + n + if e.parent != null && n > 0 { 1 } else { 0 };
+    for start in range(max([0,n-1])) {
+      for end in range(start+2,n+1) {
+        let steps = slice(ops,start,end);
+        let key = json_stringify(steps);
+        let prev = get(totals,key,{last:-1,end:0,count:0,tasks:[]});
+        if prev.last != i || start >= prev.end {
+          let tasks = if prev.last == i { prev.tasks } else { append(prev.tasks,e.task.name) };
+          let count = prev.count + 1;
+          totals = set(totals,key,{last:i,end:end,count:count,tasks:tasks});
+          let size = end - start;
+          let saved = count * (size - 1) - size;
+          if length(tasks) > 1 && saved > 0 && (best == null || saved > best.saved) {
+            best = {steps:steps,tasks:tasks,occurrences:count,saved:saved}
+          } else { null }
+        } else { null }
+      }
+    }
+  };
+  {best:best,cost:cost}
+}
+
+// Render a call in place of each selected span. Never interpolate a task
+// name or an agent's text into the generated module.
+fn shared_body(ops:List, start:String, steps:List) {
+  let width = length(steps);
+  var mark = 0;
+  var i = 0;
+  var text = start;
+  while i + width <= length(ops) {
+    if slice(ops,i,i+width) == steps {
+      if i > mark { text = expression(slice(ops,mark,i),text) } else { null };
+      text = "shared(" + text + ")";
+      i = i + width;
+      mark = i
+    } else { i = i + 1 }
+  };
+  if mark < length(ops) { expression(drop(mark,ops),text) } else { text }
+}
+
+fn shared_program(entries:List, steps:List) {
+  var ids = {};
+  var lines = ["fn shared(x:Int) { " + expression(steps,"x") + " }"];
+  var names = [];
+  for e in entries {
+    let id = "f" + str(length(names));
+    let start = if e.parent == null { "x" } else { ids[e.parent] + "(x)" };
+    let line = if length(e.suffix) == 0 { "let " + id + " = " + ids[e.parent] + ";" } else {
+      "fn " + id + "(x:Int) { " + shared_body(e.suffix,start,steps) + " }"
+    };
+    ids = set(ids,e.task.name,id);
+    lines = append(lines,line);
+    names = append(names,id)
+  };
+  let source = join("\n",lines + ["let functions = [" + join(", ",names) + "];",
+                                "export {shared,functions};","functions[input[0]](input[1])"]);
+  generated(source)
+}
+
+// Discover one useful operation from the existing, revisioned library. The
+// result is a read-only view. Adding it to another task uses normal learn().
+async fn discover(key:String) -> Record {
+  let cell = M.read(key);
+  let state = await restore(cell);
+  let found = mine(state.entries);
+  if found.best == null {
+    return {status:"unchanged",revision:cell.revision,before:found.cost,after:found.cost,saved:0}
+  } else { null };
+  let p = shared_program(state.entries,found.best.steps);
+  var checked = 0;
+  var names = [];
+  for i in range(length(state.entries)) {
+    let t = state.entries[i].task;
+    let cases = map(fn(row) { {input:[i,row.input],expect:row.expect} },t.train+t.holdout);
+    let proof = await program_probe(p,cases);
+    if !proof.passed { throw "Shared function failed replay" } else { null };
+    names = append(names,t.name);
+    checked = checked + length(cases)
+  };
+  let instance = module_from(p,{input:[0,0]});
+  var functions = {};
+  for i in range(length(names)) { functions = set(functions,names[i],instance.functions[i]) };
+  merge(found.best,{status:"found",revision:cell.revision,before:found.cost,after:found.cost-found.best.saved,
+                    checked:checked,program:p,call:instance.shared,functions:functions,names:names})
+}
+
+export {affine,program,compile,learn,recall,explore,discover,synthesize,priors,assess,practice,tune,validate};

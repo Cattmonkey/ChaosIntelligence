@@ -210,7 +210,27 @@ let point = Make(y=3, x=2);
 
 ## 标准模块完整导出索引
 
-下表列出 29 个标准模块，模块内未导出的辅助函数属于实现细节。
+下表列出 39 个标准模块，模块内未导出的辅助函数属于实现细节。
+
+全局原语 `circuit_decide(actuators, proposal, correction, limits)` 计算各通道修正值与局部许可范围，返回提案、修正、约束、限幅与阻止通道及最终动作。任一通道否决，整份动作置为 `null`。它不调用设备。[控制协议与例子](CIRCUITS.md)也覆盖规划、奖励归因和候选评分。
+
+[持续学习](CONTINUAL_LEARNING.md)说明如何从 `std/circuit` 帧记录已执行的动作，使用 `std/replay` 回放，调用 `std/heredity.review` 复核候选网络，再由 `std/reinforce.route` 按明确的任务上下文选择策略。
+
+[适应与迁移](ADAPTATION.md)说明 `std/dynamics.response`、`std/world.recover` 的物理假设，以及 `std/neural` 的分层学习率、单任务适应和 Reptile 共享初值。
+
+[函数归纳](INDUCTION.md)介绍如何并发提出操作、编译成普通函数、用独立样例筛选，并通过版本化记忆跨进程复用。
+
+[主动观测与共享函数发现](DISCOVERY.md)介绍 `I.explore` 如何选择区分输入，以及 `I.discover` 怎样提取多个已验证函数中的重复计算。
+
+[程序合成](SYNTHESIS.md)介绍 `I.synthesize(train,library={},budget=10)` 的纯搜索，以及 `await I.learn(key,tasks)` 的持久学习。
+
+[搜索策略](STRATEGY.md)介绍 `std/strategy` 的计划与反馈闭包。用 `I.priors` 读取已复验配方，`I.assess` 和 `I.practice` 做固定与自适应试验，`I.tune` 跨进程保存策略，`I.learn(key,tasks,policy=p)` 选择性启用策略入库。
+
+[元学习](COGNITION.md)用任务记录学习有界决策树。用 `C.episode` 回放读数，`C.evolve` 提议并复核一次改动，`C.run` 运行整数任务，或用 `C.bind` 绑定自己的函数与 Agent。
+
+[神经可塑性与模块生长](PLASTICITY.md)在已有模块无法满足新任务时，训练新网络或学习剩余误差。原任务的参数与连接保持不变。
+
+[模块重构与独立复验](CONSOLIDATION.md)提供显式的压缩操作。用 `P.compact` 预演，用 `P.consolidate` 在版本匹配且复验通过时写入项目记忆。
 
 `std/feedback` 组合观测、决策和状态推进。相同的转移可用于惰性流或持久 Process。它还提供固定测试驱动的源码改进函数 `refine`。参见[调用协议与离线实验](FEEDBACK.md)。
 
@@ -226,9 +246,19 @@ let point = Make(y=3, x=2);
 | `std/option` | `Option, None, Some, map` |
 | `std/context` | `closing, aclosing, contextmanager, asynccontextmanager, ExitStack, AsyncExitStack, context_var, context_get, context_set, context_reset, context_bind, context, copy_context, context_copy, context_get_in, context_has, context_items, context_info, context_run` |
 | `std/conditions` | `condition, condition_info, handler_bind, restart_bind, restart_case, signal_condition, error_condition, invoke_debugger, compute_restarts, find_restart, invoke_restart, restart_info` |
+| [`std/circuit`](CIRCUITS.md) | `create, decide, plan, adopt, controller, sample` |
+| [`std/reinforce`](CIRCUITS.md) | `create, value, choose, learn, route` |
+| [`std/heredity`](CIRCUITS.md) | `create, cross, step, review` |
+| [`std/replay`](CONTINUAL_LEARNING.md) | `create, record, draw, fit, transition` |
+| [`std/dynamics`](WORLD_MODELS.md) | `create, predict, learn, response` |
+| [`std/world`](WORLD_MODELS.md) | `plan, propose, recover, adopt` |
+| [`std/induction`](INDUCTION.md) | `affine, program, compile, learn, recall, explore, discover, synthesize, priors, assess, practice, tune, validate` |
+| [`std/strategy`](STRATEGY.md) | `create, plan, begin` |
+| [`std/cognition`](COGNITION.md) | `create, plan, compile, bind, evolve, revise, run, episode` |
+| [`std/plasticity`](PLASTICITY.md) | `create, compile, readout, learn, revise, compact, consolidate` |
 | `std/feedback` | `controller, frames, run, refine` |
 | [`std/bootstrap`](SELF_PROGRAMMING.md#核心编译器的自动自举) | `compile, run, rewrite` |
-| [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | `dense, predict, gradients, train` |
+| [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | `dense, predict, gradients, train, adapt, reptile, batch` |
 | [`std/layers`](GPU_COMPUTE.md#卷积与-transformer) | `conv1d, conv2d, transpose, attention, norm, transformer, encoder` |
 | [`std/torch`](GPU_COMPUTE.md#用-pytorch-训练同一个模型) | `predict, gradients, train, batch, features, backward` |
 | `std/swarm` | `create, step, frames, run` |

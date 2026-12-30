@@ -1,0 +1,77 @@
+// Render a completed sweep. Sorting and switching tabs are entirely local.
+let title = "小车变慢，该停下吗？";
+let s = input.summary;
+let c = input.comparisons;
+let g = input.groups;
+let failure = input.counterexample;
+
+fn short(v) { round(v * 10000) / 10000 }
+fn metric(name, result) {
+  ui_node("Metric", [name,str(short(result.meanError)),
+    "拒绝 " + str(result.refusals) + " 次  ·  执行零动作 " + str(result.zeroActions) + " 次"])
+}
+fn pair(label, p) { [label,p.better,p.tied,p.worse] }
+fn group(label, part) {
+  let a = part.summary;
+  [label,part.runs,short(a.gated.meanError),short(a.point.meanError),short(a.bounded.meanError)]
+}
+let comparison = [
+  ui_node("Text", ["点估计的平均误差最低，但曾把反向移动看成前进。区间策略避开了这次误判，也错过了两次前进机会。详见「同一读数」。"]),
+  ui_node("Table", [["逐组比较","误差减小","持平","误差增大"],
+    [pair("点估计相对停步",c.pointVsGated),pair("区间相对停步",c.boundedVsGated),
+     pair("区间相对点估计",c.boundedVsPoint)]]),
+  ui_node("Heading", ["按真实响应分组",3]),
+  ui_node("Table", [["响应","组数","停步策略","点估计","区间"],
+    [group("反向 · 增益 < 0",g.reversed),group("减速 · 增益在 0 与 1 之间",g.slower),
+     group("加速 · 增益 > 1",g.faster)]]),
+  ui_node("Text", ["表中为各组平均终点误差。三种策略只在检测到漂移后才可能分歧。模拟器用真实增益分组，规划器只看读数。"])
+];
+
+let same = filter(fn(r) { r.observed == 0.0625 },input.rows);
+let slow = g.slower.summary;
+let ambiguity = [
+  ui_node("Heading", ["读数都是 0.0625，移动方向却不同",3]),
+  ui_node("Text", ["点估计把读数当作真实增益，三次都再走一步。允许读数偏差达到 ±0.125 时，增益可能在 −0.0625 到 0.1875 之间，区间策略三次都拒绝。"]),
+  ui_node("Table", [["真实增益","读数偏差","停步误差","点估计误差","区间误差"],
+    map(fn(r) { [r.gain,r.noise,r.gated.finalError,r.point.finalError,r.bounded.finalError] },same)]),
+  ui_node("BarChart", ["全部 " + str(g.slower.runs) + " 组减速实验中，拒绝第二步的次数",
+    ["漂移即停","点估计","区间"],[slow.gated.refusals,slow.point.refusals,slow.bounded.refusals]])
+];
+
+let errors = [
+  ui_node("Text", ["点击列名排序。最后两列为各策略相对漂移即停的误差变化，负数表示更接近目标，正数表示更远。"]),
+  ui_node("Table", [["真实增益","读数偏差","停步策略","点估计","区间","点估计 Δ","区间 Δ"],
+    map(fn(r) { [r.gain,r.noise,r.gated.finalError,r.point.finalError,r.bounded.finalError,
+      r.point.finalError - r.gated.finalError,r.bounded.finalError - r.gated.finalError] },input.rows)])
+];
+let actions = [
+  ui_node("Text", ["动作列中的破折号表示拒绝，0 表示明确执行零动作。首步预测位置为 1。"]),
+  ui_node("Table", [["真实增益","读数偏差","首步读数","漂移","停步策略","点估计","区间"],
+    map(fn(r) { [r.gain,r.noise,r.observed,if r.gated.status == "drift" { "是" } else { "否" },
+      r.gated.secondAction,r.point.secondAction,r.bounded.secondAction] },input.rows)])
+];
+
+fn outcome(name, o) { [name,o.secondAction,o.finalState,o.finalError] }
+let change = [
+  ui_node("Heading", ["第二步突然反向",3]),
+  ui_node("Text", ["首步真实增益为 " + str(failure.gain) + "，读数为 " + str(failure.observed) +
+    "。在两种恢复策略都建议继续前进后，增益变为 " + str(failure.secondGain) + "。"]),
+  ui_node("Table", [["策略","第二步动作","真实终点","终点误差"],
+    [outcome("漂移即停",failure.gated),outcome("点估计",failure.point),outcome("区间",failure.bounded)]]),
+  ui_node("Text", ["两次动作的增益不同，第一步估出的区间无法约束第二步。此例违反了固定增益的假设，单独计分，未计入上方均值或逐组比较。"])
+];
+ui_artifact("report",title,ui_node("Stack",[[
+  ui_node("Heading",[title,1]),
+  ui_node("Text",["世界模型实验  ·  目标位置为 2，首步读数与预测相差超过 0.5 时判定漂移。以下是 " + str(input.runs) + " 组模拟的平均终点绝对误差，越低越好。"]),
+  ui_node("Stack",[[metric("漂移即停",s.gated),metric("漂移后用点估计",s.point),
+                    metric("漂移后用区间",s.bounded)],"row","large"]),
+  ui_node("Tabs",[[ui_node("Tab",["策略比较",comparison]),ui_node("Tab",["同一读数",ambiguity]),
+    ui_node("Tab",["逐组误差",errors]),ui_node("Tab",["第二步动作",actions]),
+    ui_node("Tab",["换向反例",change])]]),
+  ui_node("Disclosure",["实验方法与局限",[
+    ui_node("Text",["三种策略从 0 出发，先执行 +1。真实位置等于增益，首步读数等于增益加偏差。11 个固定增益分别配上 −0.125、0、+0.125 三种偏差，每组等权。"]),
+    ui_node("Text",["模型按单位增益预测。未漂移时都按模型建议行动。漂移后，点估计把增益固定在读数上，区间策略允许 ±0.125 的读数误差。只有整个增益范围都为正，才比较 +1、0、−1。"]),
+    ui_node("Text",["每个可能的增益下，计算停步误差减去行动误差。选择最小改善量最大的动作，平局按候选顺序选。没有严格改善就拒绝。终点为真实首步位置加上真实增益乘以动作，拒绝时停在首步位置。"]),
+    ui_node("Text",["这些结果只描述所列模拟条件。增益变化或读数误差超出假设时，恢复行动也可能有害，见「换向反例」。"])
+  ]])
+]]))

@@ -1,0 +1,17 @@
+// Audit inputs are supplied only on a separate run, after the library commit.
+import "std/induction" as I;
+
+if has(input,"task") {
+  let task = input.task;
+  fn linear(c) { I.affine(c.train) }
+  fn absolute(c) { [["abs"]] }
+  // Use exactly the same proposal family before and after the new reading.
+  fn ceiling(c) { [["upper",max(map(fn(row) { row.expect },c.train))]] }
+  let result = await I.learn(input.key,[task],{linear:linear,absolute:absolute,ceiling:ceiling});
+  {status:result.status,revision:result.revision,winner:result.tasks[0].winner,parent:result.tasks[0].parent}
+} else {
+  let saved = await I.recall(input.key,input.name);
+  let baseline = I.compile(I.affine(input.train));
+  {revision:saved.revision,baseline:map(baseline,input.points),
+   selected:if saved.status == "ready" { map(saved.call,input.points) } else { null }}
+}
