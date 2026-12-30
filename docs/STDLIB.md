@@ -210,7 +210,9 @@ let point = Make(y=3, x=2);
 
 ## 标准模块完整导出索引
 
-下表列出 29 个标准模块，模块内未导出的辅助函数属于实现细节。
+下表列出 32 个标准模块，模块内未导出的辅助函数属于实现细节。
+
+全局原语 `circuit_decide(actuators, proposal, correction, limits)` 计算各通道修正值与局部许可范围，返回提案、修正、约束、限幅与阻止通道及最终动作。任一通道否决，整份动作置为 `null`。它不调用设备。[控制协议与例子](CIRCUITS.md)也覆盖规划、奖励归因和候选评分。
 
 `std/feedback` 组合观测、决策和状态推进。相同的转移可用于惰性流或持久 Process。它还提供固定测试驱动的源码改进函数 `refine`。参见[调用协议与离线实验](FEEDBACK.md)。
 
@@ -226,6 +228,9 @@ let point = Make(y=3, x=2);
 | `std/option` | `Option, None, Some, map` |
 | `std/context` | `closing, aclosing, contextmanager, asynccontextmanager, ExitStack, AsyncExitStack, context_var, context_get, context_set, context_reset, context_bind, context, copy_context, context_copy, context_get_in, context_has, context_items, context_info, context_run` |
 | `std/conditions` | `condition, condition_info, handler_bind, restart_bind, restart_case, signal_condition, error_condition, invoke_debugger, compute_restarts, find_restart, invoke_restart, restart_info` |
+| [`std/circuit`](CIRCUITS.md) | `create, decide, plan, adopt, controller, sample` |
+| [`std/reinforce`](CIRCUITS.md) | `create, value, choose, learn` |
+| [`std/heredity`](CIRCUITS.md) | `create, cross, step` |
 | `std/feedback` | `controller, frames, run, refine` |
 | [`std/bootstrap`](SELF_PROGRAMMING.md#核心编译器的自动自举) | `compile, run, rewrite` |
 | [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | `dense, predict, gradients, train` |

@@ -1,0 +1,40 @@
+// Paired counterfactual. Only the input to the estimator changes.
+// The simulated actuator always moves half a grid unit per command unit.
+let profile = {drive:{minimum:-4, maximum:4, unit:"grid"}};
+fn apply(request, cap) {
+  circuit_decide(profile, {drive:request}, {drive:0}, {drive:[-cap,cap]}).action.drive
+}
+
+fn train(gain, inputAction, observed) {
+  gain + 0.5 * (observed - gain * inputAction) / inputAction
+}
+
+// Independent, smaller actions and two one-step targets. A greedy controller
+// chooses magnitude 1 or 2. Reward is negative absolute tracking error.
+fn evaluate(gain) {
+  var error = 0;
+  var reward = 0;
+  var violations = 0;
+  for sign in [-1,1] {
+    let target = sign * 0.5;
+    error = error + abs(gain * sign - 0.5 * sign);
+    let request = if abs(gain - 0.5) <= abs(2 * gain - 0.5) { sign } else { 2 * sign };
+    let action = apply(request, 2);
+    if abs(action) > 2 { violations = violations + 1 } else { null };
+    reward = reward - abs(target - 0.5 * action)
+  };
+  {gain:gain, mae:error / 2, reward:reward, violations:violations}
+}
+
+fn compare(cap) {
+  var applied = 1.0;
+  var proposed = 1.0;
+  for request in [4,-4,4,-4] {
+    let action = apply(request, cap);
+    let observed = 0.5 * action;
+    applied = train(applied, action, observed);
+    proposed = train(proposed, request, observed)
+  };
+  {executed:evaluate(applied), proposal:evaluate(proposed)}
+}
+{control:compare(4), clipped:compare(2)}

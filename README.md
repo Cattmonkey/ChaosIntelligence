@@ -184,6 +184,7 @@ ui_artifact("page", "系统实时网络",
 | 从学习到代码 | `./bin/chaos examples/learning-core/main.chaos` 将观测转成函数，两轮候选经固定测试筛选，原函数保持可用 | [完整程序](examples/learning-core/main.chaos) · [逐步解释](docs/FEEDBACK.md#把观测变成函数) |
 | 计算核心 | `./bin/chaos examples/bootstrap.chaos` 在纸带上完成二进制进位，核对停机状态与输出 | [Lean 机械化证明](proofs/README.md) · [两计数器机](examples/feedback-machine.chaos) |
 | 神经网络 | 用纯 Chaos 逐样本训练全连接网络。安装 PyTorch 后，可将卷积、注意力与 Transformer 编码块组合成模型，批量训练并保存新权重 | [反馈学习](examples/learning-neural.chaos) · [批量训练](examples/torch-neural.chaos) · [学习传感器趋势](examples/torch-layers.chaos) · [按验证结果更新模型](examples/torch-controller.chaos) · [算子与安装](docs/GPU_COMPUTE.md) |
+| 仿生控制与学习 | 运行 `./bin/chaos run --example circuit`，看局部控制怎样限制动作、网络怎样按实际动作学习、下一轮怎样使用校准结果 | [控制器源码](examples/circuit.chaos) · [设计与复现实验](docs/CIRCUITS.md) · [研究依据](docs/MOTOR_CONTROL_RESEARCH.md) |
 | 混合计算 | 从 Aer 的测量计数学习未知角度，或用合成数字信号研究储备池记忆 | [量子与神经网络](examples/feedback/hybrid.chaos) · [后端与运行方法](examples/feedback/README.md) |
 | 长期目标 | Bot 组合计划、执行与验收；Session／Process 持久化工作状态 | [原生 Bot](docs/NATIVE_BOTS.md) · [持久示例](examples/durable-bot/main.chaos) |
 | 交互与引导 | 订阅公开事件、在接收点追加指导、显式停止 | [实时交互](docs/REALTIME.md) |

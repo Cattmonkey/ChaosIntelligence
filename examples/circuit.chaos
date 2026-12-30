@@ -1,0 +1,66 @@
+// One simulated reach. The policy requests 4, the local controller allows 2.
+// Between episodes, compare three calibration gains on the measured movement.
+import "std/circuit" as C;
+import "std/feedback" as F;
+import "std/heredity" as H;
+import "std/neural" as N;
+import "std/reinforce" as Q;
+
+let profile = {
+  drive: {minimum:-6, maximum:6, unit:"grid"},
+  grip: {minimum:0, maximum:1, unit:"fraction"}
+};
+let network = [N.dense([[0, 1]], [0], "relu"), N.dense([[-1]], [-1])];
+let q = Q.create(network, rate=0.05, sync=2, stateWidth=1);
+let goal = 10;
+fn planner(brief) {
+  let policy = Q.choose(q, [goal - brief.observation[0]], [[4], [6]]);
+  {drive:policy.action[0], grip:1}
+}
+let calibration = H.create([1], [0.1], [1]);
+let idle = C.create("reach-01", profile, {drive:0, grip:0}, [4],
+                     {goal:goal, q:q, calibration:calibration}, ttl=1);
+let start = C.adopt(idle, await C.plan(idle, planner, 1));
+
+fn correct(c) {
+  let gain = c.memory.calibration.genes[0];
+  {drive:c.intent.drive * (1 / gain - 1), grip:0}
+}
+fn predict(c) { [c.observation[0] + c.memory.calibration.genes[0] * c.action.drive] }
+fn simulator(goal) {
+  fn simulate(c) {
+    let position = c.observation[0] + 0.5 * c.action.drive;
+    {id:c.id, executed:c.action, observation:[position],
+     reward:if position == goal { 0 } else { -1 }, done:true}
+  }
+  simulate
+}
+fn score(c) {
+  map(fn(pair) { -abs(pair[1] - pair[0] * c.genes[0]) }, c.cases)
+}
+fn adapt(c) {
+  let t = C.sample(c.evidence, ["drive"]);
+  let state = [c.memory.goal - t.state[0]];
+  let update = Q.learn(c.memory.q, state, t.executed, t.reward, [], [], t.terminal);
+  {goal:c.memory.goal, q:update.learner, calibration:c.memory.calibration, td:update.error}
+}
+
+let limbs = {drive:fn(v) { [-2, 2] }, grip:fn(v) { [0, 1] }};
+fn controller(goal) { C.controller(limbs, correct, predict, simulator(goal), adapt) }
+let result = await F.run(controller(start.memory.goal), start, 1);
+let e = result.output;
+let learned = result.state.memory;
+
+// Score off the control path. Transfer only the selected gain and learned network.
+let t = C.sample(e, ["drive"]);
+let sample = [t.executed[0], t.nextState[0] - t.state[0]];
+let fit = await H.step(learned.calibration, [0.25], [sample], score, cut=0, index=0, delta=0.25);
+let probe = C.create("reach-02", profile, {drive:0.5, grip:1}, [5],
+                     {goal:5.5, q:learned.q, calibration:fit.state});
+let next = await F.run(controller(probe.memory.goal), probe, 1);
+{requested:e.decision.proposal.drive, executed:e.receipt.executed.drive,
+ predicted:e.prediction[0], observed:e.receipt.observation[0],
+ goalGap:goal - e.receipt.observation[0], residual:e.residual[0], td:learned.td,
+ inheritedGain:fit.state.genes[0], winner:fit.winner, updates:next.state.memory.q.steps,
+ probe:{correction:next.output.decision.correction.drive, executed:next.output.receipt.executed.drive,
+        observed:next.output.receipt.observation[0], residual:next.output.residual[0]}}

@@ -1,0 +1,137 @@
+// One bounded generation of a software policy. Only numbers are inherited.
+// The caller supplies the split and perturbation so a run can be replayed.
+fn numbers(items: List, width: Int) {
+  if length(items) != width { throw "Heredity vector width mismatch" } else { null };
+  for v in items {
+    if !contains(["Int", "Number"], type_of(v)) {
+      throw "Heredity requires numeric coordinates"
+    } else { null }
+  };
+  items
+}
+
+fn constrained(genes: List, state: Record) {
+  let n = length(state.lower);
+  numbers(genes, n);
+  for i in range(n) {
+    if genes[i] < state.lower[i] || genes[i] > state.upper[i] {
+      throw "Heredity coordinate outside its bounds"
+    } else { null }
+  };
+  genes
+}
+
+fn validate(state: Record) {
+  if sort(keys(state)) != ["generation", "genes", "lower", "upper"] ||
+     type_of(state.generation) != "Int" || state.generation < 0 {
+    throw "Expected genes, lower, upper and a nonnegative generation"
+  } else { null };
+  let n = length(state.genes);
+  if n < 1 || n > 16 { throw "Heredity requires 1..16 coordinates" } else { null };
+  numbers(state.lower, n);
+  numbers(state.upper, n);
+  constrained(state.genes, state);
+  state
+}
+
+fn create(genes: List, lower: List, upper: List) -> Record {
+  validate(process_step({genes: genes, lower: lower, upper: upper, generation: 0}).state)
+}
+
+fn breed(state, mate, cut, index, delta) {
+  let n = length(state.genes);
+  constrained(mate, state);
+  if cut < 0 || cut > n || index < 0 || index >= n {
+    throw "Heredity cut or mutation index outside vector"
+  } else { null };
+  map(fn(i) {
+    let gene = if i < cut { state.genes[i] } else { mate[i] };
+    if i == index {
+      min([state.upper[i], max([state.lower[i], gene + delta])])
+    } else { gene }
+  }, range(n))
+}
+
+fn cross(state: Record, mate: List, cut: Int, index: Int, delta: Number) -> List {
+  let args = process_step([state, mate, delta]).state;
+  breed(validate(args[0]), args[1], cut, index, args[2])
+}
+
+// Own one cold task per callback. Live values cannot escape the data boundary.
+async fn invoke(group: TaskGroup, callback: Function, input, width: Int) {
+  let result = callback(process_step(input).state);
+  let completed = if type_of(result) == "Task" { await group.spawn(result) } else { result };
+  // Validate in the worker: a malformed result must cancel even an earlier
+  // sibling blocked on a channel, before the ordered join can finish.
+  numbers(process_step(completed).state, width)
+}
+
+fn dominates(left, right) {
+  var improved = false;
+  for i in range(length(left)) {
+    if left[i] < right[i] { return false } else { null };
+    if left[i] > right[i] { improved = true } else { null }
+  };
+  improved
+}
+
+// A challenger must strictly dominate every distinct competitor on the
+// fixed score vector. Incomparable frontiers and tied maxima keep the parent.
+fn select(trials) {
+  for challenger in trials {
+    if challenger.origin != "parent" &&
+       all(fn(other) { challenger.origin == other.origin ||
+                       dominates(challenger.scores, other.scores) }, trials) {
+      return challenger
+    } else { null }
+  };
+  trials[0]
+}
+
+async fn step(state: Record, mate: List, cases: List, score: Function,
+              *, cut: Int, index: Int, delta: Number, propose = null) -> Record {
+  staticmethod(score);
+  if length(cases) < 1 || length(cases) > 16 {
+    throw "Heredity requires 1..16 validation cases"
+  } else { null };
+  let request = process_step({state: state, mate: mate, cases: cases, delta: delta}).state;
+  let parent = validate(request.state);
+  let child = breed(parent, request.mate, cut, index, request.delta);
+  let generation = parent.generation + 1;
+  let family = {parent: parent.genes, mate: request.mate, child: child};
+  let proposal = if type_of(propose) == "Null" { null } else {
+    staticmethod(propose);
+    let brief = merge(family, {lower: parent.lower, upper: parent.upper, generation: generation});
+    let draft = async with task_group() as group {
+      await group.spawn(invoke(group, propose, brief, length(child)))
+    };
+    constrained(draft, parent)
+  };
+  let entries = if proposal == null { family } else { set(family, "proposal", proposal) };
+  let trials = async with task_group() as group {
+    var unique = [];
+    var jobs = {};
+    for origin in keys(entries) {
+      let genes = entries[origin];
+      if !contains(unique, genes) {
+        unique = append(unique, genes);
+        let job = invoke(group, score, {genes: genes, cases: request.cases}, length(request.cases));
+        jobs = set(jobs, origin, group.spawn(job))
+      } else { null }
+    };
+    var rows = [];
+    for origin in keys(jobs) {
+      let scores = await jobs[origin];
+      rows = append(rows, {origin: origin, genes: entries[origin], scores: scores})
+    };
+    rows
+  };
+  let winner = select(trials);
+  let next = merge(parent, {genes: winner.genes, generation: generation});
+  let lineage = merge(family, {proposal: proposal, generation: generation,
+                               cut: cut, index: index, delta: request.delta});
+  process_step({state: next, accepted: winner.origin != "parent", winner: winner.origin,
+                lineage: lineage, trials: trials}).state
+}
+
+export {create, cross, step};

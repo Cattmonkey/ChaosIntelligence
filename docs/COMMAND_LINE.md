@@ -55,7 +55,7 @@ chaos --help
 
 - `examples` 列出当前版本的精选示例和依赖。`--json` 按名称返回入口路径 `path`、说明 `title` 和可选依赖 `requires`。
 - `examples show 名称` 只打印入口源码。`run --example 名称` 从随包资源加载程序及其模块，不改动当前项目入口。名称与文件、`-c`、`--root` 互斥。
-- `report`、`page` 和 `slides` 分别生成报告、页面和演示。`evolve` 验证候选函数，`quantum` 模拟量子反馈，`memory` 观察短时记忆，`neural` 训练两层网络。这七项都能离线运行。`torch` 运行五轮训练实验，需额外安装 PyTorch。
+- `report`、`page` 和 `slides` 分别生成报告、页面和演示。`evolve` 验证候选函数，`quantum` 模拟量子反馈，`memory` 观察短时记忆，`neural` 训练两层网络。`circuit` 演示[仿生控制与策略遗传](CIRCUITS.md)。这八项都能离线运行。`torch` 运行五轮训练实验，需额外安装 PyTorch。
 
 默认 `run` 打印最终结果 JSON。若程序直接返回一个页面、报告或演示，可加 `--html`，例如 `./chaos run my-page.chaos --html my-page.html`。成功后终端输出包含 `path`、`kind` 和 `hash` 的 JSON。导出的文件可离线交互，实时状态需在 IDE 中查看。
 

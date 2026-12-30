@@ -109,6 +109,7 @@ In project ZIPs from v0.159.0, `./chaos update --check` checks GitHub for a stab
 | Learn a policy from observations, emit an ordinary Chaos function and verify it against held-out cases | [Run the offline example](examples/learning-core/main.chaos) |
 | Machine-checked simulation of arbitrary single-tape machines by the unbounded pure core | [Lean proofs and reproducible vectors](proofs/README.md) · [Binary increment](examples/bootstrap.chaos) |
 | Train dense networks in pure Chaos. With PyTorch, combine convolution, attention and Transformer encoder blocks, train on batches and save the updated weights. | [Online learning](examples/learning-neural.chaos) · [Batch training](examples/torch-neural.chaos) · [Learn a sensor trend](examples/torch-layers.chaos) · [Accept updates after validation](examples/torch-controller.chaos) · [Setup](docs/GPU_COMPUTE.md) |
+| Run `./bin/chaos run --example circuit` to see asynchronous planning, local limits, Q-learning and calibration on a simulated actuator. | [Source](examples/circuit.chaos) · [Protocol and experiments (中文)](docs/CIRCUITS.md) |
 | Local Aer measurements and read-only numerical signals | [Hybrid readout](examples/feedback/hybrid.chaos) · [Experiments](examples/feedback/README.md) |
 | Goals, persistent work, and user guidance at receiving checkpoints | [Native Bots](docs/NATIVE_BOTS.md) · [Real-time interaction](docs/REALTIME.md) |
 | Model configuration and reusable agent workflows | [Model setup](docs/MODEL_CONFIGURATION.md) · [Five model examples](docs/MODEL_EXAMPLES.md) |

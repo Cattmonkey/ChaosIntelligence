@@ -1,0 +1,138 @@
+// Off-policy, one-transition Q-learning. Network inputs are [state..., action...].
+// Every choice and update is explicit; data can be checkpointed between steps.
+import "std/neural" as N;
+
+fn parameters(rate: Number, gamma: Number, sync: Int, steps: Int) {
+  if rate <= 0 || gamma < 0 || gamma > 1 || sync < 1 || steps < 0 {
+    throw "Expected rate > 0, gamma in [0,1], sync >= 1 and steps >= 0"
+  } else { null }
+}
+
+fn width(model: List) -> Int {
+  if length(model) == 0 || type_of(model[0]) != "Record" {
+    throw "Expected a Q network"
+  } else { null };
+  let row = model[0].weights[0];
+  if type_of(row) != "List" || length(row) < 2 {
+    throw "A Q network requires state and action coordinates"
+  } else { length(row) }
+}
+
+fn partition(size, total) {
+  if type_of(size) != "Int" || size < 1 || size >= total {
+    throw "Expected a positive state width smaller than the Q network input"
+  } else { null }
+}
+
+// A scalar dense model takes state coordinates followed by action coordinates.
+// Supply stateWidth to pin the split now, or let the first update bind it.
+fn create(model: List, *, rate: Number = 0.05, gamma: Number = 0.95,
+          sync: Int = 8, stateWidth = null) -> Record {
+  parameters(rate, gamma, sync, 0);
+  let frozen = json_copy(model);
+  let total = width(frozen);
+  if type_of(stateWidth) != "Null" { partition(stateWidth, total) } else { null };
+  N.predict(frozen, [0 for i in range(total)]);
+  {online: model, target: frozen, rate: rate, gamma: gamma,
+   sync: sync, steps: 0, stateWidth: stateWidth}
+}
+
+// All three operations consume the online model via N.predict or N.train.
+// Check the persisted target even on a terminal step, without evaluating it.
+fn check(raw: Record, state: List) {
+  let learner = json_copy(raw);
+  parameters(learner.rate, learner.gamma, learner.sync, learner.steps);
+  let total = width(learner.online);
+  let size = learner.stateWidth;
+  if size == null && learner.steps == 0 { partition(length(state), total) } else {
+    partition(size, total);
+    if size != length(state) { throw "Q state width mismatch" } else { null }
+  };
+  if length(keys(learner)) != 7 || type_of(learner.target) != "List" ||
+     length(learner.online) != length(learner.target) {
+    throw "Invalid Q learner"
+  } else { null };
+  var inputs = total;
+  for pair in zip(learner.online, learner.target) {
+    let [online, target] = pair;
+    if type_of(target) != "Record" || length(keys(target)) != 3 ||
+       target.activation != online.activation || length(target.bias) != length(online.bias) {
+      throw "Q model architectures differ"
+    } else { null };
+    let layer = N.dense(target.weights, target.bias, target.activation);
+    if length(layer.weights[0]) != inputs { throw "Q target layer width mismatch" } else { null };
+    inputs = length(layer.bias)
+  }
+}
+
+fn features(state: List, action: List) -> List {
+  if length(state) == 0 || length(action) == 0 {
+    throw "Q state and action must be nonempty vectors"
+  } else { flatten([state, action]) }
+}
+
+// Estimate one action value from the online network, with no learning step.
+fn value(learner: Record, state: List, action: List) -> Number {
+  check(learner, state);
+  N.predict(learner.online, features(state, action))
+}
+
+fn scores(model, state, actions: List) -> List {
+  if length(actions) == 0 {
+    throw "Supply at least one allowed action"
+  } else {
+    [N.predict(model, features(state, action)) for action in actions]
+  }
+}
+
+// The caller controls exploration, including RNG state. Candidate order breaks ties.
+fn choose(learner: Record, state: List, actions: List, *, explore = null) -> Record {
+  check(learner, state);
+  if type_of(explore) != "Null" && (type_of(explore) != "Int" || explore < 0 || explore >= length(actions)) {
+    throw "Exploration requires a valid candidate index"
+  } else { null };
+  let values = scores(learner.online, state, actions);
+  var index = 0;
+  if type_of(explore) == "Null" {
+    for i in range(1, length(values)) {
+      if values[i] > values[index] { index = i } else { null }
+    }
+  } else { index = explore };
+  {action: actions[index], index: index, values: values}
+}
+
+// An optional terminal observation may be recorded but never evaluated by Q.
+fn terminal_vector(xs: List, size: Int) {
+  if length(xs) != size || any(fn(x) { !contains(["Int", "Number"], type_of(x)) }, xs) {
+    throw "Invalid terminal transition vector"
+  } else { null }
+}
+
+// Attribute the observed reward to the executed action, even after intervention.
+// The target uses pre-update parameters; terminal transitions never bootstrap.
+// Error is signed target - prediction. Loss is half its square. The updated
+// online parameters replace the frozen target every sync completed transitions.
+fn learn(learner: Record, state: List, executed: List, reward: Number,
+         nextState: List, nextActions: List, terminal: Bool) -> Record {
+  check(learner, state);
+  let x = features(state, executed);
+  let target = if terminal {
+    if length(nextState) != 0 { terminal_vector(nextState, length(state)) } else { null };
+    for action in nextActions { terminal_vector(action, length(executed)) };
+    reward
+  } else {
+    if length(nextState) != length(state) {
+      throw "Q state width changed during transition"
+    } else { null };
+    reward + learner.gamma * max(scores(learner.target, nextState, nextActions))
+  };
+  let step = N.train(learner.online, x, target, learner.rate);
+  let steps = learner.steps + 1;
+  let synced = steps % learner.sync == 0;
+  let frozen = if synced { json_copy(step.model) } else { learner.target };
+  let successor = merge(learner, {online: step.model, target: frozen, steps: steps, stateWidth: length(state)});
+  {learner: successor, prediction: step.prediction, target: target,
+   error: target - step.prediction, loss: step.loss, synced: synced}
+}
+
+export {create, value, choose, learn};

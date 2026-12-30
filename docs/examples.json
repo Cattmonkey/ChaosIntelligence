@@ -1,5 +1,17 @@
 [
   {
+    "id": "circuit-decision",
+    "expect": [2, ["drive"], null, ["drive"]]
+  },
+  {
+    "id": "circuit-slow-plan",
+    "expect": [1, [1], 1, 3]
+  },
+  {
+    "id": "circuit-selection",
+    "expect": ["child", [0.5], 3]
+  },
+  {
     "id": "bootstrap-core",
     "expect": [42, true]
   },

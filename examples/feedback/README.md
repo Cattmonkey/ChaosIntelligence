@@ -8,6 +8,10 @@
 ./bin/chaos run examples/feedback/online-readout.chaos
 ```
 
+## 智能体如何从实际动作学习？
+
+从仓库根目录运行 `./bin/chaos run --example circuit`。再用 [credit.chaos](credit.chaos) 比较两种动作归因，用 [agent-heredity.chaos](agent-heredity.chaos) 在四项模拟任务中筛选策略权重。三个程序默认都离线运行。详见[设计、结果与可选模型配置](../../docs/CIRCUITS.md)。
+
 ## 看见一个比特，能决定下一步吗？
 
 [bell.chaos](bell.chaos) 用四个复振幅表示两个量子比特。先对第一位做 Hadamard 变换，再做受控翻转，得到 Bell 态 `(|00⟩ + |11⟩) / √2`。程序分别计算两个测量结果，用振幅模方求概率，投影后除以概率的平方根恢复归一化。

@@ -93,6 +93,7 @@ observe 接收 `{phase,revision,ids,executions,total}`，total 为 4k；数据�
 | 你要改变什么 | 使用什么 |
 | --- | --- |
 | 本任务的提示、操作策略、记忆或角色数据 | `std/evolve` 的候选、实际执行和组合 |
+| 可量化的策略参数或动作价值 | [策略遗传与强化学习](CIRCUITS.md)，按分项验证选择参数，按已执行的动作更新价值 |
 | 下一项任务的改进策略与经验 | 将新 snapshot 提交为 Process state；共同 base 不变 |
 | 项目源码及对应持久状态 | [process_evolve](PROCESS_EVOLUTION.md)：真实 Program、测试、授权与原子采用 |
 | 模型目录及路由候选 | [模型配置](MODEL_CONFIGURATION.md)的发现、autoUpgrade 和失败切换 |
