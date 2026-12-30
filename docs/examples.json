@@ -1,5 +1,13 @@
 [
   {
+    "id": "world-learn",
+    "expect": [[0], [1], [4.0], 2]
+  },
+  {
+    "id": "world-select",
+    "expect": ["ready", [0], "uncertain", 2, "drift", null]
+  },
+  {
     "id": "replay-action",
     "expect": [[1], 2, 1, 0]
   },

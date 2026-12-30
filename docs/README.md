@@ -25,6 +25,7 @@
 | 10. 用测量结果训练网络 | [纯 Chaos 小网络](FEEDBACK.md#在反馈循环中训练神经网络) · [可选算子安装](INSTALLATION.md#gpu-与-mac-m-系列) · [五轮验证结果](FEEDBACK.md#查看五轮验证结果) |
 | 11. 让智能体根据动作结果学习 | [仿生控制、强化学习与策略遗传](CIRCUITS.md) · [运动控制研究与实验](MOTOR_CONTROL_RESEARCH.md) |
 | 12. 学习新任务时怎样保留旧能力 | [经验回放、策略复核和任务路由](CONTINUAL_LEARNING.md) · [可运行实验](../examples/feedback/retention.chaos) |
+| 13. 预测失准后还该执行吗 | [世界模型与短程规划](WORLD_MODELS.md) · [控制器示例](../examples/feedback/world.chaos) |
 
 project ZIP、portable SDK ZIP 与 wheel 的用途不同，选择方式见[安装](INSTALLATION.md)。项目目录不是内置 Python 的独立 exe；纯计算可离线，首次完整 IDE／模型依赖需要显式 setup。
 

@@ -16,6 +16,10 @@
 
 在仓库根目录运行 `./bin/chaos run --example retention` 对比训练次序。运行 `./bin/chaos run --example consolidate --input-json 1` 查看平均分上升但旧任务退步的拒绝记录。[专门策略](specialize.chaos)演示任务冲突。用 `python3 -m examples.feedback.retention_study --html retention.html` 生成八组初值的交互报告，输出文件须尚不存在。详见[持续学习手册](../../docs/CONTINUAL_LEARNING.md)。
 
+## 预测失准后要不要继续执行？
+
+运行 `./bin/chaos run --example world`，对比加上 `--input-json 1` 后的下一步动作。[控制器](world.chaos)只采纳首步意图。[对照实验](world-study.chaos)让三个策略面对相同扰动。用 `python3 -m examples.feedback.world_study --html world.html` 在仓库根目录生成可离线查看的交互报告，文件名须尚未使用。用[并发提案示例](agent-world.chaos)比较普通函数与智能体提供的路线，默认离线。详见[世界模型手册](../../docs/WORLD_MODELS.md)。
+
 ## 看见一个比特，能决定下一步吗？
 
 [bell.chaos](bell.chaos) 用四个复振幅表示两个量子比特。先对第一位做 Hadamard 变换，再做受控翻转，得到 Bell 态 `(|00⟩ + |11⟩) / √2`。程序分别计算两个测量结果，用振幅模方求概率，投影后除以概率的平方根恢复归一化。

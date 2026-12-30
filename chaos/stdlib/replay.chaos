@@ -24,14 +24,19 @@ fn numeric(xs: List, width: Int) {
   } else { null }
 }
 
-// Both offline fixtures and recorded transitions have the same exact schema.
-fn transition(t: Record) {
-  if sort(keys(t)) != ["executed","id","nextActions","nextState","reward","state","terminal"] ||
+// Q-learning needs a successor mask. A forward model only needs the observed
+// transition. If supplied, a mask is always checked, even for a forward model.
+fn validate(t: Record, requireMask: Bool) {
+  let masked = has(t, "nextActions");
+  let fields = if masked {
+    ["executed","id","nextActions","nextState","reward","state","terminal"]
+  } else { ["executed","id","nextState","reward","state","terminal"] };
+  if (requireMask && !masked) || sort(keys(t)) != fields ||
      type_of(t.id) != "List" || length(t.id) != 3 ||
      type_of(t.id[1]) != "Int" || t.id[1] < 0 || type_of(t.id[2]) != "Int" || t.id[2] < 1 ||
      type_of(t.terminal) != "Bool" || !contains(["Int","Number"], type_of(t.reward)) ||
-     type_of(t.nextActions) != "List" || length(t.nextActions) > 16 ||
-     t.terminal != (length(t.nextActions) == 0) {
+     (masked && (type_of(t.nextActions) != "List" || length(t.nextActions) > 16 ||
+                 t.terminal != (length(t.nextActions) == 0))) {
     throw "Invalid replay transition or successor mask"
   } else { null };
   label(t.id[0]);
@@ -40,8 +45,12 @@ fn transition(t: Record) {
   numeric(t.executed, width);
   numeric(t.state, length(t.state));
   numeric(t.nextState, length(t.state));
-  for a in t.nextActions { numeric(a, width) };
+  for a in get(t, "nextActions", []) { numeric(a, width) };
   t
+}
+
+fn transition(sample: Record, *, requireMask: Bool = true) -> Record {
+  validate(process_step(sample).state, requireMask)
 }
 
 fn fit(learner: Record, samples: List) -> Record {
@@ -50,7 +59,7 @@ fn fit(learner: Record, samples: List) -> Record {
   var updates = [];
   var seen = {};
   for item in process_step(samples).state {
-    let t = transition(item);
+    let t = validate(item, true);
     let key = json_stringify(t.id);
     if has(seen, key) && seen[key] != t { throw "Conflicting replay identity" } else { null };
     seen = set(seen, key, t);
@@ -85,7 +94,7 @@ fn checked(memory: Record) {
     if type_of(lane) != "List" || length(lane) > m.capacity { throw "Invalid replay lane" } else { null };
     var prev = null;
     for row in lane {
-      let t = transition(row);
+      let t = validate(row, true);
       if size == null { size = length(t.state) } else { null };
       if t.id[0] != key || length(t.executed) != width || length(t.state) != size {
         throw "Replay identity or dimensions changed"
@@ -107,7 +116,7 @@ fn create(runs: List, channels: List, *, capacity: Int = 1) -> Record {
 // reintroduced by delivery retries. The last retained turn is the watermark.
 fn record(memory: Record, evidence: Record, nextActions: List = []) -> Record {
   let m = checked(memory);
-  let t = transition(process_step(set(C.sample(evidence, m.channels), "nextActions", nextActions)).state);
+  let t = transition(set(C.sample(evidence, m.channels), "nextActions", nextActions));
   let key = t.id[0];
   if !has(m.lanes, key) { throw "Unregistered replay run" } else { null };
   let lane = m.lanes[key];
@@ -148,4 +157,4 @@ fn draw(memory: Record, limit: Int, *, offset: Int = 0) -> Record {
   {samples:slice(rows, offset, end), nextOffset:if end == n { 0 } else { end }}
 }
 
-export {create, record, draw, fit};
+export {create, record, draw, fit, transition};

@@ -1,0 +1,44 @@
+// Two training observations fit x' = x + u. The held-out probe ends at x = 0.
+// Only the simulator knows the gain that applies after the probe.
+import "std/dynamics" as D;
+import "std/world" as W;
+
+fn sample(key, turn, x, u, nextX) {
+  {id:[key,0,turn], state:[x], executed:[u], reward:0, nextState:[nextX], terminal:false}
+}
+let first = D.learn(D.create(1,1,rate=0.5), sample("plus",1,0,1,1));
+let m = D.learn(first.model, sample("minus",1,0,-1,-1)).model;
+let goal = 2;
+fn cost(path) { abs(path.states[length(path.states)-1][0] - goal) }
+let probe = sample("cart",1,-1,1,0);
+let paths = [[[1],[1]], [[1],[0]], [[0],[0]], [[-1],[0]], [[-1],[-1]]];
+let initial = W.plan([m],probe,paths,cost,maxError=0.5,maxSpread=0);
+if initial.status != "ready" { throw "Calibration failed" } else { null };
+let original = initial.trials[initial.index].actions;
+
+let gain = if input == null { 0.25 } else { input };
+fn simulate(x, u) { x + gain * u }
+let start = probe.nextState[0];
+let u = initial.action[0];
+let observed = simulate(start,u);
+let t = sample("cart",2,start,u,observed);
+
+// All branches share this first observation. The remaining horizon is one.
+// Ties go to the first candidate. The loose tolerance covers the whole grid.
+let remaining = [[[1]], [[0]], [[-1]]];
+let replan = W.plan([m],t,remaining,cost,maxError=10,maxSpread=0);
+let gated = W.plan([m],t,remaining,cost,maxError=0.5,maxSpread=0);
+if replan.status != "ready" || !contains(["ready","drift"],gated.status) {
+  throw "Unexpected planner status"
+} else { null };
+
+// A refusal leaves the simulator at its observed position. Executing zero
+// reaches the same position, but still counts as a second command.
+fn finish(action) {
+  let x = if action == null { observed } else { simulate(observed,action[0]) };
+  {secondAction:if action == null { null } else { action[0] },
+   finalState:x, finalError:abs(x-goal), overshoot:x > goal}
+}
+{gain:gain, firstAction:u, observed:observed, predictionError:gated.error,
+ gateStatus:gated.status, openLoop:finish(original[1]),
+ replan:finish(replan.action), gated:finish(gated.action)}

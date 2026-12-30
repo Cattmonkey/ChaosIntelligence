@@ -142,6 +142,13 @@
       "description": "用同一转移协议组合异步规划、局部控制、动作回执、神经网络与跨代筛选。"
     },
     {
+      "id": "world-models",
+      "path": "WORLD_MODELS.md",
+      "title": "世界模型与短程规划",
+      "section": "语言与计算",
+      "description": "从执行回执学习状态变化，比较多条预测轨迹，检验预测失准时继续执行和停步的代价。"
+    },
+    {
       "id": "continual-learning",
       "path": "CONTINUAL_LEARNING.md",
       "title": "持续学习、经验回放与策略复核",

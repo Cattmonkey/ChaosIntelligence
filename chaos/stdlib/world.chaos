@@ -1,0 +1,194 @@
+// Short-horizon forecasts are data. Only an observed transition can start a
+// plan. No forecast is an execution receipt or a training transition.
+import "std/dynamics" as D;
+import "std/replay" as R;
+import "std/circuit" as C;
+
+fn limits(count, horizon: Int) {
+  if count < 1 || count > 8 || horizon < 1 || horizon > 4 {
+    throw "Expected 1..8 paths of 1..4 actions"
+  } else { null }
+}
+
+fn validate(actions: List, horizon, width) {
+  if length(actions) != horizon { throw "Expected equal planning horizons" } else { null };
+  for a in actions {
+    if type_of(a) != "List" || length(a) != width ||
+       any(fn(x) { !contains(["Int","Number"],type_of(x)) }, a) {
+      throw "Invalid forecast action"
+    } else { null }
+  };
+  actions
+}
+
+fn bind(channels, width) {
+  if channels != [] && length(channels) != width { throw "Channel width changed" } else { null };
+  var seen = {};
+  for name in channels {
+    if type_of(name) != "String" || length(trim(name)) == 0 || has(seen,name) {
+      throw "Expected distinct channel names"
+    } else { null };
+    seen = set(seen,name,true)
+  }
+}
+
+fn discrepancy(predictions, observation) {
+  var error = 0;
+  for expected in predictions {
+    for i in range(length(observation)) {
+      error = max([error,abs(expected[i] - observation[i])])
+    }
+  };
+  error
+}
+
+// Use the applied command even when a local limit changed the intent.
+// Catch immediate train/test reuse. The caller owns the full data split.
+fn check(models, t) {
+  var predictions = [];
+  for m in models {
+    if m.lastId == t.id { throw "Check the observation before training on it" } else { null };
+    predictions = append(predictions,D.predict(m,t.state,t.executed))
+  };
+  {basis:t.id, observation:t.nextState, predictions:predictions,
+   error:discrepancy(predictions,t.nextState)}
+}
+
+fn rollout(m, start, actions) {
+  var at = start;
+  var states = [];
+  for a in actions {
+    at = D.predict(m,at,a);
+    states = append(states,at)
+  };
+  states
+}
+
+fn disagreement(traces) {
+  if length(traces) == 1 { return 0 } else { null };
+  var spread = 0;
+  for k in range(length(traces[0])) {
+    for i in range(length(traces[0][k])) {
+      let xs = [trace[k][i] for trace in traces];
+      spread = max([spread,max(xs) - min(xs)])
+    }
+  };
+  spread
+}
+
+fn trial(models, t, actions, cost, limit) {
+  let base = {actions:actions, states:[], spread:null, costs:[], score:null};
+  if has(t,"nextActions") && !contains(t.nextActions,actions[0]) {
+    return set(base,"status","masked")
+  } else { null };
+  let traces = [rollout(m,t.nextState,actions) for m in models];
+  let spread = disagreement(traces);
+  let result = merge(base,{states:traces,spread:spread});
+  if spread > limit { return set(result,"status","uncertain") } else { null };
+  var costs = [];
+  for states in traces {
+    let path = process_step({state:t.nextState, actions:actions, states:states}).state;
+    let value = cost(path);
+    if value != null && !contains(["Int","Number"],type_of(value)) {
+      throw "Path cost must return a number or null"
+    } else { null };
+    costs = append(costs,value)
+  };
+  if contains(costs,null) { merge(result,{costs:costs,status:"veto"}) }
+  else { merge(result,{costs:costs,status:"ready",score:max(costs)}) }
+}
+
+fn select(trials, channels) {
+  var best = null;
+  for i in range(length(trials)) {
+    let row = trials[i];
+    if row.status == "ready" && (best == null || row.score < trials[best].score) {
+      best = i
+    } else { null }
+  };
+  if best == null { return {status:"blocked"} } else { null };
+  let action = trials[best].actions[0];
+  var intent = {};
+  for i in range(length(channels)) { intent = set(intent,channels[i],action[i]) };
+  {status:"ready",index:best,action:action,intent:if channels == [] { null } else { intent }}
+}
+
+fn prepare(models, t, cost, maxError, maxSpread, channels) {
+  staticmethod(cost);
+  bind(channels,length(t.executed));
+  if length(models) < 1 || length(models) > 4 || maxError < 0 || maxSpread < 0 {
+    throw "Expected 1..4 dynamics models and nonnegative tolerances"
+  } else { null };
+  let base = process_step(merge(check(models,t),
+    {maxError:maxError,maxSpread:maxSpread,channels:channels,trials:[],index:null,action:null,intent:null})).state;
+  if t.terminal { set(base,"status","terminal") }
+  else if base.error > maxError { set(base,"status","drift") }
+  else { base }
+}
+
+fn rank(base, models, t, paths, cost) {
+  let trials = [trial(models,t,actions,cost,base.maxSpread) for actions in paths];
+  process_step(merge(set(base,"trials",trials),select(trials,base.channels))).state
+}
+
+fn plan(models: List, sample: Record, candidates: List, cost: Function, *,
+        maxError: Number, maxSpread: Number, channels: List = []) -> Record {
+  let t = R.transition(sample,requireMask=false);
+  let paths = process_step(candidates).state;
+  let horizon = if paths == [] { 0 } else { length(paths[0]) };
+  limits(length(paths),horizon);
+  for actions in paths { validate(actions,horizon,length(t.executed)) };
+  let base = prepare(models,t,cost,maxError,maxSpread,channels);
+  if has(base,"status") { base } else { rank(base,models,t,paths,cost) }
+}
+
+// An invalid answer must cancel peers even when one is blocked. Validate
+// inside the task, then join by declaration order, never response time.
+async fn request(group, worker: Function, brief) {
+  let answer = worker(process_step(brief).state);
+  let resolved = if type_of(answer) == "Task" { await group.spawn(answer) } else { answer };
+  validate(process_step(resolved).state,brief.horizon,brief.width)
+}
+
+async fn propose(models: List, sample: Record, workers: List, horizon: Int, cost: Function, *,
+                 maxError: Number, maxSpread: Number, channels: List = []) -> Record {
+  limits(length(workers),horizon);
+  for worker in workers { staticmethod(worker) };
+  let t = R.transition(sample,requireMask=false);
+  let base = prepare(models,t,cost,maxError,maxSpread,channels);
+  if has(base,"status") { return base } else { null };
+  let brief = process_step({state:t.nextState, horizon:horizon, width:length(t.executed),
+                            channels:channels, nextActions:get(t,"nextActions",null)}).state;
+  let paths = async with task_group() as group {
+    let jobs = [group.spawn(request(group,worker,brief)) for worker in workers];
+    var answers = [];
+    for job in jobs { answers = append(answers,await job) };
+    answers
+  };
+  rank(base,models,t,paths,cost)
+}
+
+// Bind channel order at planning time. Only this turn's checkpoint may adopt
+// the first action. C.controller still owns all local limits and effects.
+fn adopt(state: Record, proposal: Record) -> Record {
+  let p = process_step(proposal).state;
+  if p.status != "ready" || p.basis != [state.key,state.revision,state.turn] ||
+     p.observation != state.observation || p.error > p.maxError ||
+     type_of(p.index) != "Int" || p.index < 0 || p.index >= length(p.trials) ||
+     sort(p.channels) != sort(keys(state.actuators)) {
+    throw "Unbound, rejected or stale world plan"
+  } else { null };
+  let selected = p.trials[p.index];
+  if length(p.predictions) < 1 || p.error != discrepancy(p.predictions,p.observation) ||
+     selected.status != "ready" || selected.spread > p.maxSpread ||
+     selected.spread != disagreement(selected.states) ||
+     length(selected.costs) != length(p.predictions) || selected.score != max(selected.costs) ||
+     length(p.action) != length(p.channels) ||
+     select(p.trials,p.channels) != {status:p.status,index:p.index,action:p.action,intent:p.intent} {
+    throw "Inconsistent world action"
+  } else { null };
+  C.adopt(state,{key:state.key,revision:state.revision,issued:state.turn,
+                 expires:state.turn+1,intent:p.intent})
+}
+
+export {plan, propose, adopt};

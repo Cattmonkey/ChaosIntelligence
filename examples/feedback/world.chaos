@@ -1,0 +1,40 @@
+// Learn a one-axis simulator from two independent calibration runs.
+import "std/dynamics" as D;
+import "std/circuit" as C;
+import "std/world" as W;
+
+fn calibration(key, u) {
+  {id:[key,0,1], state:[0], executed:[u], nextState:[u], reward:0, terminal:true}
+}
+let first = D.learn(D.create(1,1,rate=0.5), calibration("plus",1));
+let m = D.learn(first.model,calibration("minus",-1)).model;
+
+// An unseen probe is limited to +1 by the local controller. Change the
+// simulated gain only AFTER the probe. The planner never sees the gain.
+let gain = if input == null { 0.25 } else { input };
+let profile = {drive:{minimum:-2, maximum:2, unit:"grid"}};
+let start = C.create("cart",profile,{drive:2},[-1]);
+fn simulate(c) {
+  let scale = if c.id[2] == 1 { 1 } else { gain };
+  let x = c.observation[0] + scale * c.action.drive;
+  {id:c.id, executed:c.action, observation:[x], reward:-abs(2-x), done:false}
+}
+let step = C.controller({drive:fn(v) { [-1,1] }},fn(v) { {drive:0} },
+  fn(c) { D.predict(m,c.observation,[c.action.drive]) },simulate,fn(c) { c.memory });
+let probe = await step({state:start,turn:1});
+let channels = ["drive"];
+fn cost(p) { abs(2 - p.states[length(p.states)-1][0]) }
+fn propose(frame,paths) {
+  let t = C.sample(frame.output,channels);
+  W.plan([m],t,paths,cost,maxError=0.5,maxSpread=0,channels=channels)
+}
+let plan = propose(probe,[[[1],[0]],[[1],[1]],[[0],[0]]]);
+if plan.status != "ready" { throw "Calibration failed" } else { null };
+let current = W.adopt(probe.state,plan);
+let observed = await step({state:current,turn:2});
+// One step remains. Do not reuse the second action of the original plan.
+let next = propose(observed,[[[1]],[[0]],[[-1]]]);
+{trainingSteps:m.steps, requested:start.intent.drive, applied:probe.output.receipt.executed.drive,
+ costs:[row.score for row in plan.trials], firstAction:plan.action,
+ forecast:observed.output.prediction, observed:observed.state.observation,
+ error:next.error, status:next.status, nextAction:next.action}

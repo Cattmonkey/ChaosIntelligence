@@ -1,0 +1,42 @@
+// Render only the observations supplied by world_study.py.
+fn card(name, result) {
+  ui_node("Metric", [name, str(result.meanError),
+    "越过目标 " + str(result.overshoots) + " 组  ·  拒绝第二步 " + str(result.refusals) + " 组"])
+}
+let title = "预测失准时，该停下吗？";
+let s = input.summary;
+let e = input.refusalEffect;
+let stopped = filter(fn(r) { r.gateStatus == "drift" }, input.rows);
+let effect = [
+  ui_node("BarChart", ["拒绝第二步后，终点误差比继续重规划有何变化？",
+    ["误差减小", "误差不变", "误差增大"], [e.better,e.tied,e.worse]]),
+  ui_node("Text", ["只看触发拒绝的组。停步后按当前位置计分。差值为停步误差减去重规划误差，负数表示停步有利。"]),
+  ui_node("Table", [["增益", "首步预测误差", "重规划误差", "停步误差", "差值"],
+    map(fn(r) { [r.gain, r.predictionError, r.replan.finalError, r.gated.finalError,
+                 r.gated.finalError - r.replan.finalError] }, stopped)])
+];
+let scores = [
+  ui_node("Text", ["三种策略都从 0 出发，第一步执行 +1。终点误差是最终位置与目标 2 的绝对距离。点击列名可排序。"]),
+  ui_node("Table", [["增益", "首步预测误差", "固定计划", "重规划", "带阈值重规划"],
+    map(fn(r) { [r.gain, r.predictionError, r.openLoop.finalError,
+                 r.replan.finalError, r.gated.finalError] }, input.rows)])
+];
+let actions = [
+  ui_node("Text", ["固定计划的第二步总是 +1。动作 0 表示执行原地保持，破折号表示拒绝执行。最终位置大于 2 计为越过目标。"]),
+  ui_node("Table", [["增益", "首步位置", "重规划动作", "带阈值动作", "固定终点", "重规划终点", "带阈值终点"],
+    map(fn(r) { [r.gain, r.observed, r.replan.secondAction, r.gated.secondAction,
+                 r.openLoop.finalState, r.replan.finalState, r.gated.finalState] }, input.rows)])
+];
+ui_artifact("report", title, ui_node("Stack", [[
+  ui_node("Heading", [title,1]),
+  ui_node("Text", ["世界模型实验  ·  " + str(input.runs) + " 组模拟增益等权平均的终点误差，越低越好。"]),
+  ui_node("Stack", [[card("固定计划",s.openLoop), card("重规划",s.replan),
+                     card("带阈值重规划",s.gated)], "row","large"]),
+  ui_node("Tabs", [[ui_node("Tab", ["停步的影响",effect]), ui_node("Tab", ["逐组误差",scores]),
+                     ui_node("Tab", ["动作与终点",actions])]]),
+  ui_node("Disclosure", ["实验方法", [
+    ui_node("Text", ["用两次正反向移动学得预测式 x′ = x + u。校准后模拟器改用 x′ = x + 增益 × u。规划器只看到观测，不知道增益，也不再训练。"]),
+    ui_node("Text", ["最初计划为连续两次 +1。首步后按 +1、0、−1 的顺序比较剩余一步的预测终点误差，平局取最先的动作。普通重规划的容差为 10，覆盖全部样本。带阈值的策略在首步预测误差严格大于 0.5 时拒绝第二步。"]),
+    ui_node("Text", ["这些固定增益只用于比较策略，不能据此估计真实设备的安全性或成功率。"])
+  ]])
+]]))
