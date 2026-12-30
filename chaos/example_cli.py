@@ -23,6 +23,7 @@ EXAMPLES = {
     'retention': Example('feedback/retention.chaos', '持续学习 · 对照旧任务遗忘和新任务表现'),
     'world': Example('feedback/world.chaos', '世界模型 · 推演候选动作并在预测失准时停止采纳'),
     'adapt': Example('feedback/adapt.chaos', '响应变化 · 从回执判断方向与继续行动的收益'),
+    'library': Example('feedback/library.chaos', '函数归纳 · 并发提出、组合、验证并跨进程复用函数'),
     'transfer': Example('feedback/transfer.chaos', '跨智能体迁移 · 用独立任务复核共享初始权重'),
     'circuit': Example('circuit.chaos', '仿生反馈 · 局部限幅、预测误差和价值学习'),
     'neural': Example('learning-neural.chaos', '神经网络 · 对比一次学习前后的输出'),

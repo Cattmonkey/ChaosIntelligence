@@ -24,6 +24,10 @@
 
 在仓库根目录运行 `./bin/chaos run --example adapt`，再加 `--input-json -0.25`。用 `python3 -m examples.feedback.adapt_study --html adapt.html` 将 33 组带噪记录和一次突然换向的反例导出到新文件。运行 `./bin/chaos run --example transfer --input-json 0.25`，观察共享权重在平均表现改善时仍被拒绝。参见[实验手册](../../docs/ADAPTATION.md)。
 
+## 记得住上次生成的函数吗？
+
+在仓库根目录用 `./bin/chaos run --example library --db ./sensors.sqlite3` 学习，第二次运行加上 `--input-json -3`。在[函数归纳实验](library.chaos)中查看函数的引用关系。用 `python3 -m examples.feedback.library_study --html library.html` 生成新的离线报告，比较补充一次测量前后的结果。实验设计见[手册](../../docs/INDUCTION.md)。
+
 ## 看见一个比特，能决定下一步吗？
 
 [bell.chaos](bell.chaos) 用四个复振幅表示两个量子比特。先对第一位做 Hadamard 变换，再做受控翻转，得到 Bell 态 `(|00⟩ + |11⟩) / √2`。程序分别计算两个测量结果，用振幅模方求概率，投影后除以概率的平方根恢复归一化。

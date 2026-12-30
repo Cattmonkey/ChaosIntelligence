@@ -149,6 +149,13 @@
       "description": "从执行回执学习状态变化，比较多条预测轨迹，检验预测失准时继续执行和停步的代价。"
     },
     {
+      "id": "function-induction",
+      "path": "INDUCTION.md",
+      "title": "从观测中生成可复用函数",
+      "section": "语言与计算",
+      "description": "用函数和智能体并发提案，以独立样例筛选组合，跨进程恢复函数并测试量程外的行为。"
+    },
+    {
       "id": "adaptation",
       "path": "ADAPTATION.md",
       "title": "响应变化与跨智能体学习",

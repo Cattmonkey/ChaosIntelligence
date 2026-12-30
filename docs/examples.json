@@ -1,5 +1,13 @@
 [
   {
+    "id": "induce-affine",
+    "expect": [[["mul",3],["add",1]],10,[-8,1,4]]
+  },
+  {
+    "id": "induce-compose",
+    "expect": ["Function",[10,8,1,10]]
+  },
+  {
     "id": "adapt-response",
     "expect": [false, 0.125, 0.375, "reversed"]
   },

@@ -1,0 +1,106 @@
+// Read one completed experiment. Rendering never calls the learned program.
+let title = "训练样例全对，函数就学会了吗？";
+let tasks = input.learn.tasks;
+let replay = input.recall;
+let retry = input.rejected;
+let attempts = flatten(map(fn(t) { t.attempts }, tasks));
+let solo = length(filter(fn(a) { length(a.authors) == 1 }, attempts));
+let trained = filter(fn(a) { a.training }, attempts);
+let missed = filter(fn(a) { !a.holdout }, trained);
+
+fn route(authors) { join(" → ", authors) }
+fn verdict(ok) { if ok { "通过" } else { "未通过" } }
+fn candidates(t) {
+  map(fn(a) {
+    [t.name, route(a.authors), a.steps, verdict(a.training), verdict(a.holdout),
+     if a.authors == t.winner { "入库" } else { "未选" }]
+  }, t.attempts)
+}
+
+fn evidence(t) {
+  let failures = filter(fn(a) {
+    a.training && !a.holdout && get(a, "counterexample", null) != null
+  }, t.attempts);
+  map(fn(a) {
+    let e = a.counterexample;
+    t.name + " 的 " + route(a.authors) + " 方案通过了训练样例。输入 " + str(e.input) +
+      " 时，它返回 " + str(e.actual) + "，期望值是 " + str(e.expect) + "。"
+  }, failures)
+}
+let examples = flatten(map(evidence, tasks));
+let selection = [
+  ui_node("Text", ["智能体只根据训练样例提案。箭头表示按顺序组合方案。留出样例在提案结束后用于筛选。"]),
+  ui_node("Table", [["目标函数","方案","步骤数","训练","留出","结果"], flatten(map(candidates, tasks))]),
+  ui_node("Text", ["点击列名可以排序。即使通过了所有已知样例，新输入仍可能引出反例。"])
+];
+let reuse = [
+  ui_node("Table", [["函数","入选方案","复用的函数"],
+    map(fn(t) { [t.name, route(t.winner), t.parent] }, tasks)]),
+  ui_node("Heading", ["重启后从记忆重建的程序",3]),
+  ui_node("Code", [replay.source,"chaos"]),
+  ui_node("Text", ["回放 " + str(replay.checked) + " 个已存样例后调用 " + replay.name +
+    "(" + str(replay.argument) + ")，返回 " + str(replay.value) + "。回放只检验已知行为。"])
+];
+let versions = [
+  ui_node("Table", [["记录","函数库修订号"], [
+    ["首次入库",input.learn.revision],["重启读取",replay.revision],
+    ["后续尝试 · " + retry.status,retry.revision]]]),
+  ui_node("Text", [if retry.status == "rejected" && retry.revision == input.learn.revision {
+    "后续提案被拒绝，函数库仍保持首次入库时的修订号。"
+  } else { "比较三次操作记录的修订号，可以查看函数库是否发生变化。" }])
+];
+
+fn audit_tabs(audit) {
+  if audit == null || length(audit.rows) == 0 || length(audit.inputs) == 0 { return [] } else { null };
+  let points = join("、", map(str, audit.inputs));
+  let totals = fold(fn(t,r) {
+    {accepted:t.accepted + r.accepted, exact:t.exact + r.exact, baseline:t.baseline + r.baselineExact}
+  }, {accepted:0,exact:0,baseline:0}, audit.rows);
+  let rows = map(fn(r) { [r.name,r.tasks,r.accepted,r.exact,r.baselineExact] }, audit.rows);
+  [ui_node("Tab", ["独立测试", [
+    ui_node("Heading", ["通过筛选的函数，换一组输入还准吗？",3]),
+    ui_node("Text", ["另取 " + str(audit.total) + " 个任务。每个任务都用训练样例拟合一条直线作为基线，再与筛选出的函数比较。"]),
+    ui_node("Text", ["测试输入为 " + points + "，均未参与提案或筛选。只有全部输入都算对，该任务才计入对应的全对数。"]),
+    ui_node("BarChart", ["独立测试 · 按任务计数", ["全部任务","通过筛选","入选函数全对","直线基线全对"],
+      [audit.total,totals.accepted,totals.exact,totals.baseline]]),
+    ui_node("Table", [["任务类型","任务数","通过筛选","入选函数全对","直线基线全对"],
+      append(rows, ["合计",audit.total,totals.accepted,totals.exact,totals.baseline])]),
+    ui_node("Text", ["在区间外饱和任务中，训练和筛选的输入都没有触及传感器上限。仅看这些样例，无法分辨输出会一直增长，还是会在某处停止增长。"])
+  ]])]
+}
+fn followup_tabs(audit) {
+  if audit == null || !has(audit,"followup") { return [] } else { null };
+  let f = audit.followup;
+  fn row(t) {
+    [t.family, t.slope, t.offset, t.extra.expect, route(t.update.winner),
+     verdict(t.before == t.freshExpected), verdict(t.after == t.freshExpected)]
+  }
+  [ui_node("Tab", ["多看一次", [
+    ui_node("Heading", ["增加一个观测，能修正量程外的错误吗？",3]),
+    ui_node("Text", ["每个任务都补充输入 " + str(f.extra) + " 的读数，保留旧函数，重新筛选。两轮使用相同的三种提案，包括用训练读数的最大值限制输出。"]),
+    ui_node("BarChart", ["同一组新输入 · 全对任务数", ["旧函数","新函数"], [f.before,f.after]]),
+    ui_node("Text", ["两版共同测试 " + join("、",map(str,f.inputs)) + "。其中 " + str(f.regressed) +
+      " 个任务从全对变成出错。" + str(f.reused) + " 个新版本复用了原函数或直接引用原定义。"]),
+    ui_node("Table", [["任务","斜率","截距","补充读数","入选方案","旧版","新版"],map(row,audit.trials)]),
+    ui_node("Text", ["结果只适用于这组模拟传感器。新输入如果仍未触及上限，就不能由这些观测确定饱和位置。"])
+  ]])]
+}
+let audit = get(input,"audit",null);
+let tabs = [ui_node("Tab", ["筛选过程",selection])] + audit_tabs(audit) + followup_tabs(audit) +
+  [ui_node("Tab", ["函数复用",reuse]),ui_node("Tab", ["版本记录",versions])];
+
+ui_artifact("report", title, ui_node("Stack", [[
+  ui_node("Heading", [title,1]),
+  ui_node("Text", ["函数归纳实验  ·  " + str(length(tasks)) + " 个任务。相同的训练结果，可能对应不同的计算方法。"]),
+  ui_node("Stack", [[
+    ui_node("Metric", ["候选方案",str(length(attempts)),
+      "独立 " + str(solo) + " 个  ·  组合 " + str(length(attempts) - solo) + " 个"]),
+    ui_node("Metric", ["训练通过、留出失败",str(length(missed)),
+      "共 " + str(length(trained)) + " 个方案通过训练样例"]),
+    ui_node("Metric", ["重启后的返回值",str(replay.value),replay.name + "(" + str(replay.argument) + ")"])
+  ],"row","large"]),
+  ui_node("Card", ["留出反例 · 每个方案取首例", [ui_node("Text", [if length(examples) > 0 {
+    join(" ", examples)
+  } else { "本次没有记录训练通过后在留出样例上失败的具体输入。" }])]]),
+  ui_node("Tabs", [tabs])
+]]))

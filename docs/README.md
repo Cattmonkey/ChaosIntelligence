@@ -27,6 +27,7 @@
 | 12. 学习新任务时怎样保留旧能力 | [经验回放、策略复核和任务路由](CONTINUAL_LEARNING.md) · [可运行实验](../examples/feedback/retention.chaos) |
 | 13. 预测失准后还该执行吗 | [世界模型与短程规划](WORLD_MODELS.md) · [控制器示例](../examples/feedback/world.chaos) |
 | 14. 响应发生变化时怎样适应 | [带噪决策、分层可塑性和跨智能体学习](ADAPTATION.md) · [迁移示例](../examples/feedback/transfer.chaos) |
+| 15. 经验能变成下次还可调用的函数吗 | [函数归纳与重启复用](INDUCTION.md) · [可运行示例](../examples/feedback/library.chaos) |
 
 project ZIP、portable SDK ZIP 与 wheel 的用途不同，选择方式见[安装](INSTALLATION.md)。项目目录不是内置 Python 的独立 exe；纯计算可离线，首次完整 IDE／模型依赖需要显式 setup。
 

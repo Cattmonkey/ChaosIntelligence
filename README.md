@@ -188,6 +188,7 @@ ui_artifact("page", "系统实时网络",
 | 持续学习 | 用 `./bin/chaos run --example retention` 比较复习与学新任务的代价。用 `--example consolidate` 检验新模型是否值得采用 | [研究与复现](docs/CONTINUAL_LEARNING.md) · [策略复核](examples/feedback/consolidate.chaos) · [按目标选择策略](examples/feedback/specialize.chaos) |
 | 动作推演 | 小车转向失准后，还该继续走吗？运行 `./bin/chaos run --example world`，从动作回执学习、预测并决定是否继续 | [世界模型手册](docs/WORLD_MODELS.md) · [交互实验](examples/feedback/README.md#预测失准后要不要继续执行) |
 | 适应与迁移 | 运行 `./bin/chaos run --example adapt` 判断小车是变慢还是倒退。用 `--example transfer` 看一个智能体如何拒绝会让自己退步的共享权重 | [实验手册](docs/ADAPTATION.md) · [迁移源码](examples/feedback/transfer.chaos) |
+| 能把经验变成下次可调用的函数吗？ | 用 `./bin/chaos run --example library --db ./sensors.sqlite3` 学习两个函数。第二次运行加 `--input-json -3`，查看生成的源码和结果 8 | [函数归纳](docs/INDUCTION.md) · [示例](examples/feedback/library.chaos) |
 | 混合计算 | 从 Aer 的测量计数学习未知角度，或用合成数字信号研究储备池记忆 | [量子与神经网络](examples/feedback/hybrid.chaos) · [后端与运行方法](examples/feedback/README.md) |
 | 长期目标 | Bot 组合计划、执行与验收；Session／Process 持久化工作状态 | [原生 Bot](docs/NATIVE_BOTS.md) · [持久示例](examples/durable-bot/main.chaos) |
 | 交互与引导 | 订阅公开事件、在接收点追加指导、显式停止 | [实时交互](docs/REALTIME.md) |

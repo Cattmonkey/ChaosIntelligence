@@ -1,0 +1,249 @@
+// A bounded integer function library. Workers propose data, never source.
+// Memory holds only checked suffixes and evidence, not executable handles.
+import "std/swarm" as S;
+import "std/memory" as M;
+
+fn label(name:String) {
+  if length(trim(name)) == 0 || length(name) > 64 { throw "Expected a short nonblank name" } else { name }
+}
+
+fn samples(train:List, holdout:List) {
+  if length(train) < 2 || length(train) > 8 || length(holdout) > 8 {
+    throw "Expected 2..8 observations and at most 8 tests"
+  } else { null };
+  var seen = [];
+  for row in train + holdout {
+    if type_of(row) != "Record" || sort(keys(row)) != ["expect","input"] ||
+       type_of(row.input) != "Int" || type_of(row.expect) != "Int" ||
+       abs(row.input) > 1000000 || abs(row.expect) > 1000000000 || contains(seen,row.input) {
+      throw "Expected bounded integer examples with disjoint, distinct inputs"
+    } else { seen = append(seen,row.input) }
+  };
+  train + holdout
+}
+
+// Only these fixed operators and bounded integer literals enter the compiler.
+fn expression(steps:List, initial:String) {
+  if length(steps) < 1 || length(steps) > 6 { throw "Expected 1..6 operations" } else { null };
+  var text = initial;
+  for op in steps {
+    if type_of(op) != "List" { throw "Expected an operation" } else { null };
+    if op == ["abs"] {
+      text = "abs(" + text + ")"
+    } else {
+      if length(op) != 2 || !contains(["add","mul","upper"],op[0]) ||
+         type_of(op[1]) != "Int" || abs(op[1]) > 1000 {
+        throw "Expected abs, add, mul or upper with a bounded integer"
+      } else { null };
+      if op[0] == "upper" {
+        text = "min([" + text + ", " + str(op[1]) + "])"
+      } else {
+        let symbol = if op[0] == "add" { " + " } else { " * " };
+        text = "(" + text + symbol + str(op[1]) + ")"
+      }
+    }
+  };
+  text
+}
+
+fn affine(train:List) -> List {
+  let rows = samples(train,[]);
+  let slope = round((rows[1].expect - rows[0].expect) / (rows[1].input - rows[0].input));
+  let offset = rows[0].expect - slope * rows[0].input;
+  let steps = if slope == 1 { [["add",offset]] } else if offset == 0 {
+    [["mul",slope]]
+  } else { [["mul",slope],["add",offset]] };
+  expression(steps,"x");
+  steps
+}
+
+// Compile only the ancestry of this entry. Appending independent tasks leaves
+// earlier sources and hashes unchanged. User-supplied names never enter code.
+fn build(previous:Record, parent, suffix:List) {
+  if parent != null && length(previous[parent].steps) < 2 { throw "Invalid shared prefix" } else { null };
+  let base = if parent == null { {steps:[],body:"",depth:0} } else { previous[parent] };
+  if parent != null && length(suffix) == 0 { return base } else { null };
+  let steps = base.steps + suffix;
+  if length(steps) > 6 { throw "Function chain too long" } else { null };
+  let start = if parent == null { "x" } else { "f" + str(base.depth-1) + "(x)" };
+  let id = "f" + str(base.depth);
+  let body = base.body + "fn " + id + "(x:Int) { " + expression(suffix,start) + " }\n";
+  let source = body + "let learned = " + id + ";\nexport {learned};\nlearned(input)";
+  let p = program_from({kind:"program",entry:"main.chaos",files:{"main.chaos":source},
+                        languageVersions:{"main.chaos":2}});
+  {program:p, steps:steps, body:body, depth:base.depth+1}
+}
+
+fn program(steps:List) -> Program { build({},null,steps).program }
+
+// A generated entry also exports the same function. Instantiating its pure
+// module with a dummy input lets the caller pass the closure to map or fold.
+fn compile(steps:List) -> Function { module_from(program(steps),{input:0}).learned }
+
+fn examples(task:Record) {
+  if sort(keys(task)) != ["holdout","name","train"] || length(task.holdout) == 0 {
+    throw "Expected name, train and nonempty holdout"
+  } else { null };
+  label(task.name);
+  samples(task.train,task.holdout)
+}
+
+fn authors(ids:List) {
+  if length(ids) < 1 || length(ids) > 2 || (length(ids) == 2 && ids[0] == ids[1]) {
+    throw "Invalid proposal authors"
+  } else { map(label,ids) }
+}
+
+async fn restore(cell:Record) {
+  let book = if cell.exists { cell.value } else { {schema:1,entries:[]} };
+  if type_of(book) != "Record" || sort(keys(book)) != ["entries","schema"] ||
+     type_of(book.schema) != "Int" || book.schema != 1 ||
+     type_of(book.entries) != "List" || length(book.entries) > 8 { throw "Invalid function library" } else { null };
+  var previous = {};
+  for e in book.entries {
+    if sort(keys(e)) != ["authors","casesHash","definitionHash","parent","suffix","task"] {
+      throw "Invalid function entry"
+    } else { null };
+    let cases = examples(e.task);
+    let name = e.task.name;
+    authors(e.authors);
+    if has(previous,name) || (e.parent != null && !has(previous,label(e.parent))) {
+      throw "Duplicate name or unresolved parent"
+    } else { null };
+    let item = build(previous,e.parent,e.suffix);
+    let proof = await program_probe(item.program,cases);
+    if !proof.passed || proof.definitionHash != e.definitionHash || proof.casesHash != e.casesHash {
+      throw "Stored function failed replay"
+    } else { previous = set(previous,name,item) }
+  };
+  {entries:book.entries,previous:previous}
+}
+
+async fn recall(key:String, name:String) -> Record {
+  label(name);
+  let cell = M.read(key);
+  let state = await restore(cell);
+  for e in state.entries {
+    if e.task.name == name {
+      let p = state.previous[name].program;
+      return {status:"ready",revision:cell.revision,name:name,program:p,call:module_from(p,{input:0}).learned,
+              checked:length(e.task.train)+length(e.task.holdout),parent:e.parent,
+              authors:e.authors,definitionHash:e.definitionHash,casesHash:e.casesHash}
+    } else { null }
+  };
+  {status:"missing",revision:cell.revision,name:name}
+}
+
+// Reuse the longest previously verified prefix if one call saves operations.
+fn factor(previous:Record, steps:List) {
+  var parent = null;
+  var size = 0;
+  for id in sort(keys(previous)) {
+    let prefix = previous[id].steps;
+    let n = length(prefix);
+    if n >= 2 && n > size && prefix == take(n,steps) {
+      parent = id;
+      size = n
+    } else { null }
+  };
+  {parent:parent,suffix:drop(size,steps)}
+}
+
+async fn propose(previous:Record, train:List, workers:Record) {
+  let ids = sort(keys(workers));
+  if length(ids) < 1 || length(ids) > 3 { throw "Expected 1..3 workers" } else { null };
+  var pool = {};
+  var library = {};
+  for id in ids { pool = set(pool,label(id),null) };
+  for id in keys(previous) { library = set(library,id,previous[id].steps) };
+  // S.step checks data boundaries recursively. Pass just the role through
+  // the swarm and clone the already checked examples once for each worker.
+  fn bind(worker) {
+    staticmethod(worker);
+    fn run(c) { worker(json_copy({id:c.id,train:train,library:library})) }
+    run
+  }
+  var bound = {};
+  for id in ids { bound = set(bound,id,bind(workers[id])) };
+  let round = await S.step(S.create(pool),bound);
+  var candidates = [];
+  var seen = [];
+  fn add_candidate(ids,steps) {
+    if length(steps) <= 6 && !contains(seen,steps) {
+      seen = append(seen,steps);
+      candidates = append(candidates,{authors:ids,steps:steps})
+    } else { null }
+  }
+  for id in ids {
+    let steps = round.states[id];
+    expression(steps,"x");
+    add_candidate([id],steps)
+  };
+  for a in ids {
+    for b in ids {
+      if a != b { add_candidate([a,b],round.states[a] + round.states[b]) } else { null }
+    }
+  };
+  candidates
+}
+
+async fn select(previous:Record, task:Record, workers:Record) {
+  let cases = task.train + task.holdout;
+  let splitAt = length(task.train);
+  let proposals = await propose(previous,task.train,workers);
+  var attempts = [];
+  var best = null;
+  for proposal in proposals {
+    let link = factor(previous,proposal.steps);
+    let item = build(previous,link.parent,link.suffix);
+    let proof = await program_probe(item.program,cases);
+    let training = all(fn(t) { t.passed },take(splitAt,proof.checks));
+    let misses = filter(fn(t) { !t.passed },drop(splitAt,proof.checks));
+    let counter = if length(misses) == 0 { null } else {
+      set(cases[misses[0].index],"actual",get(misses[0],"actual",null))
+    };
+    let cost = length(link.suffix) + if link.parent == null { 0 } else { 1 };
+    attempts = append(attempts,{authors:proposal.authors,steps:length(item.steps),cost:cost,
+                                training:training,holdout:counter == null,counterexample:counter});
+    if proof.passed && (best == null || cost < best.cost) {
+      let entry = merge(link,{task:task,authors:proposal.authors,
+                              definitionHash:proof.definitionHash,casesHash:proof.casesHash});
+      best = {cost:cost,entry:entry,item:item}
+    } else { null }
+  };
+  let winner = if best == null { null } else { best.entry.authors };
+  let parent = if best == null { null } else { best.entry.parent };
+  {best:best,report:{name:task.name,winner:winner,parent:parent,attempts:attempts}}
+}
+
+// A batch is one optimistic transaction. All checks precede the only write.
+// Keep the original cell revision if any task fails to produce a solution.
+async fn learn(key:String, tasks:List, workers:Record) -> Record {
+  let batch = process_step(tasks).state;
+  let cell = M.read(key);
+  let state = await restore(cell);
+  var previous = state.previous;
+  var entries = state.entries;
+  if length(batch) < 1 || length(batch) > 3 || length(entries)+length(batch) > 8 {
+    throw "Expected 1..3 new tasks and at most 8 entries in total"
+  } else { null };
+  var names = keys(previous);
+  for task in batch {
+    examples(task);
+    if contains(names,task.name) { throw "Function names are immutable" } else { names = append(names,task.name) }
+  };
+  var reports = [];
+  for task in batch {
+    let choice = await select(previous,task,workers);
+    reports = append(reports,choice.report);
+    if choice.best == null {
+      return {status:"rejected",revision:cell.revision,tasks:reports}
+    } else { null };
+    entries = append(entries,choice.best.entry);
+    previous = set(previous,task.name,choice.best.item)
+  };
+  let saved = M.compare_exchange(key,cell.revision,{schema:1,entries:entries});
+  {status:if saved.swapped { "stored" } else { "conflict" },revision:saved.revision,tasks:reports}
+}
+
+export {affine,program,compile,learn,recall};
