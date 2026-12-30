@@ -71,6 +71,7 @@ setup 显式安装当前项目环境的依赖，需要可访问的 Python 包来
 | `./chaos run --example discover` | 自主选点。以 `./chaos run --example abstract --persistent` 提取三个设备共享的函数。用 `./chaos docs show discovery` 查看第四个任务的迁移步骤 |
 | `./chaos run --example synthesize --persistent` | 用新库自动学习三项任务。再加 `--input-json -8` 查看仪表读数 21。用 `./chaos docs show synthesis` 查看怎样添加上限和验收 |
 | `./chaos run --example strategy --persistent` | 按验收调整下一次搜索。随后依次加 `--input-json 1`、`--input-json 2`、`--input-json 3`。用 `./chaos docs show strategy` 查看原理和案例 |
+| `./chaos run --example cognition` | 让 Bot 学习何时复用、何时补测。加 `--input-json '"offline"'` 观察证据不足时的处理。用 `./chaos docs show cognition` 阅读实验 |
 | `./chaos run --example torch` | 用独立读数验证卷积与 Transformer 的候选权重，观察五轮实验结果 |
 
 最后一项需要可选的 PyTorch，即使使用 CPU 也需要。先执行 `./chaos -c 'await gpu_devices()'` 查看当前环境，`backend` 应为 `torch`。实际执行设备看示例返回的 `device`。安装方法见 `./chaos docs show gpu-compute`，逐轮验证见 `./chaos docs show feedback`。

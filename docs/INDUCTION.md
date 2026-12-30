@@ -10,6 +10,8 @@
 
 自动合成时可选[根据验收调整搜索](STRATEGY.md)。用 `await I.priors(key)` 复验并取出已有配方。只做实验用 `I.practice`，需要保存函数才用 `I.learn(key,tasks,policy=p)`。
 
+用 `I.validate(task,library={},pool=[])` 复制并校验任务、旧配方与补测输入，得到 `{task,library,pool}`。补测输入不能与训练或验收输入重合。[元学习](COGNITION.md)复用这一步，在调用观测函数前检查数据。
+
 ## 先试一次跨进程学习
 
 在仓库根目录选择一个新数据库。默认示例离线运行，不需要模型密钥。

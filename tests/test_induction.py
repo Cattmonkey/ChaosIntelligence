@@ -96,7 +96,7 @@ class InductionTests(unittest.TestCase):
         self.assertFalse(analyze(DEMO)['diagnostics'])
         self.assertEqual({c['label'] for c in analyze(PREFIX + ' I.')['completions']},
                          {'affine', 'compile', 'program', 'learn', 'recall', 'explore', 'discover', 'synthesize',
-                          'priors', 'assess', 'practice', 'tune'})
+                          'priors', 'assess', 'practice', 'tune', 'validate'})
         signature = analyze(PREFIX + ' I.learn(')['signatureHelp']
         self.assertEqual([p['name'] for p in signature['parameters']], ['key', 'tasks', 'workers', 'policy'])
         image = compile_executable(format_source(DEMO))

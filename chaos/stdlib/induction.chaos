@@ -245,6 +245,30 @@ fn examples(task:Record) {
   samples(task.train,task.holdout)
 }
 
+fn check_pool(known:List, pool:List) {
+  if length(pool) > 12 { throw "Expected at most 12 observation inputs" } else { null };
+  var used = map(fn(row) { row.input },known);
+  for x in pool {
+    if type_of(x) != "Int" || abs(x) > 1000000 || contains(used,x) {
+      throw "Expected distinct, unobserved integer inputs in range"
+    } else { used = append(used,x) }
+  }
+}
+
+fn check_library(library:Record) {
+  if length(keys(library)) > 8 { throw "Expected at most 8 inherited functions" } else { null };
+  for id in keys(library) { label(id); expression(library[id],"x") }
+}
+
+// Validate the entire job before allowing any observation callback.
+// Pool inputs must be separate even from the hidden acceptance cases.
+fn validate(task:Record, library:Record={}, pool:List=[]) -> Record {
+  let frozen = process_step({task:task,library:library,pool:pool}).state;
+  check_pool(examples(frozen.task),frozen.pool);
+  check_library(frozen.library);
+  frozen
+}
+
 fn authors(ids:List) {
   if length(ids) < 1 || length(ids) > 2 || (length(ids) == 2 && ids[0] == ids[1]) {
     throw "Invalid proposal authors"
@@ -415,8 +439,7 @@ async fn trial(previous:Record, task:Record, library:Record, policy, budget:Int)
   let fresh = plan != null && plan.mode == "fresh";
   if fresh && available {
     // Reject an invalid library even when this particular turn ignores it.
-    if length(keys(library)) > 8 { throw "Expected at most 8 inherited functions" } else { null };
-    for id in keys(library) { label(id); expression(library[id],"x") }
+    check_library(library)
   } else { null };
   let prior = if fresh { {} } else { library };
   let limit = if plan == null { budget } else { plan.budget };
@@ -561,12 +584,7 @@ async fn explore(candidates:Record, known:List, pool:List, observe, *, budget:In
   staticmethod(observe);
   let frozen = json_copy(candidates);
   let rows = samples(known,[]);
-  var seen = map(fn(r) { r.input },rows);
-  for x in pool {
-    if type_of(x) != "Int" || abs(x) > 1000000 || contains(seen,x) {
-      throw "Expected distinct, unobserved integer inputs in range"
-    } else { seen = append(seen,x) }
-  };
+  check_pool(rows,pool);
 
   // Identical recipes have one vote. Different recipes agreeing only on
   // the supplied points stay distinct, even if they predict the same values.
@@ -728,4 +746,4 @@ async fn discover(key:String) -> Record {
                     checked:checked,program:p,call:instance.shared,functions:functions,names:names})
 }
 
-export {affine,program,compile,learn,recall,explore,discover,synthesize,priors,assess,practice,tune};
+export {affine,program,compile,learn,recall,explore,discover,synthesize,priors,assess,practice,tune,validate};

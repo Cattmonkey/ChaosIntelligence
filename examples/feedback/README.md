@@ -40,6 +40,10 @@
 
 按[四轮示例](../../docs/STRATEGY.md)运行 `./bin/chaos run --example strategy --db ./strategy.sqlite3`，查看[程序](strategy.chaos)如何保留最近六次反馈。研究复现可在源码根目录运行 `python3 -m examples.feedback.strategy_study --html strategy.html > strategy.json`，用[报告模板](strategy-report.chaos)查看固定对照、独立复核和顺序变化。请为每次实验选择新文件名。
 
+## Bot 能学会何时补测吗？
+
+运行 `./bin/chaos run --example cognition` 查看[原生 Bot](cognition.chaos)的决策路径。按[元学习实验](../../docs/COGNITION.md)从源码运行 `python3 -m examples.feedback.cognition_study --html cognition.html > cognition.json`，用[报告模板](cognition-report.chaos)对照两组新设备，检查最后一次剪枝为何被否决。每次导出请用新文件名。
+
 ## 看见一个比特，能决定下一步吗？
 
 [bell.chaos](bell.chaos) 用四个复振幅表示两个量子比特。先对第一位做 Hadamard 变换，再做受控翻转，得到 Bell 态 `(|00⟩ + |11⟩) / √2`。程序分别计算两个测量结果，用振幅模方求概率，投影后除以概率的平方根恢复归一化。

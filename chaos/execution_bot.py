@@ -133,9 +133,12 @@ class BotPhaseBodyFrame(_BotFrame):
 
 def _abort_owned(e,token):
     from .suspension import TERMINAL
-    for handle in tuple(e.suspension.generators)+tuple(e.suspension.iteration.handles):
-        if getattr(handle,'bot_guard',None) is token and handle.state not in TERMINAL and handle in e.suspension.generators:
+    for handle in e.suspension.generators:
+        if handle.bot_guard is token and handle.state not in TERMINAL:
             e.suspension._abort_stream(handle)
+    for handle in e.suspension.iteration.handles:
+        if handle.bot_guard is token and not handle.close_attempted:
+            handle.close_attempted, handle.busy, handle.state = True, False, "closed"
 
 
 class BotCleanupFrame(_BotFrame):
@@ -151,8 +154,13 @@ class BotCleanupFrame(_BotFrame):
         e=cursor.owner
         try:
             if self.phase=='close':
-                action=self.bridge.step(cursor,value,error)
-                if type(action) is not Done:return action
+                try:
+                    action=self.bridge.step(cursor,value,error)
+                    if type(action) is not Done:return action
+                except Exception as failure:
+                    # Preserve the first ordinary error while closing siblings.
+                    if hard_error(failure):raise
+                    if self.outcome is None:self.outcome=ScopeOutcome(error=failure)
                 self.bridge=None;self.index+=1;self.phase='next';error=None
             if error is not None:raise error
             while self.index<len(self.handles):
@@ -167,7 +175,7 @@ class BotCleanupFrame(_BotFrame):
                     self.index+=1;continue
                 self.bridge=ProtocolBridge(e.suspension.iteration.close(self.handle,isinstance(self.handle,(AsyncGenerator,AsyncIterator))))
                 self.bridge.owner=e;self.phase='close';return self.step(cursor,None,None)
-            self.outcome=ScopeOutcome()
+            if self.outcome is None:self.outcome=ScopeOutcome()
         except BaseException as failure:self.outcome=ScopeOutcome(error=failure)
         return Done(self.outcome)
 
@@ -177,27 +185,36 @@ class BotCloseOwnedFrame(_BotFrame):
     def __init__(self,token,original):
         self.token,self.original=token,original
         self.phase='start';self.handles=();self.group=self.outcome=self.error=None
+        self.stream_index=self.adapter_index=0
     def step(self,cursor,value,error):
         from .execution_frames import Done,External,request_proxy
         from .bot_runtime import BotRequest
         from .task_groups import create,GroupRun
         from .suspension import TERMINAL,hard_error,error_priority
         e=cursor.owner
-        if self.phase=='start':
-            if error is not None:raise error
-            self.handles=tuple(handle for handle in tuple(e.suspension.generators)+tuple(e.suspension.iteration.handles)
-                               if getattr(handle,'bot_guard',None) is self.token and handle.state not in TERMINAL)
-            if not self.handles:return Done(None)
-            if hard_error(self.original):_abort_owned(e,self.token);return Done(None)
-            self.group=create(e);self.token.group=self.group;self.phase='cleanup'
-            return External(GroupRun(self.group,request_proxy(BotRequest('cleanup',(self.handles,self.original)))))
-        try:
-            if error is not None:raise error
+        if self.phase=='start' and error is not None:raise error
+        if self.phase=='cleanup':
             self.outcome=value
-            if value.error is not None:raise value.error
-        except BaseException as failure:
-            self.error=failure
-            if self.original is None or error_priority(failure)>error_priority(self.original):raise
+            failure=error if error is not None else value.error
+            if error_priority(failure)>error_priority(self.error):self.error=failure
+
+        # Completed iterators may still owe a user-defined close. Drain
+        # them under the creating decision. Closers and their children may
+        # open new adapters, so consume each registry suffix exactly once.
+        if hard_error(self.original) or hard_error(self.error):
+            _abort_owned(e,self.token)
+        else:
+            streams=e.suspension.generators
+            adapters=e.suspension.iteration.handles
+            self.handles=tuple(h for h in streams[self.stream_index:]
+                               if h.bot_guard is self.token and h.state not in TERMINAL)
+            self.handles+=tuple(h for h in adapters[self.adapter_index:]
+                                if h.bot_guard is self.token and not h.close_attempted)
+            self.stream_index,self.adapter_index=len(streams),len(adapters)
+            if self.handles:
+                self.group=create(e);self.token.group=self.group;self.phase='cleanup'
+                return External(GroupRun(self.group,request_proxy(BotRequest('cleanup',(self.handles,self.original)))))
+        if error_priority(self.error)>error_priority(self.original):raise self.error
         return Done(None)
 
 

@@ -60,6 +60,7 @@ chaos --help
 - `discover` 自主选择下一次观测。加 `--input-json 0` 仅查看建议。`abstract` 从三个已验证程序中提取公共计算，跨进程复用命令见[主动观测与共享函数发现](DISCOVERY.md)。
 - `synthesize` 从三组读数自动学习和组合函数。用 `--input-json` 传入自己的样例数组时只做搜索，详见[程序合成与独立验收](SYNTHESIS.md)。
 - `strategy` 演示四轮自适应搜索。使用同一个新数据库，依次传入版本号 0、1、2、3。用 `--input-json '"status"'` 查看历史和下轮计划，详见[搜索策略](STRATEGY.md)。
+- `cognition` 让原生 Bot 从多次任务学出分支。加 `--input-json '"shift"'` 查看误判，换成 `'"recover"'` 查看重新学习后的结果。每次独立运行，详见[元学习](COGNITION.md)。
 
 默认 `run` 打印最终结果 JSON。若程序直接返回一个页面、报告或演示，可加 `--html`，例如 `./chaos run my-page.chaos --html my-page.html`。成功后终端输出包含 `path`、`kind` 和 `hash` 的 JSON。导出的文件可离线交互，实时状态需在 IDE 中查看。
 

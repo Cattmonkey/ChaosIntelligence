@@ -177,6 +177,13 @@
       "description": "用近期结果决定是否继承旧函数、分配候选次数，复现实验并核对策略的局限。"
     },
     {
+      "id": "cognition",
+      "path": "COGNITION.md",
+      "title": "元学习与认知结构进化",
+      "section": "语言与计算",
+      "description": "让 Bot 学习复用、重学或补测的条件，独立复核每次结构改动，在新环境中检验迁移。"
+    },
+    {
       "id": "adaptation",
       "path": "ADAPTATION.md",
       "title": "响应变化与跨智能体学习",

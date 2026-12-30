@@ -4,6 +4,8 @@
 
 Chaos 把这个问题分成两步。`std/strategy` 根据最近六轮结果选择搜索方式和最多尝试次数。`std/induction` 用训练数据[合成程序](SYNTHESIS.md)，最多提交一个新候选接受独立验收。下一轮才使用本轮反馈。两者都用 Chaos 编写，离线即可运行。
 
+想让智能体从不同设备的记录中学出分支，可以接着读[元学习与认知结构进化](COGNITION.md)。两种方法共用同一套合成与验收能力，策略存储键应分开。
+
 ## 四次命令观察一次调整
 
 在源码目录用新数据库运行[示例](../examples/feedback/strategy.chaos)。安装版将 `./bin/chaos` 换成 `chaos`。项目目录包使用 `./chaos`，将每条命令的 `--db ./strategy.sqlite3` 换成 `--persistent`，保持在同一目录。

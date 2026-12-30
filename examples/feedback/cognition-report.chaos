@@ -1,0 +1,77 @@
+// A frozen, offline record. Build the diagram from the admitted tree.
+let title = "哪些仪表值得再测一次？";
+let [normal,reversed] = input.groups;
+let arms = ["learned","fresh","inherit","observe"];
+let labels = {learned:"学到的树",fresh:"从头",inherit:"继承",observe:"补测",abstain:"放弃"};
+let tests = {modern:"新机？",replaced:"换过板？"};
+let actions = {split:"分支",replace:"替换",prune:"剪枝",unchanged:"保持"};
+fn numbers(xs) { join("、",map(str,xs)) }
+fn text(s) { ui_node("Text",[s]) }
+fn heading(s) { ui_node("Heading",[s,3]) }
+fn graph(node,id,branch,level) {
+  let final = has(node,"route");
+  let name = if final { labels[node.route] } else { tests[node.signal] };
+  let here = {id:id,group:str(level),label:branch+name,status:if final { "completed" } else { "open" }};
+  if final { return {nodes:[here],edges:[]} } else { null };
+  let a = graph(node.yes,id+"1","是·",level+1);
+  let b = graph(node.no,id+"2","否·",level+1);
+  let links = [{id:id+"a",source:id,target:id+"1",kind:"是"},
+               {id:id+"b",source:id,target:id+"2",kind:"否"}];
+  {nodes:[here]+a.nodes+b.nodes,edges:links+a.edges+b.edges}
+}
+let tree = graph(input.state.tree,"root","",0);
+fn metric(group,label) {
+  let m = group.scores.learned;
+  ui_node("Metric",[label,str(m.exact)+" / "+str(length(group.rows)),
+    "补测 "+str(m.queries)+" 次 · 试过 "+str(m.tried)+" 个候选"])
+}
+fn details(group) {
+  ui_node("Table",[["编号","适配板","机型","选择","补测","复核"],map(fn(t) {
+    [t.id,if t.signals.replaced { "更换" } else { "原装" },if t.signals.modern { "新" } else { "旧" },
+     labels[t.route],t.queries,if t.exact { "全对" } else { "未通过" }]
+  },group.rows)])
+}
+fn comparison(group,note) {
+  [
+    text(note),
+    ui_node("Table",[["策略","全对","验收拒绝","试过的候选","补测次数"],map(fn(key) {
+      let r = group.scores[key];
+      [labels[key],r.exact,r.rejected,r.tried,r.queries]
+    },arms)]),
+    ui_node("BarChart",["实际补测次数",map(fn(k) { labels[k] },arms),map(fn(k) { group.scores[k].queries },arms)]),
+    ui_node("Disclosure",["逐台查看学到的树如何选择",[details(group)]])
+  ]
+}
+let review = input.stages[2];
+let process = [
+  text("开始时所有任务都放弃。第一轮先按适配板分流，第二轮再区分原装仪表的新旧机型。训练只提议一处改动。复核要求每一项都不退步，且至少一项改善。"),
+  ui_node("Table",[["轮次","改动","训练分变化","复核前","复核后","结果"],map(fn(i) {
+    let r = input.stages[i];
+    [i+1,actions[r.operation],str(r.trainingBefore)+" → "+str(r.trainingAfter),
+     numbers(r.before),numbers(r.after),if r.accepted { "采纳" } else { "否决" }]
+  },range(length(input.stages)))]),
+  heading("为什么总分提高了还要否决？"),
+  text("第三轮提出剪掉所有分支，改为总是补测。两台复核仪表的总分从 "+str(sum(review.before))+" 提高到 "+str(sum(review.after))+"，但第二台本来不用补测就能算对。多测一次使它损失了 1 分，因此保留上一代。"),
+  text("通过验收得 10 分，验收拒绝得 −10 分，未解或放弃得 0 分。每次实际补测另扣 1 分。不同轮次使用不同任务，训练总分只在同一行内比较。")
+];
+ui_artifact("report",title,ui_node("Stack",[[
+  ui_node("Heading",[title,1]),
+  text("两种公式都能解释正数读数，负数时却可能给出相反结果。智能体在模拟仪表上学习如何选择搜索方式，随后冻结结构，交给两批未见过的仪表。"),
+  ui_node("Stack",[[metric(normal,"原有关联 · 全对台数"),metric(reversed,"关联反转 · 全对台数"),
+    ui_node("Metric",["通过复核的改动",str(input.state.generation)+" / "+str(length(input.stages)),"14 个训练任务 · 8 个复核任务"])],"row","large"]),
+  ui_node("Tabs",[[
+    ui_node("Tab",["学到的结构",[
+      text("决策树只读安装档案。换过板的仪表会尝试补测。对原装仪表，新机型从头拟合，旧机型沿用旧函数。"),
+      ui_node("NetworkGraph",["从档案到动作",tree.nodes,tree.edges,"layered","auto"]),
+      text("图中只有通过复核的分支。切换到“关联反转”，可查看档案失去预测能力后的代价。")
+    ]]),
+    ui_node("Tab",["采纳与否决",process]),
+    ui_node("Tab",["原有关联",comparison(normal,"原装旧机输出绝对值，原装新机保留符号。换过板的两类机型都有两种输出。学到的树只在其中四台上补测，就能达到总是补测的成绩。")]),
+    ui_node("Tab",["关联反转",comparison(reversed,"另一组模拟仪表的输出规则反转，斜率也未见过。原装机型的档案会误导判断，四个错误都被验收拦下。逐台补测在此组更可靠。")])
+  ]]),
+  ui_node("Disclosure",["读数如何隔离，成本如何统计？",[
+    text("三轮只用离线读数比较各条路线，之后封存结构。测试时，每台仪表的四组策略分别独立运行。所有策略共享训练点 1、2、3 和同样的旧函数，后者已知斜率和截距，但总取绝对值。"),
+    text("每条路线最多尝试 "+str(input.budget)+" 个候选。补测路线把预算分给从头和继承两组，最多从 4、−2 中选一个交给模拟观测智能体。验收用 −3、5，通过后再用 "+numbers(input.audit)+" 复核，六点全对才计一台。"),
+    text("表中只统计迁移阶段实际尝试的候选和额外观测，不含结构训练、获得旧函数及验收成本。所有读数严格无噪声，未连接真实设备。")
+  ]])
+]]))

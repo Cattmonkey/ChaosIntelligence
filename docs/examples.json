@@ -16,6 +16,14 @@
     "expect": [2,4,"expand"]
   },
   {
+    "id": "cognition-choose",
+    "expect": ["split",true,"inherit","fresh"]
+  },
+  {
+    "id": "cognition-bind",
+    "expect": ["observe",true,42]
+  },
+  {
     "id": "discover-choose",
     "expect": ["identified",[9,-1],[6,4]]
   },

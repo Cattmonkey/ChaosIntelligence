@@ -192,6 +192,7 @@ ui_artifact("page", "系统实时网络",
 | 如果多个程序都能解释已知数据，该测哪里？ | `./bin/chaos run --example discover` 自动选择下一次输入。用 `--example abstract` 提取三个设备共享的校准函数，回放验证全部 15 条样例 | [主动观测与复用](docs/DISCOVERY.md) · [实验源码](examples/feedback/abstract.chaos) |
 | 能只给读数，让程序自己写函数吗？ | `./bin/chaos run --example synthesize` 从三组样例合成函数，组合已有程序，用未见读数验收 | [程序合成手册](docs/SYNTHESIS.md) · [示例](examples/feedback/synthesize.chaos) |
 | 旧经验失效了，下一次还用吗？ | `./bin/chaos run --example strategy` 看一次误判如何改变下一轮搜索，再用独立样例检查结果 | [逐轮操作与对照实验](docs/STRATEGY.md) · [示例](examples/feedback/strategy.chaos) |
+| 智能体能自己学会何时需要补测吗？ | `./bin/chaos run --example cognition` 让 Bot 从不同设备的经验学出分支，试试换一批设备后会怎样 | [元学习与认知结构进化](docs/COGNITION.md) · [示例](examples/feedback/cognition.chaos) |
 | 混合计算 | 从 Aer 的测量计数学习未知角度，或用合成数字信号研究储备池记忆 | [量子与神经网络](examples/feedback/hybrid.chaos) · [后端与运行方法](examples/feedback/README.md) |
 | 长期目标 | Bot 组合计划、执行与验收；Session／Process 持久化工作状态 | [原生 Bot](docs/NATIVE_BOTS.md) · [持久示例](examples/durable-bot/main.chaos) |
 | 交互与引导 | 订阅公开事件、在接收点追加指导、显式停止 | [实时交互](docs/REALTIME.md) |
