@@ -28,6 +28,10 @@
 
 在仓库根目录用 `./bin/chaos run --example library --db ./sensors.sqlite3` 学习，第二次运行加上 `--input-json -3`。在[函数归纳实验](library.chaos)中查看函数的引用关系。用 `python3 -m examples.feedback.library_study --html library.html` 生成新的离线报告，比较补充一次测量前后的结果。实验设计见[手册](../../docs/INDUCTION.md)。
 
+## 怎样自主选点并发现共享函数？
+
+运行 `./bin/chaos run --example discover`，观察候选怎样从四个缩小到一个。用 `./bin/chaos run --example abstract` 查看三个设备的[共享函数](abstract.chaos)。在仓库根目录运行 `python3 -m examples.feedback.discovery_study --html discovery.html` 生成离线报告。详见[主动观测手册](../../docs/DISCOVERY.md)。
+
 ## 看见一个比特，能决定下一步吗？
 
 [bell.chaos](bell.chaos) 用四个复振幅表示两个量子比特。先对第一位做 Hadamard 变换，再做受控翻转，得到 Bell 态 `(|00⟩ + |11⟩) / √2`。程序分别计算两个测量结果，用振幅模方求概率，投影后除以概率的平方根恢复归一化。

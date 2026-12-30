@@ -1,0 +1,44 @@
+// Only a second, tool-free execution sees the independent test inputs.
+import "std/induction" as I;
+
+if has(input,"audit") {
+  var predictions = {};
+  for id in keys(input.candidates) {
+    let f = I.compile(input.candidates[id]);
+    predictions = set(predictions,id,map(f,input.audit))
+  };
+  predictions
+} else {
+  // All arms see the same prior. The upper limit at x=5 is a hypothesis,
+  // calculated from the fitted line, never a reading from the hidden device.
+  let line = I.affine(input.known);
+  let scale = I.compile(line);
+  let candidates = {line:line,magnitude:line+[["abs"]],saturated:line+[["upper",scale(5)]]};
+  fn observe(x) { tool("study.observe",x) }
+  let active = await I.explore(candidates,input.known,input.pool,observe,budget=input.budget);
+
+  // Each pre-registered fixed schedule starts afresh. Match the early stop
+  // at zero or one survivor, but spend a reading even at an uninformative x.
+  let functions = {line:scale,magnitude:I.compile(candidates.magnitude),
+                   saturated:I.compile(candidates.saturated)};
+  fn consistent(id) {
+    all(fn(row) { functions[id](row.input) == row.expect },input.known)
+  }
+  let initial = filter(consistent,sort(keys(candidates)));
+  fn fixed(points) {
+    var remaining = initial;
+    var history = [];
+    for x in take(input.budget,points) {
+      if length(remaining) <= 1 { break } else { null };
+      let y = observe(x);
+      let n = length(remaining);
+      remaining = filter(fn(id) { functions[id](x) == y },remaining);
+      history = append(history,{input:x,actual:y,before:n,after:length(remaining)})
+    };
+    let status = if length(remaining) == 1 { "identified" } else if length(remaining) == 0 {
+      "contradiction"
+    } else { "exhausted" };
+    {status:status,remaining:remaining,history:history}
+  }
+  {candidates:candidates,active:active,fixed:map(fixed,input.schedules)}
+}

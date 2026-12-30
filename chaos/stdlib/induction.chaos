@@ -149,6 +149,15 @@ fn factor(previous:Record, steps:List) {
   {parent:parent,suffix:drop(size,steps)}
 }
 
+// A single cold task has the same ownership boundary as a swarm worker.
+// Do not construct and validate a whole graph for one isolated callback.
+async fn invoke(callback, arg) {
+  let result = callback(arg);
+  if type_of(result) == "Task" {
+    async with task_group() as group { await group.spawn(result) }
+  } else { result }
+}
+
 async fn propose(previous:Record, train:List, workers:Record) {
   let ids = sort(keys(workers));
   if length(ids) < 1 || length(ids) > 3 { throw "Expected 1..3 workers" } else { null };
@@ -163,6 +172,15 @@ async fn propose(previous:Record, train:List, workers:Record) {
     fn run(c) { worker(json_copy({id:c.id,train:train,library:library})) }
     run
   }
+  if length(ids) == 1 {
+    let id = ids[0];
+    let run = bind(workers[id]);
+    let steps = async with task_group() as group {
+      json_copy(await group.spawn(invoke(run,{id:id})))
+    };
+    expression(steps,"x");
+    return [{authors:[id],steps:steps}]
+  } else { null };
   var bound = {};
   for id in ids { bound = set(bound,id,bind(workers[id])) };
   let round = await S.step(S.create(pool),bound);
@@ -246,4 +264,218 @@ async fn learn(key:String, tasks:List, workers:Record) -> Record {
   {status:if saved.swapped { "stored" } else { "conflict" },revision:saved.revision,tasks:reports}
 }
 
-export {affine,program,compile,learn,recall};
+// A query partitions the remaining programs by their predicted integer.
+// Minimize the largest partition first, then sum of squared sizes. Pools
+// are sorted so a tie never depends on worker scheduling or record order.
+// Keep one histogram per useful point. Once a point stops separating
+// hypotheses it cannot separate any smaller subset. Update only the bins
+// that lose candidates instead of reevaluating the surviving programs.
+fn rank(columns:List, removed:List) {
+  var best = null;
+  var useful = [];
+  for column in columns {
+    var counts = column.counts;
+    var squares = column.squares;
+    for id in removed {
+      let bucket = str(column.values[id]);
+      let n = counts[bucket];
+      counts = set(counts,bucket,n-1);
+      squares = squares - 2*n + 1
+    };
+    let largest = max(values(counts));
+    if largest*largest < squares {
+      let query = {input:column.input,worst:largest,squares:squares};
+      useful = append(useful,{input:query.input,values:column.values,counts:counts,squares:squares});
+      if best == null || largest < best.worst || (largest == best.worst && squares < best.squares) {
+        best = query
+      } else { null }
+    } else { null }
+  };
+  {query:best,columns:useful}
+}
+
+async fn reading(observer, point:Int) {
+  let result = await invoke(observer,point);
+  if type_of(result) != "Int" || abs(result) > 1000000000 {
+    throw "Expected a bounded integer observation"
+  } else { result }
+}
+
+// The observer receives exactly one integer and only when a split is useful.
+// No memory effects. An identified hypothesis still needs independent tests.
+async fn explore(candidates:Record, known:List, pool:List, observe, *, budget:Int=2) -> Record {
+  let names = sort(keys(candidates));
+  if length(names) < 1 || length(names) > 8 || length(pool) > 12 || budget < 0 || budget > 8 {
+    throw "Expected 1..8 hypotheses, at most 12 inputs and a budget of 0..8"
+  } else { null };
+  staticmethod(observe);
+  let frozen = json_copy(candidates);
+  let rows = samples(known,[]);
+  var seen = map(fn(r) { r.input },rows);
+  for x in pool {
+    if type_of(x) != "Int" || abs(x) > 1000000 || contains(seen,x) {
+      throw "Expected distinct, unobserved integer inputs in range"
+    } else { seen = append(seen,x) }
+  };
+
+  // Identical recipes have one vote. Different recipes agreeing only on
+  // the supplied points stay distinct, even if they predict the same values.
+  var ids = [];
+  var recipes = {};
+  var functions = {};
+  var aliases = {};
+  for name in names {
+    label(name);
+    let steps = frozen[name];
+    let key = json_stringify(steps);
+    if has(recipes,key) {
+      aliases = set(aliases,name,recipes[key])
+    } else {
+      let f = compile(steps);
+      recipes = set(recipes,key,name);
+      if all(fn(row) { f(row.input) == row.expect },rows) {
+        functions = set(functions,name,f);
+        ids = append(ids,name)
+      } else { null }
+    }
+  };
+  let initial = ids;
+  var columns = [];
+  if length(ids) > 1 {
+    for x in sort(pool) {
+      var predictions = {};
+      var counts = {};
+      var squares = 0;
+      for id in ids {
+        let value = functions[id](x);
+        let bucket = str(value);
+        let n = get(counts,bucket,0);
+        counts = set(counts,bucket,n+1);
+        squares = squares + 2*n + 1;
+        predictions = set(predictions,id,value)
+      };
+      if length(keys(counts)) > 1 {
+        columns = append(columns,{input:x,values:predictions,counts:counts,squares:squares})
+      } else { null }
+    }
+  } else { null };
+
+  var history = [];
+  var pending = null;
+  var removed = [];
+  while length(ids) > 1 {
+    let ranked = rank(columns,removed);
+    let query = ranked.query;
+    if query == null { break } else { null };
+    if length(history) >= budget { pending = query; break } else { null };
+    let actual = await reading(observe,query.input);
+    let column = filter(fn(c) { c.input == query.input },ranked.columns)[0].values;
+    let survivors = filter(fn(id) { column[id] == actual },ids);
+    history = append(history,merge(query,{actual:actual,before:length(ids),after:length(survivors)}));
+    removed = filter(fn(id) { column[id] != actual },ids);
+    ids = survivors;
+    columns = filter(fn(c) { c.input != query.input },ranked.columns)
+  };
+  let status = if length(ids) == 0 { "contradiction" } else if length(ids) == 1 { "identified" }
+               else if pending == null { "ambiguous" } else { "exhausted" };
+  {status:status,initial:initial,remaining:ids,aliases:aliases,history:history,next:pending,
+   steps:if length(ids) == 1 { frozen[ids[0]] } else { null }}
+}
+
+// Count each non-overlapping occurrence in a stored suffix exactly once.
+// A parent call is already shared. Its body belongs only to its first owner.
+fn mine(entries:List) {
+  var totals = {};
+  var best = null;
+  var cost = 0;
+  for i in range(length(entries)) {
+    let e = entries[i];
+    let ops = e.suffix;
+    let n = length(ops);
+    cost = cost + n + if e.parent != null && n > 0 { 1 } else { 0 };
+    for start in range(max([0,n-1])) {
+      for end in range(start+2,n+1) {
+        let steps = slice(ops,start,end);
+        let key = json_stringify(steps);
+        let prev = get(totals,key,{last:-1,end:0,count:0,tasks:[]});
+        if prev.last != i || start >= prev.end {
+          let tasks = if prev.last == i { prev.tasks } else { append(prev.tasks,e.task.name) };
+          let count = prev.count + 1;
+          totals = set(totals,key,{last:i,end:end,count:count,tasks:tasks});
+          let size = end - start;
+          let saved = count * (size - 1) - size;
+          if length(tasks) > 1 && saved > 0 && (best == null || saved > best.saved) {
+            best = {steps:steps,tasks:tasks,occurrences:count,saved:saved}
+          } else { null }
+        } else { null }
+      }
+    }
+  };
+  {best:best,cost:cost}
+}
+
+// Render a call in place of each selected span. Never interpolate a task
+// name or an agent's text into the generated module.
+fn shared_body(ops:List, start:String, steps:List) {
+  let width = length(steps);
+  var mark = 0;
+  var i = 0;
+  var text = start;
+  while i + width <= length(ops) {
+    if slice(ops,i,i+width) == steps {
+      if i > mark { text = expression(slice(ops,mark,i),text) } else { null };
+      text = "shared(" + text + ")";
+      i = i + width;
+      mark = i
+    } else { i = i + 1 }
+  };
+  if mark < length(ops) { expression(drop(mark,ops),text) } else { text }
+}
+
+fn shared_program(entries:List, steps:List) {
+  var ids = {};
+  var lines = ["fn shared(x:Int) { " + expression(steps,"x") + " }"];
+  var names = [];
+  for e in entries {
+    let id = "f" + str(length(names));
+    let start = if e.parent == null { "x" } else { ids[e.parent] + "(x)" };
+    let line = if length(e.suffix) == 0 { "let " + id + " = " + ids[e.parent] + ";" } else {
+      "fn " + id + "(x:Int) { " + shared_body(e.suffix,start,steps) + " }"
+    };
+    ids = set(ids,e.task.name,id);
+    lines = append(lines,line);
+    names = append(names,id)
+  };
+  let source = join("\n",lines + ["let functions = [" + join(", ",names) + "];",
+                                "export {shared,functions};","functions[input[0]](input[1])"]);
+  program_from({kind:"program",entry:"main.chaos",files:{"main.chaos":source},languageVersions:{"main.chaos":2}})
+}
+
+// Discover one useful operation from the existing, revisioned library. The
+// result is a read-only view. Adding it to another task uses normal learn().
+async fn discover(key:String) -> Record {
+  let cell = M.read(key);
+  let state = await restore(cell);
+  let found = mine(state.entries);
+  if found.best == null {
+    return {status:"unchanged",revision:cell.revision,before:found.cost,after:found.cost,saved:0}
+  } else { null };
+  let p = shared_program(state.entries,found.best.steps);
+  var checked = 0;
+  var names = [];
+  for i in range(length(state.entries)) {
+    let t = state.entries[i].task;
+    let cases = map(fn(row) { {input:[i,row.input],expect:row.expect} },t.train+t.holdout);
+    let proof = await program_probe(p,cases);
+    if !proof.passed { throw "Shared function failed replay" } else { null };
+    names = append(names,t.name);
+    checked = checked + length(cases)
+  };
+  let instance = module_from(p,{input:[0,0]});
+  var functions = {};
+  for i in range(length(names)) { functions = set(functions,names[i],instance.functions[i]) };
+  merge(found.best,{status:"found",revision:cell.revision,before:found.cost,after:found.cost-found.best.saved,
+                    checked:checked,program:p,call:instance.shared,functions:functions,names:names})
+}
+
+export {affine,program,compile,learn,recall,explore,discover};

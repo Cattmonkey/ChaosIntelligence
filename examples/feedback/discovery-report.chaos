@@ -1,0 +1,111 @@
+// Read completed observations only. No new sensor calls or program execution.
+let title = "下一次，测哪里？";
+let active = input.active;
+let best = input.best;
+let average = input.mean;
+let total = input.total;
+let orders = length(input.fixed);
+fn path(xs) { join(" → ",map(str,xs)) }
+fn points(xs) { join("、",map(str,xs)) }
+fn metric(label, scores, detail) {
+  ui_node("Metric",[label,str(scores.exact) + " / " + str(total),detail + " · 补测 " + str(scores.calls) + " 次"])
+}
+fn readings(arm) {
+  join("  ·  ",map(fn(h) { str(h.input) + " ↦ " + str(h.actual) },arm.history))
+}
+fn counts(arm) { path([length(arm.initial)] + map(fn(h) { h.after },arm.history)) }
+fn comparison() {
+  if active.exact == best.exact && active.calls == best.calls {
+    "主动选点与最佳固定顺序持平，两者的全对任务数和实际补测次数相同。"
+  } else {
+    "每种方法都按独立测试全对的任务数计分，同时记录实际补测次数。"
+  }
+}
+let sample = input.trials[0];
+let group = filter(fn(t) { t.slope == sample.slope && t.offset == sample.offset },input.trials);
+let decision = [
+  ui_node("Heading", ["同一批读数，为什么会有不同的下一步？",3]),
+  ui_node("Text", ["取斜率 " + str(sample.slope) + "、截距 " + str(sample.offset) +
+    " 的一组传感器。它们在输入 " + points(input.known) +
+    " 时输出相同。每行的箭头左边是补测输入，右边是实际读数。"]),
+  ui_node("Table", [["真实响应","补测输入 ↦ 读数","剩余候选数","补测次数"],
+    map(fn(t) { [t.family,readings(t.active),counts(t.active),length(t.active.history)] },group)]),
+  ui_node("Text", ["负数输入可以辨认取绝对值的传感器。若仍有两个候选，就到高量程检查读数是否停止增长。只剩一个候选时立即停测。"]),
+  ui_node("Disclosure", ["如何挑选下一次输入", [
+    ui_node("Text", ["对每个可选输入，先按候选函数预测的输出分组。优先选择最大组最小的输入，让最不利的读数也能排除尽量多的候选。并列时先比较各组大小的平方和，再取较小的输入。"]),
+    ui_node("Text", ["候选假设包括直线、直线输出的绝对值和在输入 5 后饱和的直线。实验预先给定了这三种结构与饱和位置。"])
+  ]])
+];
+let schedule = [
+  ui_node("BarChart", ["独立测试全对的任务数",["主动选点","最佳固定","固定平均"],
+    [active.exact,best.exact,average.exact]]),
+  ui_node("Text", ["从 " + points(input.pool) + " 中选两点并区分先后，得到 " + str(orders) +
+    " 种固定顺序。每种顺序独立执行，提前确定唯一候选就停测。下表可点击列名排序。"]),
+  ui_node("Table", [["预定顺序","确定唯一候选","独立测试全对","补测总次数"],
+    map(fn(s) { [path(s.points),s.identified,s.exact,s.calls] },input.fixed)]),
+  ui_node("Text", ["每种顺序权重相同。最佳固定顺序按全对任务数最高、再按补测次数最少选出。列出其中一种代表。"])
+];
+let details = [
+  ui_node("Text", ["确定候选后，另用输入 " + points(input.audit) +
+    " 检验预测。只有所有新输入都正确才算通过，未确定唯一候选的任务不得分。"]),
+  ui_node("Table", [["真实响应","斜率","截距","补测输入 ↦ 读数","剩余候选数","独立测试"],
+    map(fn(t) { [t.family,t.slope,t.offset,readings(t.active),counts(t.active),
+      if t.active.predicted == t.expected { "通过" } else { "未通过" }] },input.trials)])
+];
+fn discrepancy(e) {
+  if e.predicted == null { return "未作预测" } else { null };
+  for i in range(length(input.audit)) {
+    if e.predicted[i] != e.expected[i] {
+      return "输入 " + str(input.audit[i]) + "，预测 " + str(e.predicted[i]) + "，实测 " + str(e.expected[i])
+    } else { null }
+  };
+  "全部通过"
+}
+let limits = [
+  ui_node("Heading", ["唯一候选也可能出错",3]),
+  ui_node("Text", ["以下情形不计入主实验。可测范围过窄时，函数可能给出相同预测。真实饱和位置改变时，也可能没有候选符合观测，或只剩一个恰好在已测点吻合的错误候选。"]),
+  ui_node("Table", [["额外实验","补测输入 ↦ 读数","剩余候选数","停止状态","独立测试"],
+    map(fn(e) { [e.name,readings(e),counts(e),e.status,discrepancy(e)] },input.exceptions)]),
+  ui_node("Text", ["真实响应从输入 4 后就开始饱和，会暴露假设冲突。如果到 7 后才饱和，已测点与直线相符，新的大输入才会揭示错误。主实验只涵盖无噪声的模拟传感器。"])
+];
+
+fn transfer_notes(a) {
+  if !has(a,"transfer") { return [] } else { null };
+  let decision = a.transfer.selection;
+  let demo = a.recalled;
+  [ui_node("Heading", ["换到第四个传感器还能复用吗？",3]),
+   ui_node("Text", ["直线和共享函数都能解释前两次读数。程序自主补测 " + readings(decision) +
+     "，把候选数从 " + str(length(decision.initial)) + " 缩小到 " + str(length(decision.remaining)) +
+     "。再用两条独立读数验证后，写入修订号 " + str(a.transfer.revision) + "。"]),
+   ui_node("Text", ["再次启动后，回放目标函数的 " + str(demo.checked) + " 个样例。" +
+     demo.name + "(" + str(demo.argument) + ") 返回 " + str(demo.value) + "。"])]
+}
+
+fn shared_tabs(a) {
+  if a == null || a.status != "found" { return [] } else { null };
+  let results = map(fn(i) { [a.inputs[i],a.outputs[i]] },range(length(a.inputs)));
+  [ui_node("Tab", ["共享函数", [
+    ui_node("Heading", ["不同任务学到的步骤，能不能只写一次？",3]),
+    ui_node("Text", ["在另一组任务 " + join("、",a.tasks) + " 中找到共同片段 " +
+      json_stringify(a.steps) + "，共出现 " + str(a.occurrences) +
+      " 次。提取为共享函数并替换后，重新检查了 " + str(a.checked) + " 个原有样例。"]),
+    ui_node("BarChart", ["结构代价", ["提取前","提取后"],[a.before,a.after]]),
+    ui_node("Text", ["每个原始操作和函数调用各计 1，包含共享函数体，共节省 " + str(a.saved) +
+      " 个单位。这里只衡量结构大小，未测量运行速度。"]),
+    ui_node("Table", [["上层调用的输入","共享函数的输出"],results]),
+    ui_node("Disclosure", ["查看实际生成的 Chaos 源码",[ui_node("Code",[a.source,"chaos"])]])
+  ] + transfer_notes(a)])]
+}
+
+let tabs = [ui_node("Tab",["如何选点",decision]),ui_node("Tab",["固定顺序",schedule]),
+            ui_node("Tab",["逐项记录",details]),ui_node("Tab",["反例",limits])] +
+            shared_tabs(get(input,"abstraction",null));
+ui_artifact("report",title,ui_node("Stack",[[
+  ui_node("Heading",[title,1]),
+  ui_node("Text",["主动观测实验  ·  " + str(total) + " 个模拟传感器，每个最多补测 " +
+    str(input.budget) + " 次。分数表示独立测试全对的任务数。"]),
+  ui_node("Stack",[[metric("主动选点",active,"按读数决策"),metric("最佳固定顺序",best,path(best.points)),
+    metric("固定顺序平均",average,str(orders) + " 种顺序")],"row","large"]),
+  ui_node("Text",[comparison()]),
+  ui_node("Tabs",[tabs])
+]]))

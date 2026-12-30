@@ -1,5 +1,13 @@
 [
   {
+    "id": "discover-choose",
+    "expect": ["identified",[9,-1],[6,4]]
+  },
+  {
+    "id": "discover-abstain",
+    "expect": ["ambiguous",["line","magnitude"],[],null]
+  },
+  {
     "id": "induce-affine",
     "expect": [[["mul",3],["add",1]],10,[-8,1,4]]
   },

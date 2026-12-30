@@ -95,7 +95,7 @@ class InductionTests(unittest.TestCase):
     def test_ide_compilation_and_reusing_a_verified_prefix_without_model_calls(self):
         self.assertFalse(analyze(DEMO)['diagnostics'])
         self.assertEqual({c['label'] for c in analyze(PREFIX + ' I.')['completions']},
-                         {'affine', 'compile', 'program', 'learn', 'recall'})
+                         {'affine', 'compile', 'program', 'learn', 'recall', 'explore', 'discover'})
         signature = analyze(PREFIX + ' I.learn(')['signatureHelp']
         self.assertEqual([p['name'] for p in signature['parameters']], ['key', 'tasks', 'workers'])
         image = compile_executable(format_source(DEMO))

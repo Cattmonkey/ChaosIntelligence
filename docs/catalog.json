@@ -156,6 +156,13 @@
       "description": "用函数和智能体并发提案，以独立样例筛选组合，跨进程恢复函数并测试量程外的行为。"
     },
     {
+      "id": "discovery",
+      "path": "DISCOVERY.md",
+      "title": "主动观测与共享函数发现",
+      "section": "语言与计算",
+      "description": "预测候选程序的分歧，选择下一次测量，跨任务提取共享函数，检查重写和迁移是否有效。"
+    },
+    {
       "id": "adaptation",
       "path": "ADAPTATION.md",
       "title": "响应变化与跨智能体学习",

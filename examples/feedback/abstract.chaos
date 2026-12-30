@@ -1,0 +1,56 @@
+// Each device has its own zero point. The worker receives three measured
+// samples in order: at zero, one step to the right, two steps to the right.
+// Left-side and distant observations are reserved for the independent probe.
+import "std/induction" as I;
+
+let key = "discovery.devices.v1";
+fn device(name,zero) {
+  fn sample(x) { {input:x,expect:2*abs(x-zero)+1} }
+  {name:name,train:map(sample,[zero,zero+1,zero+2]),holdout:map(sample,[zero-1,zero+4])}
+}
+fn symmetric(c) {
+  let origin = c.train[0];
+  let delta = c.train[1].expect - origin.expect;
+  [["add",-origin.input],["abs"],["mul",delta],["add",origin.expect]]
+}
+
+// For a new device, ask one question that separates the learned structure
+// from a plain line. Only the external holdout is used for the final check.
+async fn extend(shared) {
+  let train = [{input:1,expect:3},{input:2,expect:5}];
+  let options = {line:I.affine(train),reused:shared.steps};
+  fn sensor(x) { 2*abs(x)+1 }
+  let decision = await I.explore(options,train,[0,3,-1,5],sensor,budget=1);
+  if decision.status != "identified" { return decision } else { null };
+  let observations = map(fn(h) { {input:h.input,expect:h.actual} },decision.history);
+  let tests = [{input:-3,expect:7},{input:6,expect:13}];
+  let task = {name:"center",train:train+observations,holdout:tests};
+  fn chosen(c) { decision.steps }
+  let result = await I.learn(key,[task],{verified:chosen});
+  {status:result.status,revision:result.revision,selection:decision,checked:result.tasks[0]}
+}
+
+if input == null {
+  let tasks = [device("left",-2),device("right",3),device("rear",1)];
+  let saved = await I.learn(key,tasks,{symmetric:symmetric});
+  if saved.status != "stored" { throw saved.status } else { null }
+} else if !contains(["recall","extend"],input) && type_of(input) != "Int" {
+  throw "Expected no input, recall, extend or an integer"
+} else { null };
+
+if type_of(input) == "Int" {
+  let saved = await I.recall(key,"center");
+  if saved.status == "missing" { saved } else {
+    {name:saved.name,revision:saved.revision,argument:input,value:saved.call(input),checked:saved.checked}
+  }
+} else {
+  let found = await I.discover(key);
+  if found.status != "found" { found } else if input == "extend" { await extend(found) } else {
+    let points = [-4,0,5];
+    let f = found.call;
+    {status:found.status,revision:found.revision,tasks:found.tasks,steps:found.steps,
+     occurrences:found.occurrences,before:found.before,after:found.after,saved:found.saved,checked:found.checked,
+     inputs:points,outputs:map(f,points),left:map(found.functions.left,points),
+     source:program_info(found.program).files["main.chaos"]}
+  }
+}

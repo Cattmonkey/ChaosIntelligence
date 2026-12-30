@@ -220,6 +220,8 @@ let point = Make(y=3, x=2);
 
 [函数归纳](INDUCTION.md)介绍如何并发提出操作、编译成普通函数、用独立样例筛选，并通过版本化记忆跨进程复用。
 
+[主动观测与共享函数发现](DISCOVERY.md)介绍 `I.explore` 如何选择区分输入，以及 `I.discover` 怎样提取多个已验证函数中的重复计算。
+
 `std/feedback` 组合观测、决策和状态推进。相同的转移可用于惰性流或持久 Process。它还提供固定测试驱动的源码改进函数 `refine`。参见[调用协议与离线实验](FEEDBACK.md)。
 
 | 模块路径 | 完整导出 |
@@ -240,7 +242,7 @@ let point = Make(y=3, x=2);
 | [`std/replay`](CONTINUAL_LEARNING.md) | `create, record, draw, fit, transition` |
 | [`std/dynamics`](WORLD_MODELS.md) | `create, predict, learn, response` |
 | [`std/world`](WORLD_MODELS.md) | `plan, propose, recover, adopt` |
-| [`std/induction`](INDUCTION.md) | `affine, program, compile, learn, recall` |
+| [`std/induction`](INDUCTION.md) | `affine, program, compile, learn, recall, explore, discover` |
 | `std/feedback` | `controller, frames, run, refine` |
 | [`std/bootstrap`](SELF_PROGRAMMING.md#核心编译器的自动自举) | `compile, run, rewrite` |
 | [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | `dense, predict, gradients, train, adapt, reptile` |
