@@ -30,6 +30,7 @@
 | 15. 经验能变成下次还可调用的函数吗 | [函数归纳与重启复用](INDUCTION.md) · [可运行示例](../examples/feedback/library.chaos) |
 | 16. 下一次测哪里，学会的函数又能怎样复用 | [主动观测与共享函数发现](DISCOVERY.md) · [函数复用示例](../examples/feedback/abstract.chaos) |
 | 17. 只给样例能生成程序吗 | [程序合成与反例筛选](SYNTHESIS.md) · [组合两个旧函数](../examples/feedback/synthesize.chaos) |
+| 18. 上次判断错了，下次怎么搜 | [按验收反馈调整搜索](STRATEGY.md) · [运行四轮](../examples/feedback/strategy.chaos) |
 
 project ZIP、portable SDK ZIP 与 wheel 的用途不同，选择方式见[安装](INSTALLATION.md)。项目目录不是内置 Python 的独立 exe；纯计算可离线，首次完整 IDE／模型依赖需要显式 setup。
 

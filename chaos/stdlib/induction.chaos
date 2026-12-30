@@ -2,6 +2,7 @@
 // Memory holds only checked suffixes and evidence, not executable handles.
 import "std/swarm" as S;
 import "std/memory" as M;
+import "std/strategy" as Strategy;
 
 fn label(name:String) {
   if length(trim(name)) == 0 || length(name) > 64 { throw "Expected a short nonblank name" } else { name }
@@ -127,12 +128,14 @@ fn synthesize(train:List, library:Record={}, *, budget:Int=10) -> Record {
   // anonymous module shares the setup cost without interpolating names.
   var bodies = [];
   var slots = {};
+  var unique = [];
   for id in ids {
     label(id);
     let body = expression(genes[id],"x");
     let root = candidate(genes[id],[id],"library",null);
     if length(root) != 0 {
       queue = queue + root;
+      unique = append(unique,id);
       slots = set(slots,id,length(bodies));
       bodies = append(bodies,"fn(x:Int) { "+body+" }")
     } else { null }
@@ -146,15 +149,27 @@ fn synthesize(train:List, library:Record={}, *, budget:Int=10) -> Record {
     queue = queue + candidate(steps,[],"fit",null)
   };
   queue = queue + candidate([["add",0]],[],"identity",null) + candidate([["abs"]],[],"magnitude",null);
+  // Ordered training predictions are local to this search. A composition
+  // applies an already compiled function to its first parent's predictions.
+  // Neither partial predictions nor the cache reach the independent probe.
+  var projections = {};
   while length(queue) > 0 && length(trace) < budget {
     let node = queue[0];
     queue = drop(1,queue);
     let steps = node.steps;
-    let f = if node.origin == "library" {
-      inherited[slots[node.parents[0]]]
-    } else { compile(steps) };
-    let values = map(f,xs);
+    let values = if node.origin == "library" {
+      let id = node.parents[0];
+      let outputs = map(inherited[slots[id]],xs);
+      projections = set(projections,id,outputs);
+      outputs
+    } else if node.origin == "compose" {
+      map(inherited[slots[node.parents[1]]],projections[node.parents[0]])
+    } else { map(compile(steps),xs) };
     let index = length(trace);
+    // With other work pending, the last miss is already exhausted. An
+    // empty queue must still test for descendants before saying unresolved.
+    let finalMiss = index+1 == budget && length(queue) > 0;
+    let expandable = length(steps) < 6 && !finalMiss;
     var counter = null;
     var errors = 0;
     var reflect = false;
@@ -165,8 +180,10 @@ fn synthesize(train:List, library:Record={}, *, budget:Int=10) -> Record {
       if actual != y {
         if errors == 0 { counter = {input:xs[i],expect:y,actual:actual} } else { null };
         errors = errors + 1;
-        if y == abs(actual) { reflect = true } else { null };
-        if y == ceiling && actual > y { cap = true } else { null }
+        if expandable {
+          if y == abs(actual) { reflect = true } else { null };
+          if y == ceiling && actual > y { cap = true } else { null }
+        } else { null }
       } else { null }
     };
     trace = append(trace,merge(node,{errors:errors,counterexample:counter}));
@@ -177,7 +194,7 @@ fn synthesize(train:List, library:Record={}, *, budget:Int=10) -> Record {
     // Keep a nonlinear basis available for refitting even if its raw
     // output is on a different scale. Otherwise extend leaders and ties.
     let feature = steps == [["abs"]];
-    if (errors <= best || feature) && length(steps) < 6 {
+    if expandable && (errors <= best || feature) {
       best = min([errors,best]);
       var edits = [];
       var crosses = [];
@@ -189,8 +206,9 @@ fn synthesize(train:List, library:Record={}, *, budget:Int=10) -> Record {
       if reflect { extend([["abs"]],"reflect") } else { null };
       if cap && abs(ceiling) <= 1000 { extend([["upper",ceiling]],"cap") } else { null };
       if node.origin == "library" {
-        for id in ids {
-          if id != node.parents[0] && genes[id] != steps {
+        let space = 6-length(steps);
+        for id in unique {
+          if id != node.parents[0] && length(genes[id]) <= space {
             crosses = crosses + candidate(steps+genes[id],node.parents+[id],"compose",index)
           } else { null }
         }
@@ -342,17 +360,13 @@ async fn propose(library:Record, train:List, workers:Record) {
   candidates
 }
 
-async fn select(previous:Record, task:Record, workers) {
+fn finalist(search:Record) {
+  if search.steps == null { [] } else { [{authors:["synthesize"],steps:search.steps}] }
+}
+
+async fn verify(previous:Record, task:Record, proposals:List, search) {
   let cases = task.train + task.holdout;
   let splitAt = length(task.train);
-  var library = {};
-  for id in keys(previous) { library = set(library,id,previous[id].steps) };
-  // Automatic synthesis freezes at most one candidate before the first
-  // holdout test. Explicit worker competitions retain their original rules.
-  let search = if workers == null { synthesize(task.train,library) } else { null };
-  let proposals = if search == null { await propose(library,task.train,workers) }
-                  else if search.steps == null { [] }
-                  else { [{authors:["synthesize"],steps:search.steps}] };
   var attempts = [];
   var best = null;
   for proposal in proposals {
@@ -379,9 +393,97 @@ async fn select(previous:Record, task:Record, workers) {
   {best:best,report:if search == null { report } else { set(report,"search",search) }}
 }
 
+fn recipes(previous:Record) {
+  var library = {};
+  for id in keys(previous) { library = set(library,id,previous[id].steps) };
+  library
+}
+
+// Only replayed recipes leave the library, without the original samples.
+async fn priors(key:String) -> Record {
+  let cell = M.read(key);
+  let state = await restore(cell);
+  {revision:cell.revision,library:recipes(state.previous)}
+}
+
+// A fixed trial and an adaptive one share the same compiler, one finalist,
+// and the same holdout check as ordinary automatic library admission.
+async fn trial(previous:Record, task:Record, library:Record, policy, budget:Int) {
+  let available = length(keys(library)) > 0;
+  let turn = if policy == null { null } else { Strategy.begin(policy,available) };
+  let plan = if turn == null { null } else { turn.plan };
+  let fresh = plan != null && plan.mode == "fresh";
+  if fresh && available {
+    // Reject an invalid library even when this particular turn ignores it.
+    if length(keys(library)) > 8 { throw "Expected at most 8 inherited functions" } else { null };
+    for id in keys(library) { label(id); expression(library[id],"x") }
+  } else { null };
+  let prior = if fresh { {} } else { library };
+  let limit = if plan == null { budget } else { plan.budget };
+  let search = synthesize(task.train,prior,budget=limit);
+  let selected = await verify(previous,task,finalist(search),search);
+  let outcome = if search.steps == null { search.status }
+                else if selected.best == null { "rejected" } else { "passed" };
+  let next = if plan == null { null } else {
+    turn.finish(search.tried,outcome)
+  };
+  let report = if plan == null { selected.report } else {
+    merge(selected.report,{plan:plan,outcome:outcome})
+  };
+  {best:selected.best,report:report,outcome:outcome,policy:next}
+}
+
+// A fresh search ignores inherited candidates. Linking can still
+// reuse an identical verified prefix once search has selected the program.
+async fn select(previous:Record, task:Record, workers, policy) {
+  let library = recipes(previous);
+  if workers == null {
+    await trial(previous,task,library,policy,10)
+  } else {
+    let proposals = await propose(library,task.train,workers);
+    await verify(previous,task,proposals,null)
+  }
+}
+
+async fn study(task:Record, library:Record, policy, budget:Int) {
+  let frozen = process_step(task).state;
+  examples(frozen);
+  let result = await trial({},frozen,library,policy,budget);
+  let report = result.report;
+  let steps = if result.outcome == "passed" { report.search.steps } else { null };
+  let summary = {outcome:result.outcome,steps:steps,search:report.search,attempts:report.attempts};
+  if policy == null { summary } else { merge(summary,{plan:report.plan,policy:result.policy}) }
+}
+
+async fn assess(task:Record, library:Record={}, *, budget:Int=4) -> Record {
+  await study(task,library,null,budget)
+}
+
+async fn practice(policy:Record, task:Record, library:Record={}) -> Record {
+  await study(task,library,policy,policy.limit)
+}
+
+// Persistent practice owns one separate memory key. A failed test is
+// evidence about the route, never authority to publish a new function.
+async fn tune(key:String, expected:Int, task:Record, library:Record={}, *, limit:Int=4) -> Record {
+  if expected < 0 || expected >= 9007199254740991 { throw "Invalid strategy revision" } else { null };
+  let initial = Strategy.create(limit);
+  let cell = M.read(key);
+  if cell.revision != expected { return {status:"conflict",revision:cell.revision} } else { null };
+  let policy = if cell.exists { cell.value } else { initial };
+  if policy.limit != limit { throw "Use a new strategy key to change the candidate limit" } else { null };
+  let result = await practice(policy,task,library);
+  let saved = M.compare_exchange(key,expected,result.policy);
+  if !saved.swapped { {status:"conflict",revision:saved.revision} } else {
+    merge(result,{status:"recorded",revision:saved.revision})
+  }
+}
+
 // A batch is one optimistic transaction. All checks precede the only write.
 // Keep the original cell revision if any task fails to produce a solution.
-async fn learn(key:String, tasks:List, workers=null) -> Record {
+async fn learn(key:String, tasks:List, workers=null, *, policy=null) -> Record {
+  if policy != null && workers != null { throw "Choose automatic strategy or explicit workers" } else { null };
+  var current = if policy == null { null } else { json_copy(policy) };
   let batch = process_step(tasks).state;
   let cell = M.read(key);
   let state = await restore(cell);
@@ -397,16 +499,19 @@ async fn learn(key:String, tasks:List, workers=null) -> Record {
   };
   var reports = [];
   for task in batch {
-    let choice = await select(previous,task,workers);
+    let choice = await select(previous,task,workers,current);
+    if current != null { current = choice.policy } else { null };
     reports = append(reports,choice.report);
     if choice.best == null {
-      return {status:"rejected",revision:cell.revision,tasks:reports}
+      let failure = {status:"rejected",revision:cell.revision,tasks:reports};
+      return if current == null { failure } else { set(failure,"policy",current) }
     } else { null };
     entries = append(entries,choice.best.entry);
     previous = set(previous,task.name,choice.best.item)
   };
   let saved = M.compare_exchange(key,cell.revision,{schema:1,entries:entries});
-  {status:if saved.swapped { "stored" } else { "conflict" },revision:saved.revision,tasks:reports}
+  let report = {status:if saved.swapped { "stored" } else { "conflict" },revision:saved.revision,tasks:reports};
+  if saved.swapped && current != null { set(report,"policy",current) } else { report }
 }
 
 // A query partitions the remaining programs by their predicted integer.
@@ -623,4 +728,4 @@ async fn discover(key:String) -> Record {
                     checked:checked,program:p,call:instance.shared,functions:functions,names:names})
 }
 
-export {affine,program,compile,learn,recall,explore,discover,synthesize};
+export {affine,program,compile,learn,recall,explore,discover,synthesize,priors,assess,practice,tune};

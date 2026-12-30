@@ -8,6 +8,14 @@
     "expect": ["exhausted",2,null,[2,1]]
   },
   {
+    "id": "strategy-choice",
+    "expect": ["inherit","fresh","acceptance",2]
+  },
+  {
+    "id": "strategy-budget",
+    "expect": [2,4,"expand"]
+  },
+  {
     "id": "discover-choose",
     "expect": ["identified",[9,-1],[6,4]]
   },

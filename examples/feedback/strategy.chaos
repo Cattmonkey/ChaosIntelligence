@@ -1,0 +1,35 @@
+// One command per incoming task. The caller supplies the last seen revision.
+// Only routing evidence goes into the strategy key.
+import "std/strategy" as S;
+import "std/induction" as I;
+import "std/memory" as M;
+
+let key = "lab.strategy.v1";
+fn rows(xs,ys) { map(fn(p) { {input:p[0],expect:p[1]} },zip(xs,ys)) }
+fn job(name,train,holdout) { {name:name,train:train,holdout:holdout} }
+let tasks = [
+  job("direction",rows([1,2],[4,7]),rows([-2,4],[-5,13])),
+  job("gain",rows([0,3],[2,14]),rows([-4,5],[-14,22])),
+  job("range",rows([-2,0,1,2,6],[5,1,4,7,10]),rows([-5,4],[10,10])),
+  job("new_range",rows([-2,0,1,2,6],[7,1,5,9,12]),rows([-6,5],[12,12]))
+];
+let prior = {old:[["mul",3],["add",1],["abs"]]};
+
+if input == "status" {
+  let cell = M.read(key);
+  let state = if cell.exists { cell.value } else { S.create() };
+  {revision:cell.revision,policy:state,next:S.plan(state,true)}
+} else {
+  let expected = if input == null { 0 } else { input };
+  if type_of(expected) != "Int" || expected < 0 || expected >= length(tasks) {
+    throw "Expected a revision from 0 to 3 or status"
+  } else { null };
+  let task = tasks[expected];
+  let result = await I.tune(key,expected,task,prior);
+  if result.status == "conflict" { result } else {
+    let next = S.plan(result.policy,true);
+    {revision:result.revision,name:task.name,mode:result.plan.mode,budget:result.plan.budget,
+     reason:result.plan.reason,tried:result.search.tried,outcome:result.outcome,
+     steps:result.steps,next:{mode:next.mode,budget:next.budget,reason:next.reason}}
+  }
+}

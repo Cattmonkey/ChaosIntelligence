@@ -1,0 +1,109 @@
+// Inspect frozen results. This page cannot call a sensor or train a policy.
+let title = "什么时候该放下旧经验？";
+let [stable,changed] = input.streams;
+let s = input.scores;
+let arms = ["adaptive","inherit","fresh"];
+let labels = {adaptive:"自适应",inherit:"始终继承",fresh:"始终从头"};
+fn points(xs) { join("、",map(str,xs)) }
+fn metric(key) {
+  let score = s[key];
+  ui_node("Metric",[labels[key],str(score.exact)+" / "+str(input.total),
+    "尝试 "+str(score.tried)+" 个候选 · 验收后误判 "+str(score.mistakes)+" 次"])
+}
+let reasons = {empty:"库为空",sample:"补充探索",switch:"拒绝后切换",expand:"耗尽后扩容",
+  acceptance:"近期通过率较高",cost:"平均尝试较少",tie:"平局从头"};
+fn reason(plan) { get(reasons,plan.reason,plan.reason) }
+fn mode(plan) { if plan.mode == "inherit" { "继承" } else { "从头" } }
+fn verdict(r) {
+  if r.exact { "全对" } else if r.outcome == "passed" { "误判" }
+  else if r.outcome == "rejected" { "拒绝" } else if r.outcome == "exhausted" { "耗尽" }
+  else { "未解" }
+}
+fn breakdown(stream) {
+  map(fn(k) {
+    let a = stream.scores[k];
+    [stream.name,labels[k],a.exact,a.tried,a.budget,a.inherited]
+  },arms)
+}
+let overview = [
+  ui_node("BarChart",["实际尝试的候选总数",map(fn(k) { labels[k] },arms),map(fn(k) { s[k].tried },arms)]),
+  ui_node("Table",[["情境","策略","全对","尝试","预算","继承轮数"],breakdown(stable)+breakdown(changed)]),
+  ui_node("Text",["每个情境有 12 轮。预算是每轮允许尝试的候选数之和，提前停止时实际尝试更少。候选数没有计入旧函数的获取成本，也不能直接换算成耗时。"]),
+  ui_node("Disclosure",["没得分的任务去了哪里？",[
+    ui_node("Table",[["策略","验收拒绝","预算耗尽","搜索未解","验收后误判"],map(fn(k) {
+      let a = s[k];
+      [labels[k],a.rejected,a.exhausted,a.unresolved,a.mistakes]
+    },arms)]),
+    ui_node("Text",["只有通过验收的程序才会接受独立测试。若全部新输入都正确，得一分。误判表示验收通过，但新输入暴露了错误。"])
+  ]])
+];
+fn target(t) {
+  let base = if t.signed { "带符号" } else { "绝对值" };
+  if t.ceiling == null { base } else { base+" · 上限 "+str(t.ceiling) }
+}
+fn detail(stream, description) {
+  [
+    ui_node("Text",[description]),
+    ui_node("Table",[["轮次","目标","选择","尝试 / 预算","自适应","始终继承","始终从头"],map(fn(t) {
+      let a = t.adaptive;
+      [t.turn,target(t),mode(a.plan),str(a.tried)+" / "+str(a.plan.budget),
+       verdict(a),verdict(t.inherit),verdict(t.fresh)]
+    },stream.trials)]),
+    ui_node("Text",["目标列供复盘使用。策略只看到此前实际执行的分支反馈，无法查看当轮目标标签或其他分支的结果。"]),
+    ui_node("Disclosure",["展开每轮选择依据与任务参数",[
+      ui_node("Table",[["轮次","旧函数","选择","依据","原因代码"],map(fn(t) {
+        let prior = t.library.prior;
+        [t.turn,"abs("+str(prior[0][1])+"x+"+str(prior[1][1])+")",mode(t.adaptive.plan),reason(t.adaptive.plan),t.adaptive.plan.reason]
+      },stream.trials)])
+    ]])
+  ]
+}
+fn comparison(stream) {
+  let first = stream.scores.adaptive;
+  let again = stream.sensitivity.adaptive;
+  [stream.name,first.exact,again.exact,again.exhausted,again.mistakes]
+}
+let order = [
+  ui_node("Heading",["只改变任务顺序，会怎样？",3]),
+  ui_node("Text",["每四轮把第 1 和第 3 项对调，限幅任务从第 3、7、11 轮移到第 1、5、9 轮。两个情境分别重置策略，保留所有读数。复测成绩单列，不计入顶部总分。"]),
+  ui_node("Table",[["情境","原顺序全对","复测全对","复测耗尽","复测误判"],[comparison(stable),comparison(changed)]]),
+  ui_node("Heading",["规则切换 · 复测轨迹",3]),
+  ui_node("Table",[["轮次","选择","尝试 / 预算","依据","结果"],map(fn(t) {
+    let a = t.adaptive;
+    [t.turn,mode(a.plan),str(a.tried)+" / "+str(a.plan.budget),reason(a.plan),verdict(a)]
+  },changed.reordered)]),
+  ui_node("Text",["小预算耗尽后，下一轮可以恢复到较大预算。该轮收到的是新任务，未拿失败样例再次搜索。固定策略每轮互相独立，复测直接沿用相同题目的固定组结果。"])
+];
+fn point(t,i,key) {
+  let ys = t[key].predicted;
+  if ys == null { "未预测" } else { ys[i] }
+}
+let blind = changed.trials[7];
+let limits = [
+  ui_node("Heading",["第 8 轮的验收为什么会漏掉错误？",3]),
+  ui_node("Text",["切换情境中的仪表已经开始保留符号。此轮的训练输入和验收输入都是正数，旧函数取绝对值，恰好也能给出正确答案。"]),
+  ui_node("Table",[["用途","输入","读数"],map(fn(row) { ["训练",row.input,row.expect] },blind.task.train)
+    + map(fn(row) { ["验收",row.input,row.expect] },blind.task.holdout)]),
+  ui_node("Heading",["冻结程序，再给它负数",3]),
+  ui_node("Table",[["独立输入","真实值","自适应","始终继承","始终从头"],map(fn(i) {
+    [input.audit[i],blind.expected[i],point(blind,i,"adaptive"),point(blind,i,"inherit"),point(blind,i,"fresh")]
+  },range(length(input.audit)))]),
+  ui_node("Text",["独立测试揭示这次误判，却不会改变下一轮策略。要改善验收，需要在新的任务里覆盖仪表可能遇到的负值。"])
+];
+ui_artifact("report",title,ui_node("Stack",[[
+  ui_node("Heading",[title,1]),
+  ui_node("Text",["两组模拟仪表，各 12 轮。每轮最多尝试 "+str(input.limit)+" 个候选程序。下列数字统计每组策略在全部新输入上都算对的轮数。"]),
+  ui_node("Stack",[map(metric,arms),"row","large"]),
+  ui_node("Tabs",[[
+    ui_node("Tab",["成绩与代价",overview]),
+    ui_node("Tab",["稳定环境",detail(stable,"仪表始终输出绝对值。第 3、7、11 轮增加上限，沿用旧函数时也需要修正。")]),
+    ui_node("Tab",["规则切换",detail(changed,"第 5 至 8 轮，仪表从绝对值改为带符号的读数。第 9 轮恢复。旧函数一直取绝对值。")]),
+    ui_node("Tab",["验收盲区",limits]),
+    ui_node("Tab",["改变顺序",order])
+  ]]),
+  ui_node("Disclosure",["实验如何隔离每一组数据？",[
+    ui_node("Text",["每个情境从空白策略开始。三组使用相同的训练和验收数据。继承时额外提供同一台仪表的绝对值函数，从头搜索时提供空库。"]),
+    ui_node("Text",["每轮只反馈实际执行分支的验收或搜索结果。两条固定策略单独运行。所有决策完成后，在独立求值器上测试 "+points(input.audit)+"，结果不回传。"]),
+    ui_node("Text",["两个情境共享部分任务，合计分数按执行轮次计算。这是小规模的确定性整数仿真，没有测量真实设备表现。"])
+  ]])
+]]))

@@ -170,6 +170,13 @@
       "description": "从观测生成候选并按反例修正，组合已有函数，独立验收后写入项目记忆。"
     },
     {
+      "id": "strategy",
+      "path": "STRATEGY.md",
+      "title": "按验收反馈调整搜索策略",
+      "section": "语言与计算",
+      "description": "用近期结果决定是否继承旧函数、分配候选次数，复现实验并核对策略的局限。"
+    },
+    {
       "id": "adaptation",
       "path": "ADAPTATION.md",
       "title": "响应变化与跨智能体学习",

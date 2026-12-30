@@ -95,9 +95,10 @@ class InductionTests(unittest.TestCase):
     def test_ide_compilation_and_reusing_a_verified_prefix_without_model_calls(self):
         self.assertFalse(analyze(DEMO)['diagnostics'])
         self.assertEqual({c['label'] for c in analyze(PREFIX + ' I.')['completions']},
-                         {'affine', 'compile', 'program', 'learn', 'recall', 'explore', 'discover', 'synthesize'})
+                         {'affine', 'compile', 'program', 'learn', 'recall', 'explore', 'discover', 'synthesize',
+                          'priors', 'assess', 'practice', 'tune'})
         signature = analyze(PREFIX + ' I.learn(')['signatureHelp']
-        self.assertEqual([p['name'] for p in signature['parameters']], ['key', 'tasks', 'workers'])
+        self.assertEqual([p['name'] for p in signature['parameters']], ['key', 'tasks', 'workers', 'policy'])
         image = compile_executable(format_source(DEMO))
         app = self.app(DEMO)
         with patch.object(Context, 'model_agent', side_effect=AssertionError('Unexpected model call')):
