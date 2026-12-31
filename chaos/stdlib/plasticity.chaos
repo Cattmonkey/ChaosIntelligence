@@ -135,7 +135,7 @@ fn readout(state:Record, names:List) -> Function {
   run
 }
 
-fn numeric(v) { contains(["Int","Number"],type_of(v)) }
+fn numeric(v) { let t = type_of(v); t == "Int" || t == "Number" }
 
 // Structural equality distinguishes Int and Number. Canonicalize only
 // integral floats so that [1,0] and [1.0,-0.0] cannot cross the split.
@@ -146,6 +146,20 @@ fn coordinate(v) {
   if v <= k { k } else { v }
 }
 
+fn validateSamples(samples,width,initial=[],check=numeric) {
+  var seen = initial;
+  for sample in samples {
+    if sort(keys(sample)) != ["x","y"] || type_of(sample.x) != "List" ||
+       length(sample.x) != width || !all(check,sample.x) || !check(sample.y) {
+      throw "Expected numeric samples of the model width"
+    } else { null };
+    let point = map(coordinate,sample.x);
+    if contains(seen,point) { throw "Expected distinct inputs across training and holdout" }
+    else { seen = append(seen,point) }
+  };
+  seen
+}
+
 fn validate(task:Record, width:Int) {
   if sort(keys(task)) != ["holdout","name","train"] || type_of(task.train) != "List" ||
      type_of(task.holdout) != "List" || length(task.train) < 2 || length(task.train) > 8 ||
@@ -153,16 +167,7 @@ fn validate(task:Record, width:Int) {
     throw "Expected a task with 2..8 training and 1..6 holdout samples"
   } else { null };
   label(task.name);
-  var seen = [];
-  for sample in task.train+task.holdout {
-    if sort(keys(sample)) != ["x","y"] || type_of(sample.x) != "List" ||
-       length(sample.x) != width || !all(numeric,sample.x) || !numeric(sample.y) {
-      throw "Expected numeric samples of the model width"
-    } else { null };
-    let point = map(coordinate,sample.x);
-    if contains(seen,point) { throw "Expected distinct inputs across training and holdout" }
-    else { seen = append(seen,point) }
-  }
+  validateSamples(task.train+task.holdout,width)
 }
 
 // A large integral float and its adjacent integer may subtract to zero.
@@ -459,21 +464,31 @@ fn compact(state:Record, probes:List, review:List, *, requireSpan:Bool=true) -> 
   reduceBank(bank,probes,review,requireSpan,checked(bank))
 }
 
-fn bounded(v) { numeric(v) && abs(v) <= 9007199254740991 }
+fn bounded(v) {
+  let t = type_of(v);
+  (t == "Int" || t == "Number") && abs(v) <= 9007199254740991
+}
 
 // Preflight every point before a concurrent observer is allowed to run.
-fn points(inputs:List, width:Int=0) -> List {
+fn checkedPoints(inputs,width) {
   if length(inputs) < 2 || length(inputs) > 8 { throw "Expected 2..8 observations" } else { null };
   let n = if width == 0 { length(inputs[0]) } else { width };
   if n < 1 || n > 4 { throw "Expected vectors of width 1..4" } else { null };
   var seen = [];
   for x in inputs {
-    if type_of(x) != "List" || length(x) != n || !all(bounded,x) {
+    if type_of(x) != "List" || length(x) != n {
       throw "Expected bounded numeric vectors of the model width"
     } else { null };
-    let point = map(coordinate,x);
+    let point = [if type_of(v) == "Int" && abs(v) <= 9007199254740991 { v }
+                 else if bounded(v) { coordinate(v) }
+                 else { throw "Expected bounded numeric vectors of the model width" } for v in x];
     if contains(seen,point) { throw "Expected distinct observations" } else { seen = append(seen,point) }
   };
+  seen
+}
+
+fn points(inputs:List, width:Int=0) -> List {
+  checkedPoints(inputs,width);
   inputs
 }
 
@@ -517,29 +532,42 @@ fn project(bank,prior,inputs,width) {
   features
 }
 
-fn proposeStructure(state,prior,inputs,width,name,targets,capacity,limit) {
+// Build the two signed projections directly, even in an empty bank.
+// The inputs select directions only. No target values enter this step.
+fn directions(inputs,width,pair) {
+  fn direction(sign) {
+    let w = [if k == pair[0] { 1 } else if k == pair[1] { sign } else { 0 } for k in range(width)];
+    {source:{pair:pair,sign:sign},w:w,b:0,ys:[x[pair[0]]+sign*x[pair[1]] for x in inputs]}
+  }
+  [direction(1),direction(-1)]
+}
+
+fn proposeStructure(state,prior,inputs,width,name,targets,capacity,limit,pair,extra,seen) {
   let n = length(state.modules);
   fn reject(reason,tried) {
     {accepted:false,reason:reason,tried:tried,architecture:null,errors:[],state:state}
   }
+  // Earlier probes are replay constraints. They may veto the fitted model,
+  // but never affect its coefficients or be reused in the independent exam.
+  let observed = validateSamples(extra,width,seen,bounded);
   if n >= capacity { return reject("capacity",0) } else { null };
-  let features = project(state,prior,inputs,width);
+  let features = if pair == null { project(state,prior,inputs,width) } else { directions(inputs,width,pair) };
   let fit = S.fit([f.ys for f in features],targets,limit=limit);
   if fit.reason != "candidate" { return reject(fit.reason,fit.tried) } else { null };
   let active = [features[i] for i in fit.indices];
   let model = [N.dense([a.w for a in active],[a.b for a in active],fit.activation),
                N.dense([fit.weights],[0])];
-  let train = N.batch(model,inputs);
-  if any(fn(p) { p[0] < p[1] || p[0] > p[1] },zip(train,targets)) {
+  let train = N.batch(model,inputs+[s.x for s in extra]);
+  if any(fn(p) { p[0] < p[1] || p[0] > p[1] },zip(train,targets+[s.y for s in extra])) {
     return reject("training",fit.tried)
   } else { null };
   let description = {activation:fit.activation,sources:[a.source for a in active],weights:fit.weights};
-  let job = [{x:p[0],y:p[1]} for p in zip(inputs,targets)];
   var used = false;
   fn review(tests:List) {
     if used { throw "Candidate already examined" } else { used = true };
     let split = process_step(tests).state;
-    validate({name:name,train:job,holdout:split},width);
+    if length(split) < 1 || length(split) > 6 { throw "Expected 1..6 holdout samples" } else { null };
+    validateSamples(split,width,observed);
     let predictions = N.batch(model,[s.x for s in split]);
     let errors = [abs(delta(p[0].y,p[1])) for p in zip(split,predictions)];
     let accepted = max(errors) <= 0;
@@ -566,7 +594,8 @@ fn surveyChecked(state,window,width,guard) {
       throw "Inconsistent sensor observations"
     } else { null };
   };
-  let inputs = points([row.x for row in window],width);
+  let inputs = [row.x for row in window];
+  let seen = checkedPoints(inputs,width);
   let columns = [N.batch(m,inputs) for m in state.modules];
   var prior = {};
   for key in keys(state.routes) {
@@ -608,14 +637,24 @@ fn surveyChecked(state,window,width,guard) {
     let job = process_step({name:name,train:training,holdout:tests}).state;
     learnChecked(state,job,width,rate,0,budget,null,columns)
   }
-  fn searchSignal(name:String, capacity:Int, limit:Int) {
+  fn request(name,capacity,limit,pair,extra) {
     if !has(gaps,name) || length(drift) > 0 || state.generation >= 8 ||
        capacity < state.capacity || capacity > 4 || limit < 1 || limit > 64 {
       throw "Invalid structure request"
     } else { null };
-    proposeStructure(state,prior,inputs,width,name,[r.signals[name] for r in window],capacity,limit)
+    proposeStructure(state,prior,inputs,width,name,[r.signals[name] for r in window],capacity,limit,pair,extra,seen)
   }
-  merge(report,{compact:reviewPlan,learn:learnSignal,structure:searchSignal,quiet:quiet})
+  fn searchSignal(name:String, capacity:Int, limit:Int) {
+    request(name,capacity,limit,null,[])
+  }
+  fn construct(name:String, pair:List, limit:Int, extra:List=[]) {
+    if length(pair) != 2 || type_of(pair[0]) != "Int" || type_of(pair[1]) != "Int" ||
+       pair[0] < 0 || pair[0] >= pair[1] || pair[1] >= width || length(extra) > 3 {
+      throw "Expected two ordered, distinct input axes and at most three earlier probes"
+    } else { null };
+    request(name,state.capacity,limit,pair,process_step(extra).state)
+  }
+  merge(report,{compact:reviewPlan,learn:learnSignal,structure:searchSignal,construct:construct,quiet:quiet})
 }
 
 // Check the whole bank before a live observer can run. The closure
@@ -624,7 +663,11 @@ fn prepare(bank:Record) -> Record {
   let state = process_step(bank).state;
   let width = checked(state);
   fn observe(rows:List) { surveyChecked(state,process_step(rows).state,width,true) }
-  {width:width,survey:observe}
+  fn fresh(rows:List) {
+    let empty = {schema:1,generation:0,capacity:state.capacity,seed:state.seed,modules:[],routes:{}};
+    surveyChecked(empty,process_step(rows).state,width,true)
+  }
+  {width:width,survey:observe,fresh:fresh}
 }
 
 fn survey(bank:Record, rows:List, *, guard:Bool=false) -> Record {

@@ -3,7 +3,7 @@
 fn vector(v: List, width: Int) {
   if width < 1 || length(v) != width { throw "Neural vector width mismatch" } else { null };
   for n in v {
-    if !contains(["Int", "Number"], type_of(n)) {
+    if type_of(n) != "Int" && type_of(n) != "Number" {
       throw "Expected numeric neural coordinates"
     } else { null }
   }
@@ -76,16 +76,20 @@ fn batch(model: List, inputs: List) -> List {
   var width = length(inputs[0]);
   for x in inputs { vector(x,width) };
   var rows = inputs;
-  for raw in model {
-    let layer = layerAtWidth(raw,width);
-    if length(model) == 1 && length(layer.bias) == 1 && layer.activation == "linear" {
+  for layerIndex in range(length(model)) {
+    let layer = layerAtWidth(model[layerIndex],width);
+    if layerIndex+1 == length(model) && length(layer.bias) == 1 && layer.activation == "linear" {
       let w = layer.weights[0];
       let b = layer.bias[0];
-      return [dot(w,x)+b for x in inputs]
+      let axes = range(width);
+      return [sum([w[k]*x[k] for k in axes])+b for x in rows]
     } else { null };
     let params = zip(layer.weights,layer.bias);
-    let z = [[dot(p[0],x)+p[1] for p in params] for x in rows];
+    let axes = range(width);
+    let z = [[sum([p[0][k]*x[k] for k in axes])+p[1] for p in params] for x in rows];
     rows = if layer.activation == "linear" { z }
+           else if layer.activation == "square" { [[v*v for v in row] for row in z] }
+           else if layer.activation == "relu" { [[if v > 0 { v } else { 0 } for v in row] for row in z] }
            else { [[activate(layer.activation,v) for v in row] for row in z] };
     width = length(params)
   };

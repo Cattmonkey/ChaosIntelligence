@@ -32,6 +32,7 @@ EXAMPLES = {
     'compact': Example('feedback/consolidate_modules.chaos', '模块重构 · 让 Bot 寻找可替代的连接，复验后腾出容量'),
     'curriculum': Example('feedback/curriculum.chaos', '自主课程 · 从传感器读数选择下一课，记住失败并按需重构'),
     'structure': Example('feedback/structure.chaos', '结构搜索 · 让 Bot 迁移旧函数，学会乘积并复用新网络'),
+    'invent': Example('feedback/invent.chaos', '自主探测 · 从空白网络开始，自己选择测量点并验证新结构'),
     'library': Example('feedback/library.chaos', '函数归纳 · 并发提出、组合、验证并跨进程复用函数'),
     'transfer': Example('feedback/transfer.chaos', '跨智能体迁移 · 用独立任务复核共享初始权重'),
     'circuit': Example('circuit.chaos', '仿生反馈 · 局部限幅、预测误差和价值学习'),

@@ -141,6 +141,7 @@ let b = await dispatch({ready:false}, [5,2]);
 | [`await P.consolidate(key,expected,probes,review)`](CONSOLIDATION.md) | 在已有记忆键上执行重构。复验、覆盖和版本检查都通过才写入 |
 | `P.snapshot(state)` | 检查完整模块库并返回独立的数据快照 |
 | `P.prepare(state)` | 在访问传感器之前验证并冻结模块库。返回输入宽度 `width` 与绑定快照的 `survey(rows)`，后者等价于启用 `guard` 的观测。只在内存中使用 |
+| [`P.prepare(state).fresh(rows)`](INVENTION.md) | 只沿用已检查的输入宽度、容量和种子，建立独立的空库观测。返回的 `construct(name,[i,j],limit,extra)` 可从两条输入轴构造投影，再验收一个候选。原库不变 |
 | [混合结构](STRUCTURE.md) | 结构搜索验收成功后，`schema=2` 的库允许不同层数和激活。输入宽度保持一致，原有 `compile`、`readout`、`learn` 与重构流程继续可用 |
 | [`P.survey(state,rows)`](CURRICULUM.md) | 对一组观测做共享推理，返回未学通道的差距 `gaps` 与旧通道失配名单 `drift` |
 

@@ -68,6 +68,18 @@
     "expect": ["candidate","square",[0,1],[0.25,-0.25]]
   },
   {
+    "id": "invention-plan",
+    "expect": [[[0,1],[0,2]],[[1,1,0],[1,0,1]]]
+  },
+  {
+    "id": "invention-start",
+    "expect": ["accepted",[1,2],7,8,-12.0]
+  },
+  {
+    "id": "invention-quiet",
+    "expect": ["quiet",5,[0,2],0]
+  },
+  {
     "id": "discover-choose",
     "expect": ["identified",[9,-1],[6,4]]
   },

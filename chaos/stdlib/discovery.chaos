@@ -1,0 +1,164 @@
+// Each lesson has an unknown scalar channel. Carry the order of experiments
+// between lessons, but require fresh readings and an independent exam before
+// replacing the last usable function.
+import "std/neural" as N;
+import "std/plasticity" as P;
+import "std/curriculum" as U;
+import "std/memory" as M;
+
+fn pairs(width:Int) {
+  if width < 2 || width > 4 { throw "Expected 2..4 axes" } else { null };
+  var items = [];
+  for i in range(width) {
+    for j in range(i+1,width) { items = append(items,[i,j]) }
+  };
+  items
+}
+
+fn blank(width) { P.create([N.dense([[0 for i in range(width)]],[0])],1) }
+
+fn create(width:Int) -> Record {
+  let order = pairs(width);
+  {schema:1,width:width,turn:0,adoptedAt:0,misses:0,order:order,bank:blank(width)}
+}
+
+fn controls(budget,limit) {
+  if budget < 1 || budget > 6 || limit < 1 || limit > 64 {
+    throw "Expected 1..6 mixed probes and 1..64 candidates"
+  } else { null }
+}
+
+fn checked(raw:Record) {
+  let s = process_step(raw).state;
+  if sort(keys(s)) != ["adoptedAt","bank","misses","order","schema","turn","width"] ||
+     s.schema != 1 || type_of(s.turn) != "Int" || s.turn < 0 || s.turn >= 9007199254740991 ||
+     type_of(s.adoptedAt) != "Int" || s.adoptedAt < 0 || s.adoptedAt > s.turn ||
+     type_of(s.order) != "List" { throw "Invalid discovery state" } else { null };
+  let allPairs = pairs(s.width);
+  if type_of(s.misses) != "Int" || s.misses < 0 || s.misses >= length(allPairs) ||
+     (s.turn == s.adoptedAt && s.misses != 0) {
+    throw "Invalid count of quiet probes"
+  } else { null };
+  if length(s.order) != length(allPairs) || !all(fn(p) { contains(s.order,p) },allPairs) {
+    throw "Expected a permutation of the axis pairs"
+  } else { null };
+  let prepared = P.prepare(s.bank);
+  if prepared.width != s.width || s.bank.capacity != 1 ||
+     s.bank.generation != (if s.adoptedAt == 0 { 0 } else { 1 }) {
+    throw "Invalid discovery bank"
+  } else { {state:s,fresh:prepared.fresh} }
+}
+
+fn point(width,axes) { [if contains(axes,k) { 1 } else { 0 } for k in range(width)] }
+
+fn schedule(s,budget) {
+  let base = [point(s.width,[])]+[point(s.width,[i]) for i in range(s.width)];
+  let order = take(min([budget,length(s.order)]),s.order);
+  {base:base,order:order,mixed:[point(s.width,p) for p in order]}
+}
+
+// Pure preview. The mixed points are an upper bound, not a request to
+// evaluate them all: a nonzero second difference ends observation.
+fn plan(state:Record, *, budget:Int=2) -> Record {
+  controls(budget,1);
+  schedule(checked(state).state,budget)
+}
+
+fn reading(signals:Record,name) {
+  if keys(signals) != [name] || length(trim(name)) == 0 || length(name) > 64 ||
+     !contains(["Int","Number"],type_of(signals[name])) || abs(signals[name]) > 9007199254740991 {
+    throw "Expected a consistent single bounded signal"
+  } else { signals[name] }
+}
+
+async fn invoke(callback,arg) {
+  let result = callback(arg);
+  if type_of(result) == "Task" {
+    async with task_group() as group { await group.spawn(result) }
+  } else { result }
+}
+
+fn finish(s,name,probes,pair,trial) {
+  let tail = drop(length(probes),s.order);
+  let rotated = if trial.accepted { [pair]+tail+take(length(probes)-1,probes) }
+              else { tail+probes };
+  // A rolling sensor can stay one position ahead of a fixed scan forever.
+  // After a complete unsuccessful sweep, change the next starting pair.
+  let misses = if pair == null { s.misses+length(probes) } else { 0 };
+  let sweep = misses >= length(rotated);
+  let order = if sweep && length(rotated) > 1 {
+    [rotated[1],rotated[0]]+drop(2,rotated)
+  } else { rotated };
+  let next = merge(s,{turn:s.turn+1,order:order,misses:if sweep { 0 } else { misses },
+                      adoptedAt:if trial.accepted { s.turn+1 } else { s.adoptedAt },
+                      bank:if trial.accepted { trial.state } else { s.bank }});
+  merge(trial,{state:next,name:name,pair:pair,probes:probes,queries:s.width+1+length(probes)})
+}
+
+async fn step(state:Record, observe:Function, examine:Function, *, budget:Int=2, limit:Int=12) -> Record {
+  controls(budget,limit);
+  let ready = checked(state);
+  let s = ready.state;
+  let plan = schedule(s,budget);
+  var rows = await U.collect(plan.base,observe,width=s.width);
+  if length(keys(rows[0].signals)) != 1 { throw "Expected one signal" } else { null };
+  let name = keys(rows[0].signals)[0];
+  let ys = [reading(row.signals,name) for row in rows];
+  var probes = [];
+  for i in range(length(plan.order)) {
+    let pair = plan.order[i];
+    let x = plan.mixed[i];
+    let signals = process_step(await invoke(observe,process_step(x).state)).state;
+    let y = reading(signals,name);
+    probes = append(probes,pair);
+    rows = append(rows,{x:x,signals:signals});
+    let delta = (y-ys[1+pair[0]])-(ys[1+pair[1]]-ys[0]);
+    if abs(delta) > 0 {
+      // Fit at most eight points, always including the decisive observation.
+      // In width four, replay up to three earlier misses as vetoes.
+      let omitted = max([0,length(rows)-8]);
+      let start = length(plan.base);
+      let extra = [{x:rows[j].x,y:rows[j].signals[name]} for j in range(start,start+omitted)];
+      let window = take(start,rows)+drop(start+omitted,rows);
+      let report = ready.fresh(window);
+      let draft = report.construct(name,pair,limit,extra);
+      let trial = if draft.reason == "candidate" {
+        draft.review(await invoke(examine,name))
+      } else { draft };
+      return finish(s,name,probes,pair,trial)
+    } else { null }
+  };
+  finish(s,name,probes,null,{reason:"quiet",accepted:false,tried:0,architecture:null,errors:[]})
+}
+
+fn controller(observe:Function, examine:Function, *, budget:Int=2, limit:Int=12) -> Function {
+  controls(budget,limit);
+  async fn transition(ctx:Record) {
+    if ctx.input == null {
+      let s = checked(ctx.state).state;
+      return process_step(s,{turn:s.turn,reason:"waiting"},false)
+    } else { null };
+    if ctx.input != true { throw "Send true to start a discovery lesson" } else { null };
+    let r = await step(ctx.state,observe,examine,budget=budget,limit=limit);
+    process_step(r.state,{turn:r.state.turn,reason:r.reason,accepted:r.accepted,name:r.name,
+                         pair:r.pair,probes:r.probes,queries:r.queries,tried:r.tried,
+                         architecture:r.architecture,errors:r.errors},false)
+  }
+  transition
+}
+
+async fn revise(key:String, expected:Int, observe:Function, examine:Function, *,
+                initial=null, budget:Int=2, limit:Int=12) -> Record {
+  if expected < 0 || expected >= 9007199254740991 { throw "Invalid revision" } else { null };
+  let cell = M.read(key);
+  if cell.revision != expected { return {status:"conflict",revision:cell.revision} } else { null };
+  if cell.exists && initial != null { throw "Existing discovery state" } else { null };
+  if !cell.exists && (initial == null || initial.turn != 0) { throw "Expected initial discovery state" } else { null };
+  let prior = if cell.exists { cell.value } else { initial };
+  let r = await step(prior,observe,examine,budget=budget,limit=limit);
+  let saved = M.compare_exchange(key,expected,r.state);
+  if saved.swapped { merge(r,{status:"stored",revision:saved.revision}) }
+  else { {status:"conflict",revision:saved.revision} }
+}
+
+export {create,plan,step,controller,revise};

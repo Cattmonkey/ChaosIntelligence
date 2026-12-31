@@ -212,6 +212,13 @@
       "description": "从已有函数中提取投影，通过独立验收后接入新网络，比较五组条件和零梯度迁移。"
     },
     {
+      "id": "invention",
+      "path": "INVENTION.md",
+      "title": "自主探测与网络构造",
+      "section": "语言与计算",
+      "description": "从空白网络开始选择探测点，识别两个输入的交互，独立验收。比较四种策略的读取成本和复测结果。"
+    },
+    {
       "id": "adaptation",
       "path": "ADAPTATION.md",
       "title": "响应变化与跨智能体学习",

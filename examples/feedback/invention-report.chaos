@@ -1,0 +1,104 @@
+// These are measured results. No learner or sensor callbacks run in the report.
+let title = "下一次，该同时拨动哪两个开关？";
+let b = input.streams.blocks;
+let c = input.streams.cycle;
+let turns = length(b.rows);
+let axes = ["X","Y","Z"];
+let arms = ["feedback","rotation","reset","sweep"];
+let names = {feedback:"反馈纠偏",rotation:"只轮转",reset:"每轮重置",sweep:"最多试三对"};
+let sample = input.sample;
+let arch = sample.decision.architecture;
+
+fn pair(p) { axes[p[0]]+axes[p[1]] }
+fn order(ps) { join(" → ",map(pair,ps)) }
+fn score(x) { str(x)+" / "+str(turns) }
+fn mark(ok) { if ok { "通过" } else { "—" } }
+fn result(ps,ok) { order(ps)+"  "+mark(ok) }
+fn text(s) { ui_node("Text",[s]) }
+fn row(items) { ui_node("Stack",[items,"row","medium"]) }
+fn card(title,items) { ui_node("Card",[title,items]) }
+fn table(cols,rows) { ui_node("Table",[cols,rows]) }
+fn metric(title,value,note) { ui_node("Metric",[title,value,note]) }
+fn chart(label,scores) {
+  ui_node("BarChart",[label,[names[k] for k in arms],[scores[k].passed for k in arms]])
+}
+fn summary(label,scores) {
+  map(fn(k) {
+    let a = scores[k];
+    [label,names[k],a.queries,a.probes,a.tried,a.exams,score(a.passed)]
+  },arms)
+}
+fn timeline(group) {
+  table(["轮次","目标","倍率","此前连空","纠偏组顺序","反馈纠偏","只轮转","重置","三次预算"],map(fn(i) {
+    let r = group.rows[i];
+    [i+1,pair(r.pair),r.gain,r.misses,order(r.order),result(r.probes,r.passed),result(r.rotation,r.rotated),mark(r.reset),order(r.sweep)]
+  },range(turns)))
+}
+
+let overview = [
+  row([chart("每四轮换一对  ·  复测通过",b.scores),chart("每轮都换一对  ·  复测通过",c.scores)]),
+  text("分段时，记住上次成功的组合可以省去重复试错。轮换时，按固定方向轮转却可能总落后一步。连续三次落空后，把下一轮的头两对调换，能打破这条序列里的循环。"),
+  table(["环境","策略","总读数","其中合拨","候选数","验收次数","复测通过"],summary("分段",b.scores)+summary("轮换",c.scores)),
+  text("每轮先测全关和三个单开状态，再按顺序合拨。前三组只许合拨一次。第四组每轮从 XY 开始，最多合拨三次，找到信号即停。总读数只计测量，验收和复测另算。")
+];
+let trace = [
+  text("两组使用同样的十二台模拟仪表，只改变出场顺序。事后揭示目标和倍率。横线表示本轮未通过，旧模型不代答。连空次数只在纠偏组跨轮保留。"),
+  card("分段  ·  连续四轮集中在同一对开关",[
+    text("前两轮合拨没有变化，程序将试过的组合排到队尾。第三轮读数才发生变化，验收通过后，下轮继续优先试这一对。"),
+    timeline(b)
+  ]),
+  card("轮换  ·  每轮都改变组合",[
+    text("第 2 至 4 轮，按原方向轮转连续落空。第 5 轮，纠偏组改从 XZ 开始，重新命中。只轮转组每轮都清空连空计数，继续先试 XY，再次错过。"),
+    timeline(c)
+  ])
+];
+
+let p = sample.pair;
+let a = axes[p[0]];
+let d = axes[p[1]];
+let units = range(length(arch.sources));
+fn feature(i) { "("+a+(if arch.sources[i].sign == 1 { " + " } else { " − " })+d+")²" }
+let nodes = [{id:x,label:x,status:"open",group:"1"} for x in [a,d]]+
+            [{id:str(i),label:feature(i),status:"running",group:"2"} for i in units]+
+            [{id:"out",label:"读数",group:"3",status:"completed"}];
+let links = flatten(map(fn(i) {
+  [{id:x+str(i),source:x,target:str(i)} for x in [a,d]]+
+  [{id:"o"+str(i),source:str(i),target:"out",kind:str(arch.weights[i])}]
+},units));
+let learned = [
+  text("分段组第 "+str(input.lesson)+" 轮，仪表的隐藏规则为 "+str(sample.gain)+" × "+a+" × "+d+"。程序只看到一列读数，试过 "+str(sample.decision.tried)+" 个候选后，选中了下面的结构。"),
+  row([card("从空库开始测量",[
+    table(["输入 [X, Y, Z]","读数"],[[json_stringify(r.x),r.y] for r in sample.readings]),
+    text("只拨动一个开关时看不到信号。同时拨动 "+a+" 和 "+d+"，读数出现变化。")
+  ]),ui_node("NetworkGraph",["发现的两条计算路径",nodes,links,"layered","auto"])]),
+  card("两条路径的输出相加",[
+    table(["路径","拟合权重"],[[feature(i),arch.weights[i]] for i in units]),
+    text("平方展开后，两个单独的平方项互相抵消，交叉项保留下来。权重由本轮的观测求出。下一轮即使用同一对开关，也要为新的倍率重新拟合。")
+  ]),
+  ui_node("Disclosure",["核对本轮验收和复测数据",[
+    table(["验收输入","目标","绝对误差"],map(fn(i) {
+      let t = sample.tests[i];
+      [json_stringify(t.x),t.y,sample.decision.errors[i]]
+    },range(length(sample.tests)))),
+    table(["复测输入","目标","实际输出"],[[json_stringify(input.audit[i]),sample.expected[i],sample.observed[i]]
+      for i in range(length(input.audit))])
+  ]])
+];
+
+ui_artifact("report",title,ui_node("Stack",[[
+  ui_node("Heading",[title,1]),
+  text("三只开关，一台会换接线的模拟仪表。如果每轮只让程序合拨一次，它能从上轮经验中获益吗？"),
+  row([metric("分段  ·  反馈纠偏",score(b.scores.feedback.passed),"连续四轮使用同一对开关"),
+       metric("轮换  ·  反馈纠偏",score(c.scores.feedback.passed),"每轮换一对开关"),
+       metric("轮换  ·  只轮转",score(c.scores.rotation.passed),"同样预算，清空连续落空次数")]),
+  ui_node("Tabs",[[
+    ui_node("Tab",["策略对照",overview]),
+    ui_node("Tab",["逐轮回放",trace]),
+    ui_node("Tab",["拆开一次学习",learned])
+  ]]),
+  ui_node("Disclosure",["什么算一次通过？",[
+    text("每台仪表的读数是两个输入的乘积再乘以一个倍率。程序可以测数值，但得不到公式。出现交互信号时才搜索网络。通过训练检查的一个候选才能请求两个验收点。"),
+    text("两个序列都结束后，再用 "+str(length(input.audit))+" 个新输入复测本轮接入的模型。全部命中才算通过。未接入的轮次计入分母。"),
+    text("实验只考察三对输入、四种倍率和两种预设顺序。轮换序列曾用于改进探测规则，这里用它复查改动。记住试探顺序的收益取决于环境变化方式，不能从这两条序列推断一般胜率。")
+  ]])
+]]))
