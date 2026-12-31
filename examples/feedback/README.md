@@ -56,6 +56,10 @@
 
 运行 `./bin/chaos run --example curriculum`，用[自主课程示例](curriculum.chaos)尝试从观测中选择任务。按[手册](../../docs/CURRICULUM.md)运行 `python3 -m examples.feedback.curriculum_study --html course.html > course.json`，在[交互报告](curriculum-report.chaos)中比较自主选择与 24 种固定顺序。每次使用新的文件名。
 
+## 学过的加减法能帮 Bot 学乘法吗？
+
+运行 `./bin/chaos run --example structure` 查看[新网络](structure.chaos)选择了哪些特征。按[手册](../../docs/STRUCTURE.md)执行 `python3 -m examples.feedback.structure_study --html structure.html > structure.json`，查看[五组对照和独立复测](structure-report.chaos)。请使用新文件名。
+
 ## 看见一个比特，能决定下一步吗？
 
 [bell.chaos](bell.chaos) 用四个复振幅表示两个量子比特。先对第一位做 Hadamard 变换，再做受控翻转，得到 Bell 态 `(|00⟩ + |11⟩) / √2`。程序分别计算两个测量结果，用振幅模方求概率，投影后除以概率的平方根恢复归一化。

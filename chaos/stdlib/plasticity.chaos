@@ -2,6 +2,7 @@
 // or a signed pair. Learning appends a module only when recombination fails.
 import "std/neural" as N;
 import "std/memory" as M;
+import "std/structure" as S;
 
 fn label(name:String) {
   if length(trim(name)) < 1 || length(name) > 64 { throw "Invalid task name" } else { name }
@@ -41,8 +42,11 @@ fn indices(route:Record, size:Int) {
 }
 
 fn checked(state:Record) {
-  if sort(keys(state)) != ["capacity","generation","modules","routes","schema","seed"] ||
-     type_of(state.schema) != "Int" || state.schema != 1 ||
+  let mixed = state.schema == 2;
+  let fields = if mixed { ["capacity","generation","mixed","modules","routes","schema","seed"] }
+               else { ["capacity","generation","modules","routes","schema","seed"] };
+  if sort(keys(state)) != fields || type_of(state.schema) != "Int" ||
+     (mixed && state.mixed != true) || (!mixed && state.schema != 1) ||
      type_of(state.capacity) != "Int" || state.capacity < 1 || state.capacity > 4 ||
      type_of(state.modules) != "List" || length(state.modules) > state.capacity ||
      type_of(state.routes) != "Record" || type_of(state.generation) != "Int" ||
@@ -52,7 +56,10 @@ fn checked(state:Record) {
   let dims = shape(state.seed);
   let n = length(state.modules);
   for model in state.modules {
-    if shape(model) != dims { throw "Incompatible module architecture" } else { null }
+    let architecture = shape(model);
+    if architecture[0][0] != dims[0][0] || (!mixed && architecture != dims) {
+      throw "Incompatible module architecture"
+    } else { null }
   };
   var linked = [];
   for name in keys(state.routes) {
@@ -470,12 +477,85 @@ fn points(inputs:List, width:Int=0) -> List {
   inputs
 }
 
+// Transfer single-layer affine routes as frozen dense rows. Composed routes
+// are folded once. Cached pre-folding values are hints only. The actual
+// network must replay every training point before an examiner is called.
+fn affine(model) {
+  length(model) == 1 && model[0].activation == "linear"
+}
+
+fn project(bank,prior,inputs,width) {
+  var features = [];
+  var seen = [];
+  fn include(source,w,b,ys) {
+    let signature = map(coordinate,append(w,b));
+    if !contains(seen,signature) && all(bounded,signature) {
+      seen = append(seen,signature);
+      features = append(features,{source:source,w:w,b:b,ys:ys})
+    } else { null }
+  }
+  for key in sort(keys(bank.routes)) {
+    let r = bank.routes[key];
+    let a = bank.modules[r.left];
+    if !affine(a) { continue } else { null };
+    let source = {task:key,axis:null};
+    let w = a[0].weights[0];
+    let b = a[0].bias[0];
+    if r.right == null { include(source,w,b,prior[key]) }
+    else {
+      let other = bank.modules[r.right];
+      if affine(other) {
+        let v = other[0].weights[0];
+        include(source,[w[i]+r.sign*v[i] for i in range(width)],b+r.sign*other[0].bias[0],prior[key])
+      } else { null }
+    }
+  };
+  for i in range(width) {
+    let w = [if j == i { 1 } else { 0 } for j in range(width)];
+    include({task:null,axis:i},w,0,[x[i] for x in inputs])
+  };
+  features
+}
+
+fn proposeStructure(state,prior,inputs,width,name,targets,capacity,limit) {
+  let n = length(state.modules);
+  fn reject(reason,tried) {
+    {accepted:false,reason:reason,tried:tried,architecture:null,errors:[],state:state}
+  }
+  if n >= capacity { return reject("capacity",0) } else { null };
+  let features = project(state,prior,inputs,width);
+  let fit = S.fit([f.ys for f in features],targets,limit=limit);
+  if fit.reason != "candidate" { return reject(fit.reason,fit.tried) } else { null };
+  let active = [features[i] for i in fit.indices];
+  let model = [N.dense([a.w for a in active],[a.b for a in active],fit.activation),
+               N.dense([fit.weights],[0])];
+  let train = N.batch(model,inputs);
+  if any(fn(p) { p[0] < p[1] || p[0] > p[1] },zip(train,targets)) {
+    return reject("training",fit.tried)
+  } else { null };
+  let description = {activation:fit.activation,sources:[a.source for a in active],weights:fit.weights};
+  let job = [{x:p[0],y:p[1]} for p in zip(inputs,targets)];
+  var used = false;
+  fn review(tests:List) {
+    if used { throw "Candidate already examined" } else { used = true };
+    let split = process_step(tests).state;
+    validate({name:name,train:job,holdout:split},width);
+    let predictions = N.batch(model,[s.x for s in split]);
+    let errors = [abs(delta(p[0].y,p[1])) for p in zip(split,predictions)];
+    let accepted = max(errors) <= 0;
+    let next = if accepted {
+      merge(state,{schema:2,mixed:true,generation:state.generation+1,capacity:capacity,
+            modules:append(state.modules,model),routes:set(state.routes,name,connect(n))})
+    } else { state };
+    process_step({state:next,accepted:accepted,reason:if accepted { "accepted" } else { "holdout" },
+                  tried:fit.tried,architecture:description,errors:errors}).state
+  }
+  {reason:"candidate",review:review}
+}
+
 // A shared batch for a whole observation window. Score against one old
 // task at a time (or the zero function), never a different task per row.
-fn survey(bank:Record, rows:List, *, guard:Bool=false) -> Record {
-  let state = if guard { process_step(bank).state } else { bank };
-  let window = if guard { process_step(rows).state } else { rows };
-  let width = checked(state);
+fn surveyChecked(state,window,width,guard) {
   if length(window) < 2 || length(window) > 8 { throw "Expected 2..8 observations" } else { null };
   let names = sort(keys(window[0].signals));
   if length(names) < 1 || length(names) > 8 { throw "Expected 1..8 signals" } else { null };
@@ -496,6 +576,7 @@ fn survey(bank:Record, rows:List, *, guard:Bool=false) -> Record {
   };
   var drift = [];
   var gaps = {};
+  var quiet = [];
   for name in names {
     let targets = [row.signals[name] for row in window];
     if has(prior,name) {
@@ -504,6 +585,7 @@ fn survey(bank:Record, rows:List, *, guard:Bool=false) -> Record {
       } else { null }
     } else {
       var cost = sum(map(abs,targets));
+      if cost <= 0 { quiet = append(quiet,name) } else { null };
       for outputColumn in values(prior) {
         let distance = sum([abs(p[0]-p[1]) for p in zip(targets,outputColumn)]);
         if distance < cost { cost = distance } else { null }
@@ -526,7 +608,28 @@ fn survey(bank:Record, rows:List, *, guard:Bool=false) -> Record {
     let job = process_step({name:name,train:training,holdout:tests}).state;
     learnChecked(state,job,width,rate,0,budget,null,columns)
   }
-  merge(report,{compact:reviewPlan,learn:learnSignal})
+  fn searchSignal(name:String, capacity:Int, limit:Int) {
+    if !has(gaps,name) || length(drift) > 0 || state.generation >= 8 ||
+       capacity < state.capacity || capacity > 4 || limit < 1 || limit > 64 {
+      throw "Invalid structure request"
+    } else { null };
+    proposeStructure(state,prior,inputs,width,name,[r.signals[name] for r in window],capacity,limit)
+  }
+  merge(report,{compact:reviewPlan,learn:learnSignal,structure:searchSignal,quiet:quiet})
+}
+
+// Check the whole bank before a live observer can run. The closure
+// binds the checked width to its private snapshot, never to a later bank.
+fn prepare(bank:Record) -> Record {
+  let state = process_step(bank).state;
+  let width = checked(state);
+  fn observe(rows:List) { surveyChecked(state,process_step(rows).state,width,true) }
+  {width:width,survey:observe}
+}
+
+fn survey(bank:Record, rows:List, *, guard:Bool=false) -> Record {
+  if guard { prepare(bank).survey(rows) }
+  else { surveyChecked(bank,rows,checked(bank),false) }
 }
 
 fn readBank(key, expected) {
@@ -560,4 +663,4 @@ async fn consolidate(key:String, expected:Int, probes:List, review:List) -> Reco
   publish(key,expected,compact(cell.value,probes,review))
 }
 
-export {create,compile,readout,learn,revise,compact,consolidate,snapshot,points,survey};
+export {create,compile,readout,learn,revise,compact,consolidate,snapshot,points,survey,prepare};

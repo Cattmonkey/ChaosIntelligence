@@ -141,7 +141,7 @@ let next = N.train(model, [1], 1, 0.5);
 
 | 调用 | 数据与行为 |
 | --- | --- |
-| `N.dense(weights, bias, activation="linear")` | 每行权重对应一个输出单元。激活支持 linear、softsign、relu。ReLU 在零处导数取零。 |
+| `N.dense(weights, bias, activation="linear")` | 每行权重对应一个输出单元。激活支持 linear、softsign、relu、square。ReLU 在零处导数取零。square 计算 z²，导数为 2z。大输入可能放大数值和梯度。见[结构搜索](STRUCTURE.md)。 |
 | `N.predict(model, x)` | 模型为非空层列表，层宽逐层匹配，末层输出一个数。 |
 | `N.batch(model, inputs)` | 对 1 至 16 个等宽输入向量做批量预测，按输入顺序返回标量列表。模型结构只检查一次，每个输入仍单独检查。不更新参数。 |
 | `N.gradients(model, x, target)` | 反向传播，返回预测、半平方误差、每层的权重与偏置梯度和输入梯度。 |

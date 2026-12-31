@@ -115,7 +115,7 @@ let step = await T.batch(model, [[-1], [1]], targets = [-1, 1], rate = 1);
 | `T.features(model, inputs)` | 每行一个样本，`values` 为二维特征矩阵。允许末层有多个输出 |
 | `T.backward(model, inputs, upstream)` | 批量前向结果 `values`、输入梯度 `input`、各层参数梯度 `layers`。`upstream` 为调用方提供的输出梯度矩阵 |
 
-全连接层用 [linear](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.linear.html) 计算 `X Wᵀ + b`，激活支持 `linear`、`relu`、`softsign`。`softsign` 前向使用 PyTorch 算子，反向使用 `std/neural` 的导数公式，将传入的梯度连续两次除以 `1 + abs(x)`。这样可以避免激活趋于饱和时两个近似值相减丢失精度。
+全连接层用 [linear](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.linear.html) 计算 `X Wᵀ + b`，激活支持 `linear`、`relu`、`softsign`、`square`。全连接层的 `square` 计算 z²，导数为 2z。建议对输入归一化并关注梯度幅值。卷积层保持前三种激活，Transformer 内部投影保持线性。`softsign` 前向使用 PyTorch 算子，反向使用 `std/neural` 的导数公式，将传入的梯度连续两次除以 `1 + abs(x)`。这样可以避免激活趋于饱和时两个近似值相减丢失精度。
 
 `predict`、`gradients`、`train` 和 `batch` 要求每个样本输出一个数。`T.batch` 的批损失是 `mean((prediction - target)² / 2)`。[autograd.grad](https://docs.pytorch.org/docs/stable/generated/torch.autograd.grad.html) 对整个平均损失求导，因此每行的输入梯度也已除以样本数。
 

@@ -78,6 +78,8 @@ class _Forward:
         self.finite(x)
         if kind == 'relu':
             return self.fn.relu(x)
+        if kind == 'square':
+            return self.finite(x.square())
         if kind == 'softsign':
             if self.softsign is None:
                 self.softsign = _softsign(self.torch) if self.differentiate else self.fn.softsign

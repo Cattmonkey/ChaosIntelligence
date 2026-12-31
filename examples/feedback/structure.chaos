@@ -1,0 +1,61 @@
+// Offline experiment. Reuse two frozen sensor functions or resume the
+// previous curriculum using its memory revision. No model keys needed.
+import "std/curriculum" as U;
+import "std/plasticity" as P;
+import "std/neural" as N;
+
+let key = "lab.curriculum.v1";
+let crossed = [[1,1],[1,-1],[-1,1],[-1,-1],[2,0]];
+let axes = [[1,0],[-1,0],[0,1],[0,-1]];
+let shift = [[1,2],[-1,2],[2,-1],[-2,-1]];
+fn rows(points,transfer) {
+  fn read(p) {
+    let value = p[0]*p[1];
+    {x:p,signals:if transfer { {shift:value+p[0]} } else { {fault:value} }}
+  }
+  map(read,points)
+}
+fn examine(name) {
+  if name == "shift" { [{x:[3,1],y:6},{x:[-3,-1],y:0}] }
+  else { [{x:[2,3],y:6},{x:[-3,1],y:if input == "reject" { -2 } else { -3 }}] }
+}
+fn preview() {
+  let base = P.create([N.dense([[0,0]],[0])],2);
+  if input == "cold" { return U.create(base) } else { null };
+  let models = [[N.dense([[1,1]],[0])],[N.dense([[1,-1]],[0])]];
+  let routes = {blend:{left:0,right:null,sign:1},diff:{left:1,right:null,sign:1}};
+  U.create(merge(base,{modules:models,generation:2,routes:routes}))
+}
+fn summary(r) {
+  if r.status == "conflict" { return r } else { null };
+  {status:r.status,revision:r.revision,action:r.action,name:r.name,reason:r.reason,
+   operation:r.operation,modules:length(r.state.bank.modules),tasks:keys(r.state.bank.routes),
+   architecture:get(r,"architecture"),tried:get(r,"tried"),updates:r.updates}
+}
+fn plan(s) { if s.input == "blind" { axes } else { crossed } }
+async fn execute(points,s) {
+  let cap = if s.input == "full" { 2 } else { 3 };
+  let r = await U.explore(preview(),rows(points,false),examine,capacity=cap);
+  let sample = [4,-3];
+  let answer = if r.accepted { P.compile(r.state.bank,r.name)(sample) } else { null };
+  {reason:r.reason,tried:r.tried,architecture:r.architecture,errors:r.errors,
+   modules:length(r.state.bank.modules),sample:sample,prediction:answer}
+}
+fn verify(s) {
+  let r = s.evidence[-1];
+  {done:r.reason == "accepted",context:{reason:r.reason},output:r}
+}
+
+if type_of(input) == "Int" && contains([7,8],input) {
+  // The same versioned curriculum handles both the search and the later
+  // transfer. No private copy, no automatic retry on conflict.
+  let transfer = input == 8;
+  let batch = if transfer { rows(shift,true) } else { rows(crossed,false) };
+  let r = await U.revise(key,input,batch,examine,[],[],budget=0,search={capacity:4});
+  summary(r)
+} else if contains([null,"blind","cold","full","reject"],input) {
+  let learner = bot("Find a sensor model and verify it",plan,execute,verify,max_iterations=1);
+  let r = await learner(input);
+  if r.status == "needs_reconciliation" { throw "Check Bot receipts" } else { null };
+  merge(r.state.evidence[-1],{bot:r.status})
+} else { throw "Expected revision 7 or 8, blind, cold, full or reject" }

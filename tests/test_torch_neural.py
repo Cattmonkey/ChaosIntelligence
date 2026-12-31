@@ -59,6 +59,23 @@ class TorchNeural(unittest.TestCase):
                 self.assertResult(r['step'], device, **r['refStep'])
                 self.assertLess(abs(r['after'] - 0.8), abs(r['pred']['prediction'] - 0.8))
 
+    def test_square_features_gradients_and_update_match_chaos(self):
+        source = IMPORTS + '''
+            let m = [N.dense([[1,1],[1,-1]], [0,0], "square"),
+                     N.dense([[0.25,-0.25]], [0])];
+            let x = [-0.75, 2];
+            let xs = [x, [0,0], [1.5,2]];
+            [await T.batch(m, xs, device=input), N.batch(m, xs),
+             await T.gradients(m, x, 0.5, device=input), N.gradients(m, x, 0.5),
+             await T.train(m, x, 0.5, 0.0078125, device=input), N.train(m, x, 0.5, 0.0078125)]
+        '''
+        for device in self.devices:
+            with self.subTest(device=device):
+                p, values, g, gradient, s, step = Evaluator().run(source, {'input': device})
+                self.assertResult(p, device, prediction=values)
+                self.assertResult(g, device, **gradient)
+                self.assertResult(s, device, **step)
+
     def test_saturated_softsign_preserves_the_small_local_derivative(self):
         source = IMPORTS + '''
             let m = [N.dense([[1]], [0], "softsign"), N.dense([[1e8]], [0])];
@@ -161,6 +178,7 @@ class TorchNeural(unittest.TestCase):
 
     def test_nonfinite_intermediate_loss_gradient_or_update_is_rejected(self):
         cases = [
+            'T.predict([N.dense([[1]], [0], "square")], [1e20]',
             'T.predict([N.dense([[-1e30]], [0], "relu")], [1e30]',
             'T.gradients([N.dense([[1]], [0])], [1e25], 0',
             'T.gradients([N.dense([[0]], [0])], [1e30], 1e12',

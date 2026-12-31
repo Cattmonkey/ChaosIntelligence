@@ -10,6 +10,8 @@ from .gpu_data import MAX_DIMENSION, MAX_ELEMENTS, _error, _float32, _matrix, _v
 MAX_LAYERS = 32
 MAX_SCORES = 1 << 20
 MAX_EXPANSION = 1 << 20
+_CONV_ACTIVATIONS = ('linear', 'relu', 'softsign')
+_DENSE_ACTIVATIONS = _CONV_ACTIVATIONS + ('square',)
 
 
 class Dense(NamedTuple):
@@ -100,10 +102,10 @@ class _Plan:
         if self.count > MAX_ELEMENTS:
             raise _error(f'神经网络参数、输入和目标总数超过 {MAX_ELEMENTS}')
 
-    def _affine(self, row, inputs, outputs=None, *, linear=False):
+    def _affine(self, row, inputs, outputs=None, *, linear=False, activations=_DENSE_ACTIVATIONS):
         activation = row['activation']
-        if type(activation) is not str or activation not in ('linear','relu','softsign'):
-            raise _error('未知神经网络激活函数，支持 linear、relu 和 softsign')
+        if type(activation) is not str or activation not in activations:
+            raise _error('未知神经网络激活函数，支持 ' + '、'.join(activations))
         if linear and activation != 'linear':
             raise _error('Transformer 投影需要 linear 激活')
         weights, bias = row['weights'], row['bias']
@@ -144,7 +146,7 @@ class _Plan:
             area *= _dimension((axis + 2 * padding - kernel) // stride + 1)
         if volume != size:
             raise _error('卷积输入形状与展平长度不匹配')
-        params = self._affine(row, channels * kernel ** len(axes))
+        params = self._affine(row, channels * kernel ** len(axes), activations=_CONV_ACTIVATIONS)
         shape = {} if spec is Conv1d else {'height': axes[0], 'width': axes[1]}
         layer = spec(kind=row['kind'], channels=channels, kernel=kernel,
                      stride=stride, padding=padding, **shape, **params._asdict())

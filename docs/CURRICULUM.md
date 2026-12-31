@@ -123,11 +123,12 @@ await process_send("course",[[1],[-1]],message_id="reading-001")
 | 接口 | 作用 |
 | --- | --- |
 | `U.create(bank)` | 从 [P.create 或已有库](PLASTICITY.md)创建独立课程，返回 `{schema:1,turn:0,bank,history:[]}` |
-| `U.plan(state,rows,budget=4)` | 只读决策，返回 `action,name,reason,gap,gaps,drift,skipped`。无需验收函数 |
-| `await U.step(state,rows,examine,probes,review,budget=4,rate=0.5)` | 只执行一轮。返回决策、实际操作、原因、是否采纳、更新次数、释放位置数及下一份状态 |
+| [`await U.explore(state,rows,examine,capacity=null,limit=48)`](STRUCTURE.md) | 从旧任务取投影，用独立验收决定是否加入新网络 |
+| `U.plan(state,rows,budget=4,search=null)` | 只读决策，返回 `action,name,reason,gap,gaps,drift,skipped`。无需验收函数 |
+| `await U.step(state,rows,examine,probes,review,budget=4,rate=0.5,search=null)` | 只执行一轮。返回决策、实际操作、原因、是否采纳、更新次数、释放位置数及下一份状态 |
 | `await U.collect(points,observe,width=0)` | 先验证输入，再并发采集。默认从首点推断宽度。观察者对每个向量返回一个同名通道记录 |
-| `U.controller(observe,examine,probes,review,budget=4,rate=0.5)` | 返回进程函数。回调和中间预测只在运行时存在 |
-| `await U.revise(key,expected,rows,examine,probes,review,initial=null,budget=4,rate=0.5)` | 按记忆版本读取并原子提交。首次传入零轮课程作为 `initial`。需要 `memory.read` 和 `memory.compare_exchange` |
+| `U.controller(observe,examine,probes,review,budget=4,rate=0.5,search=null)` | 返回进程函数。回调和中间预测只在运行时存在 |
+| `await U.revise(key,expected,rows,examine,probes,review,initial=null,budget=4,rate=0.5,search=null)` | 按记忆版本读取并原子提交。首次传入零轮课程作为 `initial`。需要 `memory.read` 和 `memory.compare_exchange` |
 
 表中带默认值的参数均按名称传递。每轮允许 0 到 8 次梯度更新，学习率必须为正。只要选择了 `learn`，就会为该名称请求一次验收数据，容量或预算不足时也会请求。重构和保留不请求验收标签。版本读写冲突时不会自动重试回调。
 
@@ -135,9 +136,11 @@ await process_send("course",[[1],[-1]],message_id="reading-001")
 - **学习**。未登记通道按差距由小到大尝试。`training`、`holdout` 会让这个名称暂时退出候选。相同代的 `budget` 失败可以通过提高预算重新开放。预算为零时仍可复用或组合模块。
 - **重构**。当上次出现 `capacity` 且相同需求仍在，下一轮可执行[独立复验](CONSOLIDATION.md)。发现集与复验集分别由 `probes` 和 `review` 提供。重构还必须保持本轮输入上所有旧函数的输出，即使某个旧通道没有出现在本轮信号中。已失败的重构在同代近期记录内不重复。
 - **保留**。已学通道与新观测不一致返回 `drift`，先核对设备和标定。全部可见通道已掌握返回 `mastered`，候选都暂不可用返回 `blocked`。这三种情况都不会增加学习轮次。可继续提供新通道，或用新的课程重新评估已修正的信号。任务数达到 8 后不能再登记新任务。
-- **记忆**。最近 9 次尝试各记录名称、任务数、预算和结果，能同时容纳 8 个通道及一次失败的重构。失败也会推进课程轮次并返回 `stored`，只有 `accepted=true` 才会改变模块库。`retained` 不写入，`conflict` 只返回当前版本和状态码。检查点不包含原始样本或活函数，宿主仍可有独立运行日志。
+- **记忆**。最近 9 次普通尝试各记录名称、任务数、预算和结果，能同时容纳 8 个通道及一次失败的重构。失败也会推进课程轮次并返回 `stored`，只有 `accepted=true` 才会改变模块库。`retained` 不写入，`conflict` 只返回当前版本和状态码。检查点不包含原始样本或活函数，宿主仍可有独立运行日志。
 
-底层 `P.points` 校验输入，`P.survey(bank,rows)` 共享一次批量预测，返回 `{gaps,drift}`。使用 `guard=true` 时另返回绑定这批观测的 `learn` 和 `compact` 闭包，供课程复用预测。不要把闭包写入记忆。即使输入尺寸合法，深层模型或大批次仍可能超出默认 30,000 步的单次求值预算。
+可选的 `search={capacity:4}` 允许在普通课程阻塞后进行[结构搜索](STRUCTURE.md)。单独保留最近 8 次搜索的反馈。全零目标等待新数据，不记一次失败。默认关闭，现有实验结果保持不变。
+
+底层 `P.points` 校验输入，`P.survey(bank,rows)` 共享一次批量预测，返回 `{gaps,drift}`。使用 `guard=true` 时另返回全零目标名 `quiet` 及绑定本批观测的 `learn`、`compact` 和 `structure` 闭包，供课程复用预测。不要把闭包写入记忆。即使输入尺寸合法，深层模型或大批次仍可能超出默认 30,000 步的单次求值预算。
 
 ## 复现实验与局限
 

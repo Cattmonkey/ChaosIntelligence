@@ -1,0 +1,93 @@
+// Fit exact, bias-free readouts over one or two projected features.
+// Inputs are training columns only. No test labels or task names here.
+fn bounded(v) { contains(["Int","Number"],type_of(v)) && abs(v) <= 9007199254740991 }
+
+// Start at a nonzero target. A single identifying row is sufficient for
+// one coefficient. All other rows must agree, including the zero targets.
+fn single(a,y,i) {
+  if abs(y[i]) > 9007199254740991*abs(a[i]) { return null } else { null };
+  let u = y[i]/a[i];
+  if !bounded(u) { return null } else { null };
+  for j in range(length(y)) {
+    let p = u*a[j];
+    if p < y[j] || p > y[j] { return null } else { null }
+  };
+  [u]
+}
+
+// Solve one independent 2x2 system. Reject rank deficiency, unstable pivots
+// and zero coefficients. Recheck the entire window in deployment order.
+fn pair(a,b,y,i) {
+  let x = a[i];
+  let z = b[i];
+  if abs(x)+abs(z) <= 0 { return null } else { null };
+  for j in range(length(y)) {
+    let m = x*b[j];
+    let n = z*a[j];
+    let d = m-n;
+    if abs(d) > 0.0000000001*(abs(m)+abs(n)) {
+      let left = y[i]*b[j]-z*y[j];
+      let right = x*y[j]-y[i]*a[j];
+      if abs(left) > 9007199254740991*abs(d) || abs(right) > 9007199254740991*abs(d) { return null } else { null };
+      let u = left/d;
+      let v = right/d;
+      if !bounded(u) || !bounded(v) || abs(u) <= 0 || abs(v) <= 0 { return null } else { null };
+      for k in range(length(y)) {
+        let p = u*a[k]+v*b[k];
+        if p < y[k] || p > y[k] { return null } else { null }
+      };
+      return [u,v]
+    } else { null }
+  };
+  null
+}
+
+fn fit(columns:List, targets:List, *, limit:Int=48) -> Record {
+  let n = length(targets);
+  let count = length(columns);
+  if limit < 1 || limit > 64 || count < 1 || count > 12 || n < 2 || n > 8 ||
+     !all(bounded,targets) { throw "Invalid search budget or targets" } else { null };
+  for c in columns {
+    if type_of(c) != "List" || length(c) != n || !all(bounded,c) {
+      throw "Expected one bounded feature value per example"
+    } else { null }
+  };
+  var tried = 0;
+  fn result(reason,kind=null,indices=[],weights=[]) {
+    {reason:reason,tried:tried,activation:kind,indices:indices,weights:weights}
+  }
+  var i = 0;
+  while i < n && abs(targets[i]) <= 0 { i = i+1 };
+  if i == n { return result("training") } else { null };
+
+  // Prefer one feature to a pair, then the first exact fit in stable
+  // source and operator order. A pair requires a third training row.
+  var blocks = [];
+  for kind in ["linear","square","relu"] {
+    let block = if kind == "linear" { columns }
+                else if kind == "square" { [[v*v for v in c] for c in columns] }
+                else { [[if v > 0 { v } else { 0 } for v in c] for c in columns] };
+    for a in range(count) {
+      if tried == limit { return result("budget") } else { null };
+      tried = tried+1;
+      let w = single(block[a],targets,i);
+      if w != null { return result("candidate",kind,[a],w) } else { null }
+    };
+    blocks = append(blocks,{kind:kind,features:block})
+  };
+  if n > 2 {
+    for a in range(count) {
+      for b in range(a+1,count) {
+        for block in blocks {
+          if tried == limit { return result("budget") } else { null };
+          tried = tried+1;
+          let w = pair(block.features[a],block.features[b],targets,i);
+          if w != null { return result("candidate",block.kind,[a,b],w) } else { null }
+        }
+      }
+    }
+  } else { null };
+  result("training")
+}
+
+export {fit};
