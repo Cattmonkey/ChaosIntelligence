@@ -195,6 +195,7 @@ ui_artifact("page", "系统实时网络",
 | 智能体能自己学会何时需要补测吗？ | `./bin/chaos run --example cognition` 让 Bot 从不同设备的经验学出分支，试试换一批设备后会怎样 | [元学习与认知结构进化](docs/COGNITION.md) · [示例](examples/feedback/cognition.chaos) |
 | 学会新任务，旧能力还在吗？ | `./bin/chaos run --example plasticity` 让 Bot 从两路传感器中学出第三种读数。加 `--input-json '"compose"'` 试试零训练预算 | [神经模块生长与重组](docs/PLASTICITY.md) · [示例](examples/feedback/plasticity.chaos) |
 | 三个模块满了，第四项任务放哪儿？ | `./bin/chaos run --example compact` 让 Bot 用两路信号重新算出三项读数。加 `--input-json '"reject"'` 看它如何否决一次误合并 | [模块重构与独立复验](docs/CONSOLIDATION.md) · [示例](examples/feedback/consolidate_modules.chaos) |
+| 下一课，Bot 能自己选吗？ | `./bin/chaos run --example curriculum` 读取传感器并选择学习目标。加 `--input-json '"all"'` 看一次看似简单的任务为什么没有通过 | [自主课程与能力评估](docs/CURRICULUM.md) · [示例](examples/feedback/curriculum.chaos) |
 | 混合计算 | 从 Aer 的测量计数学习未知角度，或用合成数字信号研究储备池记忆 | [量子与神经网络](examples/feedback/hybrid.chaos) · [后端与运行方法](examples/feedback/README.md) |
 | 长期目标 | Bot 组合计划、执行与验收；Session／Process 持久化工作状态 | [原生 Bot](docs/NATIVE_BOTS.md) · [持久示例](examples/durable-bot/main.chaos) |
 | 交互与引导 | 订阅公开事件、在接收点追加指导、显式停止 | [实时交互](docs/REALTIME.md) |

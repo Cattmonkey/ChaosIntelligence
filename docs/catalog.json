@@ -198,6 +198,13 @@
       "description": "自动寻找能承担全部旧任务的较小模块集合，检查复验盲区，腾出空间后再学习。"
     },
     {
+      "id": "curriculum",
+      "path": "CURRICULUM.md",
+      "title": "自主课程与能力评估",
+      "section": "语言与计算",
+      "description": "并发采集观测，识别新任务，利用失败反馈选择下一课。在容量不足时安排重构，复验后继续学习。"
+    },
+    {
       "id": "adaptation",
       "path": "ADAPTATION.md",
       "title": "响应变化与跨智能体学习",

@@ -69,6 +69,8 @@ let r = await send({stable:true}, 41);
 
 [重构模块库](CONSOLIDATION.md)后，已经绑定的函数仍引用旧快照。需要使用新连接时，将 `P.compile(result.state,name)` 重新交给 `C.bind`。
 
+[自主课程](CURRICULUM.md)解决另一个选择问题。多路信号同时出现时，`U.plan` 决定先尝试哪一项。调用方可以把已学函数交给上面的策略使用。
+
 ## 怎样生成、复核和保存结构
 
 - `C.create(route="fresh")` 返回 `{schema:1,generation:0,tree:{route}}`。树最多两层判断，最多四个叶子。分支为 `{signal,yes,no}`，同一路径不重复判断同一信号。

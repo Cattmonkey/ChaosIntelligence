@@ -80,11 +80,18 @@ fn output(models, route, x) {
   if route.right == null { a } else { a + route.sign*N.predict(models[route.right],x) }
 }
 
+// Checkpoint validation for callers that store an entire bank alongside
+// other state. No callable or capability can enter the resulting snapshot.
+fn snapshot(state:Record) -> Record {
+  let bank = process_step(state).state;
+  checked(bank);
+  bank
+}
+
 // Captures are private data, never serialized callbacks. A closure compiled
 // from an old state stays usable after later generations are committed.
 fn compile(state:Record, name:String) -> Function {
-  let frozen = process_step(state).state;
-  checked(frozen);
+  let frozen = snapshot(state);
   let route = frozen.routes[label(name)];
   fn run(x:List) { output(frozen.modules,route,x) }
   run
@@ -93,8 +100,7 @@ fn compile(state:Record, name:String) -> Function {
 // Multicast one input. Only the union of requested routes runs, once per
 // module, and the cache is local to this invocation.
 fn readout(state:Record, names:List) -> Function {
-  let frozen = process_step(state).state;
-  checked(frozen);
+  let frozen = snapshot(state);
   if length(names) < 1 || length(names) > 8 { throw "Expected 1..8 tasks" } else { null };
   var selected = {};
   var used = [];
@@ -152,6 +158,12 @@ fn validate(task:Record, width:Int) {
   }
 }
 
+// A large integral float and its adjacent integer may subtract to zero.
+// Preserve arbitrary-precision Int when measuring a large target.
+fn delta(a,b) {
+  if abs(a) > 9007199254740991 { coordinate(a)-coordinate(b) } else { a-b }
+}
+
 // Rank only the training residuals. A cheap admissible single always
 // takes precedence over a pair. Ties keep the first in module order.
 fn measure(route, residual) {
@@ -160,13 +172,14 @@ fn measure(route, residual) {
 
 // Most combinations can be ruled out by one example. Use exactly the
 // deployed ordering of operations so rounding cannot change eligibility.
-fn comparePair(route, cache, targets, tolerance, best) {
+fn comparePair(route, cache, targets, tolerance, best, large) {
   let a = cache[route.left];
   let b = cache[route.right];
   var peak = 0;
   var loss = 0;
   for j in range(length(targets)) {
-    let err = abs(targets[j]-(a[j]+route.sign*b[j]));
+    let prediction = a[j]+route.sign*b[j];
+    let err = abs(if large { delta(targets[j],prediction) } else { targets[j]-prediction });
     if err > tolerance { return best } else { null };
     if err > peak { peak = err } else { null };
     loss = loss+err*err
@@ -174,18 +187,20 @@ fn comparePair(route, cache, targets, tolerance, best) {
   if best == null || loss < best.loss { {route:route,error:peak,loss:loss} } else { best }
 }
 
-fn search(models, train, tolerance) {
+fn search(models, train, tolerance, columns) {
   let targets = [s.y for s in train];
   let inputs = [s.x for s in train];
-  let base = measure(null,targets);
-  var anchor = base;
+  let large = max(map(abs,targets)) > 9007199254740991;
+  var anchor = {route:null,residual:targets,loss:sum([v*v for v in targets])};
   var single = null;
-  var cache = [];
+  var cache = if columns == null { [] } else { columns };
   var checkedCount = 0;
   for i in range(length(models)) {
-    let ys = N.batch(models[i],inputs);
-    cache = append(cache,ys);
-    let score = measure(connect(i),[p[0]-p[1] for p in zip(targets,ys)]);
+    if columns == null { cache = append(cache,N.batch(models[i],inputs)) } else { null };
+    let ys = cache[i];
+    let residual = if large { [delta(p[0],p[1]) for p in zip(targets,ys)] }
+                   else { [p[0]-p[1] for p in zip(targets,ys)] };
+    let score = measure(connect(i),residual);
     checkedCount = checkedCount+1;
     if score.loss < anchor.loss { anchor = set(score,"predictions",ys) } else { null };
     if score.error <= tolerance && (single == null || score.loss < single.loss) {
@@ -197,7 +212,7 @@ fn search(models, train, tolerance) {
   for a in range(length(models)) {
     for b in range(a+1,length(models)) {
       for route in pairs(a,b) {
-        pair = comparePair(route,cache,targets,tolerance,pair);
+        pair = comparePair(route,cache,targets,tolerance,pair,large);
         checkedCount = checkedCount+1
       }
     }
@@ -205,10 +220,10 @@ fn search(models, train, tolerance) {
   {matchRow:pair,anchor:anchor,tried:checkedCount}
 }
 
-fn propose(state, train, rate, tolerance, budget, plasticity) {
+fn propose(state, train, rate, tolerance, budget, plasticity, columns) {
   let bank = state.modules;
   let n = length(bank);
-  let scan = search(bank,train,tolerance);
+  let scan = search(bank,train,tolerance,columns);
   let found = scan.matchRow;
   let anchor = scan.anchor;
   if found != null {
@@ -229,17 +244,15 @@ fn propose(state, train, rate, tolerance, budget, plasticity) {
   let predictions = if anchor.route == null { ys } else {
     [p[0]+p[1] for p in zip(anchor.predictions,ys)]
   };
-  let err = max([abs(p[0].y-p[1]) for p in zip(train,predictions)]);
+  let err = max([abs(delta(p[0].y,p[1])) for p in zip(train,predictions)]);
   {operation:if anchor.route == null { "grow" } else { "residual" },
    modules:models,route:route,updates:length(train),tried:scan.tried,trainError:err}
 }
 
 // Only one candidate reaches the holdout. There is no training on rejection
 // and no second chance to choose a route using acceptance labels.
-async fn learn(state:Record, task:Record, *, rate:Number=0.5, tolerance:Number=0, budget:Int=8, plasticity=null) -> Record {
-  let prior = process_step(state).state;
-  let job = process_step(task).state;
-  validate(job,checked(prior));
+fn learnChecked(prior,job,width,rate,tolerance,budget,plasticity,columns) {
+  validate(job,width);
   if has(prior.routes,job.name) { throw "Task already registered" } else { null };
   if prior.generation >= 8 { throw "Task limit reached" } else { null };
   if rate <= 0 || tolerance < 0 || budget < 0 || budget > 8 {
@@ -249,10 +262,16 @@ async fn learn(state:Record, task:Record, *, rate:Number=0.5, tolerance:Number=0
      any(fn(k) { !numeric(k) || k < 0 || k > 1 },plasticity)) {
     throw "Expected one plasticity multiplier in [0,1] per layer"
   } else { null };
-  let draft = propose(prior,job.train,rate,tolerance,budget,plasticity);
+  let draft = propose(prior,job.train,rate,tolerance,budget,plasticity,columns);
   let ready = draft.route != null && draft.trainError <= tolerance;
   let errors = if ready {
-    [abs(s.y-output(draft.modules,draft.route,s.x)) for s in job.holdout]
+    let xs = [s.x for s in job.holdout];
+    let a = N.batch(draft.modules[draft.route.left],xs);
+    let predictions = if draft.route.right == null { a } else {
+      let b = N.batch(draft.modules[draft.route.right],xs);
+      [p[0]+draft.route.sign*p[1] for p in zip(a,b)]
+    };
+    [abs(delta(p[0].y,p[1])) for p in zip(job.holdout,predictions)]
   } else { [] };
   let accepted = ready && max(errors) <= tolerance;
   let next = if accepted {
@@ -264,6 +283,12 @@ async fn learn(state:Record, task:Record, *, rate:Number=0.5, tolerance:Number=0
   process_step({state:next,accepted:accepted,reason:reason,operation:draft.operation,
                 route:draft.route,updates:draft.updates,tried:draft.tried,
                 trainError:draft.trainError,errors:errors}).state
+}
+
+async fn learn(state:Record, task:Record, *, rate:Number=0.5, tolerance:Number=0, budget:Int=8, plasticity=null) -> Record {
+  let prior = process_step(state).state;
+  let job = process_step(task).state;
+  learnChecked(prior,job,checked(prior),rate,tolerance,budget,plasticity,null)
 }
 
 // A column contains a module's outputs for one whole split. Apply exactly
@@ -381,9 +406,7 @@ fn spans(points,width) {
 
 // Freeze one plan before testing it. A failed review never feeds back into
 // discovery. Test the actual renumbered routes against the original outputs.
-fn compact(state:Record, probes:List, review:List, *, requireSpan:Bool=true) -> Record {
-  let bank = process_step(state).state;
-  let width = checked(bank);
+fn reduceBank(bank,probes,review,requireSpan,width,observed=null,cached=null) {
   if length(probes) < 2 || length(probes) > 8 || length(review) < 1 || length(review) > 6 {
     throw "Expected 2..8 probes and 1..6 review inputs"
   } else { null };
@@ -405,9 +428,11 @@ fn compact(state:Record, probes:List, review:List, *, requireSpan:Bool=true) -> 
   let routes = reindex(plan);
   let columns = [N.batch(m,review) for m in bank.modules];
   let kept = [columns[i] for i in plan.kept];
+  let current = if cached == null { null } else { [cached[i] for i in plan.kept] };
   var failed = [];
   for name in keys(routes) {
-    if projectRoute(columns,bank.routes[name]) != projectRoute(kept,routes[name]) {
+    if projectRoute(columns,bank.routes[name]) != projectRoute(kept,routes[name]) ||
+       (current != null && observed[name] != projectRoute(current,routes[name])) {
       failed = append(failed,name)
     } else { null }
   };
@@ -420,6 +445,88 @@ fn compact(state:Record, probes:List, review:List, *, requireSpan:Bool=true) -> 
   {state:next,accepted:ok,reason:if ok { "compacted" } else if matched { "coverage" } else { "review" },
    before:n,after:count,kept:plan.kept,released:n-count,failed:failed,
    reviewed:length(review)*bank.generation}
+}
+
+fn compact(state:Record, probes:List, review:List, *, requireSpan:Bool=true) -> Record {
+  let bank = process_step(state).state;
+  reduceBank(bank,probes,review,requireSpan,checked(bank))
+}
+
+fn bounded(v) { numeric(v) && abs(v) <= 9007199254740991 }
+
+// Preflight every point before a concurrent observer is allowed to run.
+fn points(inputs:List, width:Int=0) -> List {
+  if length(inputs) < 2 || length(inputs) > 8 { throw "Expected 2..8 observations" } else { null };
+  let n = if width == 0 { length(inputs[0]) } else { width };
+  if n < 1 || n > 4 { throw "Expected vectors of width 1..4" } else { null };
+  var seen = [];
+  for x in inputs {
+    if type_of(x) != "List" || length(x) != n || !all(bounded,x) {
+      throw "Expected bounded numeric vectors of the model width"
+    } else { null };
+    let point = map(coordinate,x);
+    if contains(seen,point) { throw "Expected distinct observations" } else { seen = append(seen,point) }
+  };
+  inputs
+}
+
+// A shared batch for a whole observation window. Score against one old
+// task at a time (or the zero function), never a different task per row.
+fn survey(bank:Record, rows:List, *, guard:Bool=false) -> Record {
+  let state = if guard { process_step(bank).state } else { bank };
+  let window = if guard { process_step(rows).state } else { rows };
+  let width = checked(state);
+  if length(window) < 2 || length(window) > 8 { throw "Expected 2..8 observations" } else { null };
+  let names = sort(keys(window[0].signals));
+  if length(names) < 1 || length(names) > 8 { throw "Expected 1..8 signals" } else { null };
+  for name in names { label(name) };
+  for row in window {
+    if sort(keys(row)) != ["signals","x"] ||
+       sort(keys(row.signals)) != names || !all(bounded,values(row.signals)) {
+      throw "Inconsistent sensor observations"
+    } else { null };
+  };
+  let inputs = points([row.x for row in window],width);
+  let columns = [N.batch(m,inputs) for m in state.modules];
+  var prior = {};
+  for key in keys(state.routes) {
+    let ys = projectRoute(columns,state.routes[key]);
+    if max(map(abs,ys)) > 9007199254740991 { throw "Prediction exceeds survey range" } else { null };
+    prior = set(prior,key,ys)
+  };
+  var drift = [];
+  var gaps = {};
+  for name in names {
+    let targets = [row.signals[name] for row in window];
+    if has(prior,name) {
+      if any(fn(p) { p[0] < p[1] || p[0] > p[1] },zip(targets,prior[name])) {
+        drift = append(drift,name)
+      } else { null }
+    } else {
+      var cost = sum(map(abs,targets));
+      for outputColumn in values(prior) {
+        let distance = sum([abs(p[0]-p[1]) for p in zip(targets,outputColumn)]);
+        if distance < cost { cost = distance } else { null }
+      };
+      gaps = set(gaps,name,cost/length(window))
+    }
+  };
+  let report = {gaps:gaps,drift:drift};
+  if !guard { return report } else { null };
+  // The validated window can veto a proposal but never influence discovery.
+  // Cache these private columns only for this decision, not in the checkpoint.
+  fn reviewPlan(probes:List, review:List) {
+    reduceBank(state,probes,review,true,width,prior,columns)
+  }
+  // Bind training to the exact same inputs used by the cache. No caller can
+  // provide stale columns or exchange the selected training labels.
+  fn learnSignal(name:String, tests:List, *, budget:Int=4, rate:Number=0.5) {
+    if !has(gaps,name) { throw "Expected an unregistered signal" } else { null };
+    let training = [{x:row.x,y:row.signals[name]} for row in window];
+    let job = process_step({name:name,train:training,holdout:tests}).state;
+    learnChecked(state,job,width,rate,0,budget,null,columns)
+  }
+  merge(report,{compact:reviewPlan,learn:learnSignal})
 }
 
 fn readBank(key, expected) {
@@ -453,4 +560,4 @@ async fn consolidate(key:String, expected:Int, probes:List, review:List) -> Reco
   publish(key,expected,compact(cell.value,probes,review))
 }
 
-export {create,compile,readout,learn,revise,compact,consolidate};
+export {create,compile,readout,learn,revise,compact,consolidate,snapshot,points,survey};

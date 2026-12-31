@@ -1,0 +1,167 @@
+// Closed-loop curriculum. Only observations and recent decisions reach the
+// planner. The examiner is a live function, never part of a checkpoint.
+import "std/plasticity" as P;
+import "std/memory" as M;
+
+fn create(bank:Record) -> Record {
+  {schema:1,turn:0,bank:P.snapshot(bank),history:[]}
+}
+
+// Eight visible channels plus one failed rewiring. No unsuccessful action
+// can displace a blocked channel in a stationary full window.
+let historyLimit = 9;
+
+fn check(state,budget) {
+  if budget < 0 || budget > 8 { throw "Expected 0..8 updates" } else { null };
+  if sort(keys(state)) != ["bank","history","schema","turn"] || state.schema != 1 ||
+     type_of(state.turn) != "Int" || state.turn < 0 || state.turn > 9007199254740991 ||
+     type_of(state.history) != "List" || length(state.history) != min([historyLimit,state.turn]) {
+    throw "Invalid curriculum checkpoint"
+  } else { null };
+  for item in state.history {
+    if sort(keys(item)) != ["budget","generation","name","reason"] ||
+       type_of(item.name) != "String" || length(trim(item.name)) == 0 || length(item.name) > 64 ||
+       type_of(item.generation) != "Int" || item.generation < 0 || item.generation > state.bank.generation ||
+       type_of(item.budget) != "Int" || item.budget < 0 || item.budget > 8 ||
+       !contains(["accepted","training","holdout","budget","capacity","compacted","unchanged","review","coverage"],item.reason) {
+      throw "Invalid curriculum feedback"
+    } else { null }
+  }
+}
+
+fn decide(state,report,budget) {
+  let bank = state.bank;
+  let gaps = report.gaps;
+  let names = keys(gaps);
+  var skipped = {};
+  fn choice(action,name,reason) {
+    let gap = if name == null { null } else { gaps[name] };
+    {action:action,name:name,reason:reason,gap:gap,gaps:gaps,drift:report.drift,skipped:skipped}
+  }
+  if length(report.drift) > 0 { return choice("retain",null,"drift") } else { null };
+  if length(names) == 0 { return choice("retain",null,"mastered") } else { null };
+  if bank.generation >= 8 || state.turn >= 9007199254740991 { return choice("retain",null,"limit") } else { null };
+
+  // Feedback on a failed target outlives changes to the bank. Capacity
+  // feedback expires once the module set changes. Keep trying cheap
+  // compositions even after a full bank has resisted compaction.
+  var pending = null;
+  var tried = false;
+  for item in state.history {
+    let same = item.generation == bank.generation;
+    if same && contains(["unchanged","review","coverage"],item.reason) {
+      tried = true
+    } else { null };
+    if has(gaps,item.name) {
+      if contains(["holdout","training"],item.reason) ||
+         (same && item.reason == "budget" && budget <= item.budget) {
+        skipped = set(skipped,item.name,item.reason)
+      } else if same && item.reason == "capacity" && length(bank.modules) == bank.capacity {
+        skipped = set(skipped,item.name,item.reason);
+        pending = item.name
+      } else { null }
+    } else { null }
+  };
+  if pending != null && !tried { return choice("compact",pending,"capacity") } else { null };
+  var best = null;
+  for name in names {
+    if !has(skipped,name) && (best == null || gaps[name] < gaps[best]) {
+      best = name
+    } else { null }
+  };
+  if best == null { choice("retain",null,"blocked") } else { choice("learn",best,"nearest") }
+}
+
+fn plan(state:Record, rows:List, *, budget:Int=4) -> Record {
+  check(state,budget);
+  decide(state,P.survey(state.bank,rows),budget)
+}
+
+async fn step(state:Record, rows:List, examine, probes:List, review:List, *, budget:Int=4, rate:Number=0.5) -> Record {
+  if rate <= 0 { throw "Expected positive learning rate" } else { null };
+  let prior = process_step(state).state;
+  check(prior,budget);
+  let report = P.survey(prior.bank,rows,guard=true);
+  let decision = decide(prior,report,budget);
+  let bank = prior.bank;
+  if decision.action == "retain" {
+    return merge(decision,{state:prior,operation:"retain",accepted:false,updates:0,released:0})
+  } else { null };
+  let name = decision.name;
+  let trial = if decision.action == "compact" {
+    let c = report.compact(probes,review);
+    merge(c,{operation:"compact",updates:0})
+  } else {
+    let response = examine(name);
+    let tests = if type_of(response) == "Task" {
+      async with task_group() as group { await group.spawn(response) }
+    } else { response };
+    let result = report.learn(name,tests,budget=budget,rate=rate);
+    set(result,"released",0)
+  };
+  let item = {name:name,generation:bank.generation,budget:budget,reason:trial.reason};
+  let history = append(if length(prior.history) == historyLimit { drop(1,prior.history) } else { prior.history },item);
+  let next = {schema:1,turn:prior.turn+1,bank:trial.state,history:history};
+  merge(merge(decision,trial),{state:next})
+}
+
+// Gather one immutable window from independently scheduled observations.
+// A cold Agent/Function belongs to this call. The stable order is the
+// caller's point order, not the order in which workers happened to finish.
+async fn observeOne(group, observe, point) {
+  let value = observe(process_step(point).state);
+  let signals = if type_of(value) == "Task" { await group.spawn(value) } else { value };
+  if type_of(signals) != "Record" { throw "Expected named numeric signals" } else { null };
+  process_step({x:point,signals:signals}).state
+}
+
+async fn collect(points:List, observe:Function, *, width:Int=0) -> List {
+  let inputs = P.points(process_step(points).state,width);
+  async with task_group() as group {
+    let tasks = [group.spawn(observeOne(group,observe,x)) for x in inputs];
+    var rows = [];
+    for job in tasks { rows = append(rows,await job) };
+    rows
+  }
+}
+
+// Bind observation and examination to a language Process, not its state.
+// A pause in learning leaves the Process available for new observations.
+fn controller(observe:Function, examine:Function, probes:List, review:List, *, budget:Int=4, rate:Number=0.5) -> Function {
+  if rate <= 0 || budget < 0 || budget > 8 { throw "Invalid learning controls" } else { null };
+  let split = process_step({probes:probes,review:review}).state;
+  async fn transition(ctx:Record) {
+    check(ctx.state,budget);
+    let bank = ctx.state.bank;
+    if ctx.input == null {
+      P.snapshot(bank);
+      return process_step(ctx.state,{turn:ctx.state.turn,action:"retain",reason:"waiting"},false)
+    } else { null };
+    let rows = await collect(ctx.input,observe,width=length(bank.seed[0].weights[0]));
+    let r = await step(ctx.state,rows,examine,split.probes,split.review,budget=budget,rate=rate);
+    let event = {turn:r.state.turn,action:r.action,operation:r.operation,reason:r.reason,
+                 name:r.name,gaps:r.gaps,drift:r.drift,skipped:r.skipped,
+                 accepted:r.accepted,released:r.released,updates:r.updates};
+    process_step(r.state,event,r.reason == "limit")
+  }
+  transition
+}
+
+// Failures are observable lessons. Store their outcome, not their examples.
+// A retain decision has no side effects and consumes no memory revision.
+async fn revise(key:String, expected:Int, rows:List, examine, probes:List, review:List, *,
+                initial=null, budget:Int=4, rate:Number=0.5) -> Record {
+  if expected < 0 || expected >= 9007199254740991 { throw "Invalid revision" } else { null };
+  let cell = M.read(key);
+  if cell.revision != expected { return {status:"conflict",revision:cell.revision} } else { null };
+  if cell.exists && initial != null { throw "Existing curriculum" } else { null };
+  if !cell.exists && (initial == null || initial.turn != 0) { throw "Expected an initial curriculum" } else { null };
+  let prior = if cell.exists { cell.value } else { initial };
+  let r = await step(prior,rows,examine,probes,review,budget=budget,rate=rate);
+  if r.action == "retain" { return merge(r,{status:"retained",revision:expected}) } else { null };
+  let saved = M.compare_exchange(key,expected,r.state);
+  if saved.swapped { merge(r,{status:"stored",revision:saved.revision}) }
+  else { {status:"conflict",revision:saved.revision} }
+}
+
+export {create,plan,step,collect,controller,revise};

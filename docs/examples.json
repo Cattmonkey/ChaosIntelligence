@@ -44,6 +44,18 @@
     "expect": ["coverage",false,0,true]
   },
   {
+    "id": "course-plan",
+    "expect": ["learn","gain",2.0,3.0]
+  },
+  {
+    "id": "course-examine",
+    "expect": ["holdout","gain",true,8.0]
+  },
+  {
+    "id": "course-process",
+    "expect": ["waiting","gain","accepted",1]
+  },
+  {
     "id": "discover-choose",
     "expect": ["identified",[9,-1],[6,4]]
   },

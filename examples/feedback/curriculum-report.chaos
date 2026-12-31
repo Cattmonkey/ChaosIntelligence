@@ -1,0 +1,95 @@
+// Offline inspection of the recorded decisions. No examiner runs here.
+let title = "下一课，Bot 自己选";
+let timeline = input.timeline;
+let scores = input.scores;
+let fixed = input.fixed;
+let tasks = input.tasks;
+let formulas = {diff:"X − Y",x:"X",blend:"X + Y",heavy:"X + 2Y",fault:"X × Y"};
+let actions = {grow:"新建",compose:"组合",reuse:"复用",residual:"补学误差",
+               compact:"重构",capacity:"申请新模块",retain:"保留"};
+let results = {accepted:"接入",holdout:"验收失败",capacity:"已满",
+               compacted:"释放位置",blocked:"无可选项"};
+let arms = ["adaptive","forget","freeze"];
+let labels = {adaptive:"自主课程",forget:"每轮清空历史",freeze:"满载即停"};
+let turns = range(length(timeline));
+let tested = length(input.audit);
+let best = max([r.passed for r in fixed]);
+let tied = [r for r in fixed if r.passed == best];
+let cheapest = min([r.updates for r in tied]);
+let efficient = [r for r in tied if r.updates == cheapest];
+
+fn text(s) { ui_node("Text",[s]) }
+fn table(columns,rows) { ui_node("Table",[columns,rows]) }
+fn metric(key,value,note) { ui_node("Metric",[key,value,note]) }
+fn ratio(a,b) { str(a)+" / "+str(b) }
+fn label(name) { if name == null { "—" } else { formulas[name] } }
+
+let decisions = [
+  text("每轮选一个尚未掌握的通道。选择时只看当前观测和历史反馈。验收失败的乘积通道暂时跳过，空位不足时单独安排一轮重构。"),
+  table(["轮次","目标","差距","动作","结果","更新步","模块","已接入"],map(fn(i) {
+    let r = timeline[i];
+    [i+1,label(r.name),if r.gap == null { "—" } else { r.gap },actions[r.operation],
+     results[r.reason],r.updates,r.modules,r.generation]
+  },turns)),
+  ui_node("Disclosure",["为什么合计会排在纵向加倍之前？",[
+    text("差距衡量新读数与最接近的旧函数或零函数之间的平均绝对差。数值越小越先尝试。下表显示每轮完整候选，已接入的通道不再评分。"),
+    table(["轮次"]+[formulas[n] for n in tasks],map(fn(i) {
+      let r = timeline[i];
+      [i+1]+[get(r.gaps,n,"—") for n in tasks]
+    },turns)),
+    text("差距为零也可能出错。四个训练输入都在坐标轴上，乘积始终等于零，但两个验收点的乘积都非零。模型未通过，拒绝后仍计入已花费的更新步数。")
+  ]]),
+  ui_node("BarChart",["每轮结束时已接入的通道数",["第 "+str(i+1)+" 轮" for i in turns],[r.generation for r in timeline]])
+];
+let comparison = [
+  text("每组最多 "+str(input.rounds)+" 轮，使用相同的初始网络和输入。清空历史组保留网络，丢掉拒绝记录。满载即停组在第一次遇到容量限制时结束。"),
+  table(["策略","轮次","更新步","模块","通过通道"],map(fn(k) {
+    let r = scores[k];
+    [labels[k],r.turns,r.updates,r.modules,ratio(r.passed,length(tasks))]
+  },arms)),
+  ui_node("BarChart",["通过独立测试的通道数",[labels[k] for k in arms],[scores[k].passed for k in arms]]),
+  ui_node("Card",["预先排好课，会不会更省？",[
+    text("第一轮固定学习差值。对其余四个通道，穷举每一种顺序。每项只试一次，遇到容量限制可按当前任务数尝试一次重构，成功后重试该项。"),
+    text("共有 "+str(length(tied))+" 种顺序通过 "+str(best)+" 项。其中最省的用 "+str(cheapest)+" 步，自主课程用 "+str(scores.adaptive.updates)+" 步。这里的排序只利用局部差距，无法保证总代价最低。"),
+    text("例如先学差值，接着按 "+join(" → ",[formulas[n] for n in efficient[0].order])+" 学习。这种顺序可以通过组合得到一项新读数，还能在满载时跳过乘积的训练。"),
+    ui_node("Disclosure",["展开全部固定顺序，点击列标题排序",[
+      table(["差值之后的顺序","轮次","更新步","通过通道"],map(fn(r) {
+        [join(" → ",[formulas[n] for n in r.order]),r.turns,r.updates,r.passed]
+      },fixed))
+    ]])
+  ]])
+];
+let audit = [
+  text("所有课程结束后，才用这 "+str(tested)+" 组新输入逐项检查。同一通道在所有输入上都答对才算通过。未接入的通道计为未通过。"),
+  table(["通道","目标","自主课程命中"],map(fn(k) {
+    [k,formulas[k],if has(input.result.predictions,k) { ratio(input.result.hits[k],tested) } else { "未接入" }]
+  },tasks)),
+  ui_node("Disclosure",["逐点查看目标值和实际输出",[
+    table(["输入"]+[formulas[k] for k in tasks],map(fn(i) {
+      [json_stringify(input.audit[i])]+map(fn(k) {
+        let predicted = if has(input.result.predictions,k) { str(input.result.predictions[k][i]) } else { "—" };
+        str(input.targets[k][i])+" / "+predicted
+      },tasks)
+    },range(tested)))
+  ]]),
+  text("三个位置供单层线性网络使用。加减两个线性模块仍无法表达乘积，拒绝该通道保护了已有能力。此实验仅衡量有限样本上的表现。")
+];
+ui_artifact("report",title,ui_node("Stack",[[
+  ui_node("Heading",[title,1]),
+  text("仪表先报告差值 X − Y，随后又出现四路信号。留给 Bot 的只有三个模块。先学哪一项，何时腾出空间，哪一项该暂时放下？"),
+  ui_node("Stack",[[
+    metric("独立测试通过",ratio(scores.adaptive.passed,length(tasks)),"每项 "+str(tested)+" 个新输入"),
+    metric("课程更新次数",str(scores.adaptive.updates)+" 步","仅计梯度更新，含被拒绝的尝试"),
+    metric("固定顺序最高分",ratio(best,length(tasks)),ratio(length(tied),length(fixed))+" 种顺序达到该分数")
+  ],"row","large"]),
+  ui_node("Tabs",[[
+    ui_node("Tab",["选课记录",decisions]),
+    ui_node("Tab",["策略对照",comparison]),
+    ui_node("Tab",["独立测试",audit])
+  ]]),
+  ui_node("Disclosure",["查看实验设置",[
+    text("学习率 "+str(input.window.rate)+"，每轮最多 "+str(input.window.budget)+" 次梯度更新。训练输入为 "+json_stringify([r.x for r in input.window.rows])+"。"),
+    text("各通道验收点为 "+json_stringify([r.x for r in input.window.tests.diff])+"。重构时用 "+json_stringify(input.window.probes)+" 寻找替代组合，再用 "+json_stringify(input.window.review)+" 复验。"),
+    text("训练、验收、结构发现、结构复验和独立测试使用不同输入。更新次数不包含搜索、推理和审查成本。")
+  ]])
+]]))
