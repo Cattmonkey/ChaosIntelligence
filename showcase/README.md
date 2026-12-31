@@ -1,8 +1,14 @@
-# Chaos Intelligence · 谁能接手？
+# Chaos Intelligence · 第十一次
 
-[![三个智能体的工作，一个能接下来吗？](poster.jpg)](https://chaosl.starsatai.com/#film)
+[![第十一次，两条路线只有一条出现偏差。哪一组该恢复分工？](poster.jpg)](https://chaosl.starsatai.com/#film)
 
-[看 60 秒短片](https://chaosl.starsatai.com/#film) · [下载影片](film.mp4) · [简体中文字幕](film.zh.vtt) · [回到仓库首页](../README.md)
+[看 60 秒短片](https://chaosl.starsatai.com/#film) · [下载 1080p](film.mp4) · [简体中文字幕](film.zh.vtt) · [回到仓库首页](../README.md)
+
+**同一段程序，能不能只调整出错的那一边？** 三位研究者代表三个计算角色。从第 14 秒看智能体如何调用函数、作为函数参数传递。从第 42 秒看两次偏差如何改变分工。恢复分工之后，原来的误差仍然存在。
+
+方舟生成普通话旁白和四段视频素材，包括虚构研究者与光学场景。原创配乐由 Sound 生成。编辑器画面来自项目 IDE 实录，任务读数来自本地合成数据实验。
+
+[转动官网的玻璃环，切换混沌轨迹](https://chaosl.starsatai.com/) · [下载四行示例](https://chaosl.starsatai.com/#compose) · [上一集《谁能接手？》](https://github.com/Cattmonkey/ChaosIntelligence/blob/afedcfb35ad4679b53a327db445c5489d37181ad/showcase/film.mp4)
 
 ## 从哪一步开始看？
 
@@ -16,7 +22,7 @@
 
 拖动滑块或按方向键逐步查看。点「导出记录」得到当前组的 32 次请求和 33 个分工状态，第 0 个是初始状态。页面回放的是主分支的合成数据实验。它检验程序如何改变协作，未测量生产性能或模型调用成本。[实验说明](../docs/ARCHITECTURE.md) · [源码](../examples/feedback/architecture_study.py)
 
-## [上一集《谁来验证？》](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · 智能体怎样成为函数？
+## [《谁来验证？》](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · 智能体怎样成为函数？
 
 片中三位虚构角色分别代表[规划、创作、复核](../examples/learning-models/pipeline.chaos)。调用时传入任务和上一步的结果，拿到的值可以继续传给普通函数。真实模型调用需要配置，可能产生费用。
 

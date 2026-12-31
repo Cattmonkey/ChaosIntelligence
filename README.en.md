@@ -4,45 +4,64 @@
 
 <p align="center">
   <a href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip"><strong>Download project ZIP</strong></a> ·
-  <a href="#film">Can one agent take over?</a> · <a href="https://chaosl.starsatai.com/">Interactive demo</a> ·
+  <a href="#film">Watch the film</a> · <a href="https://chaosl.starsatai.com/">Interactive demo</a> ·
   <a href="#start-in-your-own-directory">Quick start</a> ·
   <a href="docs/MODEL_EXAMPLES.md">Agent examples</a> ·
   <a href="docs/README.md">Documentation</a> ·
   <a href="https://github.com/Cattmonkey/ChaosIntelligence/issues">Feedback</a>
 </p>
 
-**Chaos is a programming language that lets you call agents like functions.** Pass a proposal to a reviewer, check it against examples and keep only the changes your program accepts.
+**Chaos is a functional programming language with first-class agents.** Pass an agent to a function or give an agent a function as a tool, all in one `.chaos` program.
+
+Take an order that exceeds its budget. Let code calculate the total in cents and ask a model to explain the overrun. **If the model skips the calculation, the program can reject its answer** by checking the tool call record. [Budget example](examples/learning-models/function-tools.chaos) · [Agent values](docs/AGENT_VALUES.md) · [Function tools](docs/FUNCTION_TOOLS.md)
 
 <a id="film"></a>
 
-## Can one agent take over the work of three?
+## The Eleventh Reading · Which team should change?
 
-[![Watch three roles combine, then separate when the readings change](showcase/preview.gif)](https://chaosl.starsatai.com/#film)
+[![Three researchers portray three parts of a calculation in The Eleventh Reading](showcase/preview.gif)](https://chaosl.starsatai.com/#film)
 
-[Watch the 60-second film](https://chaosl.starsatai.com/#film) · [Download MP4](https://chaosl.starsatai.com/film.mp4) · [Chinese captions](showcase/film.zh.vtt) · [Replay the experiment](https://chaosl.starsatai.com/#architecture)
+[Watch the 60-second film](https://chaosl.starsatai.com/#film) · [Download 1080p](https://chaosl.starsatai.com/film.mp4) · [Chinese captions](showcase/film.zh.vtt) · [Replay the experiment](https://chaosl.starsatai.com/#architecture) · [Production notes](showcase/README.md)
 
-At request 11, a second miss sends task E back to three roles. Task F still runs as one. Switch to the prediction-only control and neither task consolidates, even with 32 correct predictions. Feedback changes how the work is assigned. The underlying formula and its error remain. [Reproduce the synthetic experiment on main](docs/ARCHITECTURE.md).
+Two tasks each combine three roles into a single function. On requests 9 and 11, task E reads one unit above its prediction. **Only E returns to three roles. F keeps its combined function.** The error remains visible for investigation. The researchers are fictional. The run records come from a [synthetic experiment on main](docs/ARCHITECTURE.md).
+
+## Combine an agent and a function in four lines
+
+What is 6 × 7? The local `review` agent checks for a submission. The `accept` function checks the number. Use `compose` to turn both into a reusable grader.
+
+```chaos
+agent review { provider: "local", mode: "review", tools: [] }
+fn accept(r) { r.review.nonEmpty && r.result == 6 * 7 }
+let check = compose(accept, review);
+map(check, ["", 41, 42])
+```
+
+The blank, incorrect and correct answers yield **`[false, false, true]`**. [Get the example](https://chaosl.starsatai.com/#compose) and run `./chaos run check.chaos` in the extracted [project ZIP](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip). On Windows use `.\chaos.cmd run check.chaos`. This example runs offline with Python 3.9+ and no model key.
+
+## What can I build?
+
+| Goal | Starting point |
+| --- | --- |
+| Review one proposal from three angles | Use `async` and `gather` for [concurrent analysis](examples/learning-models/parallel.chaos) of usability, engineering and maintenance. Pass results to a [reviewer](examples/learning-models/pipeline.chaos). |
+| Give a Bot a long-running goal | [Plan, act and verify](examples/learning-models/goal-bot.chaos) in bounded rounds. [Persist progress](examples/durable-bot/main.chaos), [send guidance at checkpoints and follow events](docs/REALTIME.md). |
+| Turn experience into reusable code | [Test proposed functions](docs/FEEDBACK.md) before [adopting a new version](docs/SELF_PROGRAMMING.md). Bots can [propose learning goals](docs/GROWTH.md) and track how often new functions help later tasks. |
+| Check multiple devices | Authorize actions on [computers](docs/COMPUTERS.md), [phones](docs/MOBILE_COMPUTERS.md) or [robots](docs/ROBOT_DEVICES.md), then verify the evidence for each action. |
+| Publish interactive results | Run the same source in the [CLI](docs/COMMAND_LINE.md), [web IDE](docs/IDE.md) or [SDK](docs/SDK.md). Return [interactive reports](docs/GENERATIVE_UI.md) and inspect calls in the IDE. |
+| Reproduce experiments | Simulate [quantum measurements](https://chaosl.starsatai.com/#quantum) and [fading memory](https://chaosl.starsatai.com/#bio) in software. Train neural networks with [PyTorch and GPU support](docs/GPU_COMPUTE.md) or replay [recorded Apple GPU runs](https://chaosl.starsatai.com/#lab). |
 
 ### Who checks an agent’s answer?
 
-[Watch the previous film](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · [Inspect the test results](https://chaosl.starsatai.com/#experiment)
+[Watch “Who Verifies?”](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · [Inspect the test results](https://chaosl.starsatai.com/#experiment)
 
 In the [local experiment](examples/learning-core/main.chaos), the first candidate returns `42` for input `14`. It fails all three held-out cases. The next candidate restores the learned intercept and returns `43`. Inspect the passing code without changing the original.
 
 Download the [project ZIP](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip), extract it and run `./chaos quickstart --open` in the folder containing `main.chaos`. On Windows use `.\chaos.cmd quickstart --open`. This creates an editable experiment and offline report in a new `chaos-lab` folder. Requires Python 3.9+. No model key needed.
 
-**What can I build?** This 15-second IDE recording shows a different program returning an interactive dashboard, sorting the results, then tracing the calls behind it.
+**Inside the IDE.** This 15-second recording shows a different program returning an interactive dashboard, sorting the results, then tracing the calls behind it.
 
 [![Run a program and inspect the result in the Chaos IDE](showcase/ide.gif)](https://chaosl.starsatai.com/#report)
 
 [Try three interactive experiments](https://chaosl.starsatai.com/#compute). Estimate an unknown angle from simulated quantum measurements, explore fading memory with synthetic signals, or review five neural training rounds recorded on a Mac GPU. The first two are software simulations.
-
-| Build | With Chaos |
-| --- | --- |
-| A reusable research or engineering workflow | Pass functions and agents as values; connect planning, execution, and review explicitly. |
-| A Bot that works toward a goal | Combine plans, bounded work rounds, persistent state, and human guidance at checkpoints. |
-| A report that explains its own data | Return UI components, tables, charts, or slides as program values. |
-| An observable intelligent system | Follow public execution events and inspect project structure alongside recorded activity. |
 
 ## One terminal, two independent checks
 
@@ -143,6 +162,8 @@ Device and GPU features depend on the relevant hardware, dependencies, configura
 Chaos has its own language semantics and documented computational core. Complete Python/Lisp compatibility, general-purpose machine-code AOT, and an independent garbage collector are not claimed. See the [language contract](docs/LANGUAGE_CONTRACT.md) for supported behavior and boundaries.
 
 ## Earlier films
+
+[Can One Agent Take Over?](https://github.com/Cattmonkey/ChaosIntelligence/blob/afedcfb35ad4679b53a327db445c5489d37181ad/showcase/film.mp4) · [Who Verifies?](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4)
 
 <a id="research-film"></a>
 
