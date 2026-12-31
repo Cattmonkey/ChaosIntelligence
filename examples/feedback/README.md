@@ -60,6 +60,10 @@
 
 运行 `./bin/chaos run --example structure` 查看[新网络](structure.chaos)选择了哪些特征。按[手册](../../docs/STRUCTURE.md)执行 `python3 -m examples.feedback.structure_study --html structure.html > structure.json`，查看[五组对照和独立复测](structure-report.chaos)。请使用新文件名。
 
+## 没有旧函数，怎样找到互相影响的输入？
+
+运行 `./bin/chaos run --example invent`，查看[空库探测](invent.chaos)和独立验收结果。按[手册](../../docs/INVENTION.md)运行 `python3 -m examples.feedback.invention_study --html invention.html > invention.json`，在[实验报告](invention-report.chaos)中逐轮比较四种策略。
+
 ## 看见一个比特，能决定下一步吗？
 
 [bell.chaos](bell.chaos) 用四个复振幅表示两个量子比特。先对第一位做 Hadamard 变换，再做受控翻转，得到 Bell 态 `(|00⟩ + |11⟩) / √2`。程序分别计算两个测量结果，用振幅模方求概率，投影后除以概率的平方根恢复归一化。

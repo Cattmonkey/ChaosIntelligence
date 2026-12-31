@@ -1,0 +1,37 @@
+// A simulated sensor. The Bot sees only one reading at a time. Its starting
+// bank contains no functions. This example works offline with no device.
+import "std/discovery" as D;
+import "std/plasticity" as P;
+
+async fn observe(x) { {signal:x[1]*x[2]} }
+fn examine(name) {
+  [{x:[7,-2,3],y:-6},{x:[0,4,2],y:if input == "reject" { 9 } else { 8 }}]
+}
+fn summary(r) {
+  if get(r,"status") == "conflict" { return r } else { null };
+  let sample = [8,3,-4];
+  let prediction = if r.accepted { P.compile(r.state.bank,r.name)(sample) } else { null };
+  {reason:r.reason,revision:get(r,"revision"),turn:r.state.turn,probes:r.probes,
+   pair:r.pair,queries:r.queries,tried:r.tried,architecture:r.architecture,errors:r.errors,
+   sample:sample,prediction:prediction,next:r.state.order[0]}
+}
+fn plan(s) { {budget:if s.input == "short" { 1 } else { 3 }} }
+async fn execute(p,s) {
+  let r = await D.step(D.create(3),observe,examine,budget=p.budget);
+  summary(r)
+}
+fn verify(s) {
+  let r = s.evidence[-1];
+  {done:r.reason == "accepted",context:{reason:r.reason},output:r}
+}
+
+if type_of(input) == "Int" {
+  let initial = if input == 0 { D.create(3) } else { null };
+  let r = await D.revise("lab.probes.v1",input,observe,examine,initial=initial,budget=1);
+  summary(r)
+} else if contains([null,"short","reject"],input) {
+  let learner = bot("Find the interacting axes and test the model",plan,execute,verify,max_iterations=1);
+  let reply = await learner(input);
+  if reply.status == "needs_reconciliation" { throw "Check Bot receipts" } else { null };
+  merge(reply.state.evidence[-1],{bot:reply.status})
+} else { throw "Expected a revision, short or reject" }

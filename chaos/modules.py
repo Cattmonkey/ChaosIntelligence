@@ -35,6 +35,7 @@ STDLIB = {
     'std/structure': resources.files('chaos').joinpath('stdlib/structure.chaos').read_text(encoding='utf-8'),
     'std/plasticity': resources.files('chaos').joinpath('stdlib/plasticity.chaos').read_text(encoding='utf-8'),
     'std/curriculum': resources.files('chaos').joinpath('stdlib/curriculum.chaos').read_text(encoding='utf-8'),
+    'std/discovery': resources.files('chaos').joinpath('stdlib/discovery.chaos').read_text(encoding='utf-8'),
     'std/world': resources.files('chaos').joinpath('stdlib/world.chaos').read_text(encoding='utf-8'),
     'std/heredity': resources.files('chaos').joinpath('stdlib/heredity.chaos').read_text(encoding='utf-8'),
     'std/circuit': resources.files('chaos').joinpath('stdlib/circuit.chaos').read_text(encoding='utf-8'),
