@@ -74,6 +74,7 @@ setup 显式安装当前项目环境的依赖，需要可访问的 Python 包来
 | `./chaos run --example cognition` | 让 Bot 学习何时复用、何时补测。加 `--input-json '"offline"'` 观察证据不足时的处理。用 `./chaos docs show cognition` 阅读实验 |
 | `./chaos run --example plasticity` | 用两个已有模块和一个新增模块计算三种读数。加 `--input-json '"compose"'` 试试零训练预算。从空库开始请加 `--persistent --input-json 0`，随后把 0 换成 1 至 6。用 `./chaos docs show plasticity` 阅读手册 |
 | `./chaos run --example compact` | 判断三个模块能否缩减到两个。加 `--persistent --input-json 0`，依次把 0 换成 1 至 4，体验重构后再学习。用 `./chaos docs show consolidation` 阅读手册 |
+| `./chaos run --example curriculum` | 让 Bot 自主选课。加 `--persistent --input-json 0` 从零开始，依次把 0 改为 1 至 7。用 `./chaos docs show curriculum` 查看每轮结果 |
 | `./chaos run --example torch` | 用独立读数验证卷积与 Transformer 的候选权重，观察五轮实验结果 |
 
 最后一项需要可选的 PyTorch，即使使用 CPU 也需要。先执行 `./chaos -c 'await gpu_devices()'` 查看当前环境，`backend` 应为 `torch`。实际执行设备看示例返回的 `device`。安装方法见 `./chaos docs show gpu-compute`，逐轮验证见 `./chaos docs show feedback`。

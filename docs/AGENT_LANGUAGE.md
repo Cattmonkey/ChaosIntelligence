@@ -30,6 +30,8 @@ Chaos 把智能体视为一等的、有显式外部效果的可调用值。它�
 
 [模块重构与独立复验](CONSOLIDATION.md)让程序根据旧函数在一组输入上的行为寻找共享组合。通过另一组输入复验并检查输入覆盖范围后，`P.compact` 返回更小的模块库。旧闭包继续使用原来的快照。
 
+[自主课程](CURRICULUM.md)把选择学习目标写成函数。用 `U.collect` 并发取得观测，`U.plan` 根据现有函数与近期反馈选择新目标。将观测与验收函数绑定到 `U.controller`，就能用 Process 在新消息到达时继续学习。
+
 ## 一等可调用值
 
 ```chaos example=agent-callable-values

@@ -1,0 +1,59 @@
+// One window per invocation. The revision selects a checkpoint, not a lesson.
+import "std/curriculum" as U;
+import "std/neural" as N;
+import "std/plasticity" as P;
+import "std/memory" as M;
+
+let key = "lab.curriculum.v1";
+let points = [[1,0],[-1,0],[0,1],[0,-1]];
+let probes = [[3,0],[0,3],[-2,1]];
+let review = [[4,-2],[-1,-2]];
+
+fn signals(x,y) { {diff:x-y,x:x,blend:x+y,heavy:x+2*y,fault:x*y} }
+fn examine(name) { [{x:[2,1],y:signals(2,1)[name]},{x:[-2,2],y:signals(-2,2)[name]}] }
+fn window(first) {
+  fn reading(p) {
+    {x:p,signals:if first { {diff:p[0]-p[1]} } else { signals(p[0],p[1]) }}
+  }
+  map(reading,points)
+}
+fn initial() { U.create(P.create([N.dense([[0,0]],[0])])) }
+fn summary(r) {
+  {turn:r.state.turn,action:r.action,name:r.name,reason:r.reason,operation:r.operation,
+   gap:r.gap,gaps:r.gaps,skipped:r.skipped,drift:r.drift,updates:r.updates,
+   released:r.released,modules:length(r.state.bank.modules),tasks:keys(r.state.bank.routes)}
+}
+
+fn status() {
+  let cell = M.read(key);
+  if !cell.exists { return {revision:cell.revision,tasks:[]} } else { null };
+  let bank = cell.value.bank;
+  let names = keys(bank.routes);
+  let sample = if length(names) == 0 { null } else { P.readout(bank,names)([5,2]) };
+  {revision:cell.revision,turn:cell.value.turn,tasks:names,modules:length(bank.modules),
+   history:cell.value.history,input:[5,2],result:sample}
+}
+
+fn plan(s) { {initial:s.input == null} }
+async fn execute(p,s) {
+  let rows = window(p.initial);
+  let result = await U.step(initial(),rows,examine,probes,review);
+  summary(result)
+}
+fn verify(s) {
+  let r = s.evidence[-1];
+  {done:r.reason == "accepted",context:{reason:r.reason},output:r}
+}
+
+if input == "status" { status() }
+else if type_of(input) == "Int" {
+  let start = if input == 0 { initial() } else { null };
+  let result = await U.revise(key,input,window(input == 0),examine,probes,review,initial=start);
+  if result.status == "conflict" { result }
+  else { merge(summary(result),{revision:result.revision,status:result.status}) }
+} else if input == null || input == "all" {
+  let learner = bot("Choose a sensor and verify its predictions",plan,execute,verify,max_iterations=1);
+  let answer = await learner(input);
+  if answer.status == "needs_reconciliation" { throw "Check Bot receipts" } else { null };
+  merge(answer.state.evidence[-1],{bot:answer.status})
+} else { throw "Expected a revision, status or all" }

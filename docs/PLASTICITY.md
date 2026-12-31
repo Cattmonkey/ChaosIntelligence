@@ -139,6 +139,8 @@ let b = await dispatch({ready:false}, [5,2]);
 | `await P.revise(key,expected,task,initial=null,…)` | 和 `learn` 使用相同的学习参数。先按版本读取项目记忆，通过验收后才比较版本并原子写入。新键必须传入空库，已有键省略 `initial` |
 | [`P.compact(state,probes,review)`](CONSOLIDATION.md) | 搜索更小的共享模块集合并独立复验。返回新快照，无梯度更新 |
 | [`await P.consolidate(key,expected,probes,review)`](CONSOLIDATION.md) | 在已有记忆键上执行重构。复验、覆盖和版本检查都通过才写入 |
+| `P.snapshot(state)` | 检查完整模块库并返回独立的数据快照 |
+| [`P.survey(state,rows)`](CURRICULUM.md) | 对一组观测做共享推理，返回未学通道的差距 `gaps` 与旧通道失配名单 `drift` |
 
 `rate` 为正数，`tolerance` 为非负数，默认要求完全匹配。浮点任务宜按业务允许的误差指定容差。`plasticity` 按层设置 0 到 1 的倍率，0 冻结该层，默认全部为 1。它只作用于新训练的网络。
 
