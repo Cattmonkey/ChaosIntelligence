@@ -32,6 +32,8 @@ Chaos 把智能体视为一等的、有显式外部效果的可调用值。它�
 
 [自主课程](CURRICULUM.md)把选择学习目标写成函数。用 `U.collect` 并发取得观测，`U.plan` 根据现有函数与近期反馈选择新目标。将观测与验收函数绑定到 `U.controller`，就能用 Process 在新消息到达时继续学习。
 
+[结构搜索](STRUCTURE.md)把旧函数的投影迁移到新网络。启用 `search={capacity:4}` 后，常规学习阻塞时，Bot 才在给定范围中选择新结构。训练检查与独立验收通过后，旧函数和新函数可在同一模块库中组合。
+
 ## 一等可调用值
 
 ```chaos example=agent-callable-values

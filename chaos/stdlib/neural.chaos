@@ -10,7 +10,7 @@ fn vector(v: List, width: Int) {
 }
 
 fn dense(weights: List, bias: List, activation: String = "linear") -> Record {
-  if !contains(["linear", "softsign", "relu"], activation) {
+  if !contains(["linear", "softsign", "relu", "square"], activation) {
     throw "Unknown neural activation"
   } else { null };
   vector(bias, length(weights));
@@ -23,7 +23,8 @@ fn activate(kind, z) {
   match kind {
     "linear" => z,
     "relu" => if z > 0 { z } else { 0 },
-    "softsign" => z / (1 + abs(z))
+    "softsign" => z / (1 + abs(z)),
+    "square" => z * z
   }
 }
 
@@ -31,11 +32,12 @@ fn slope(kind, z) {
   match kind {
     "linear" => 1,
     "relu" => if z > 0 { 1 } else { 0 },
-    "softsign" => (1 / (1 + abs(z))) ** 2
+    "softsign" => (1 / (1 + abs(z))) ** 2,
+    "square" => 2 * z
   }
 }
 
-fn dot(a, b) { sum(map(fn(p) { p[0] * p[1] }, zip(a, b))) }
+fn dot(a, b) { sum([p[0]*p[1] for p in zip(a,b)]) }
 
 fn layerAtWidth(raw, width) {
   if type_of(raw) != "Record" || length(keys(raw)) != 3 ||
@@ -49,13 +51,13 @@ fn layerAtWidth(raw, width) {
   layer
 }
 
-fn forward(model: List, x: List, record: Bool, validated=false) {
+fn forward(model: List, x: List, record: Bool) {
   if length(model) == 0 { throw "Expected at least one neural layer" } else { null };
   vector(x, length(x));
   var values = x;
   var tape = [];
   for raw in model {
-    let layer = if validated { raw } else { layerAtWidth(raw, length(values)) };
+    let layer = layerAtWidth(raw, length(values));
     let z = map(fn(p) { dot(p[0], values) + p[1] }, zip(layer.weights, layer.bias));
     if record { tape = append(tape, {x: values, z: z, layer: layer}) } else { null };
     values = map(fn(v) { activate(layer.activation, v) }, z)
@@ -66,17 +68,29 @@ fn forward(model: List, x: List, record: Bool, validated=false) {
 
 fn predict(model: List, x: List) -> Number { forward(model, x, false).prediction }
 
-// The first pass checks every parameter and every layer boundary.
-// Subsequent rows share the immutable model but still validate each input.
+// Validate the common input shape once, then move the whole batch through
+// one layer at a time. Keep the same scalar arithmetic order as predict.
 fn batch(model: List, inputs: List) -> List {
   if length(inputs) < 1 || length(inputs) > 16 { throw "Expected 1..16 input rows" } else { null };
-  let first = predict(model, inputs[0]);
-  let width = length(inputs[0]);
-  fn nextRow(x: List) {
-    if length(x) != width { throw "Neural vector width mismatch" } else { null };
-    forward(model,x,false,true).prediction
-  }
-  [first] + map(nextRow, inputs[1:])
+  if length(model) == 0 { throw "Expected at least one neural layer" } else { null };
+  var width = length(inputs[0]);
+  for x in inputs { vector(x,width) };
+  var rows = inputs;
+  for raw in model {
+    let layer = layerAtWidth(raw,width);
+    if length(model) == 1 && length(layer.bias) == 1 && layer.activation == "linear" {
+      let w = layer.weights[0];
+      let b = layer.bias[0];
+      return [dot(w,x)+b for x in inputs]
+    } else { null };
+    let params = zip(layer.weights,layer.bias);
+    let z = [[dot(p[0],x)+p[1] for p in params] for x in rows];
+    rows = if layer.activation == "linear" { z }
+           else { [[activate(layer.activation,v) for v in row] for row in z] };
+    width = length(params)
+  };
+  if width != 1 { throw "Expected scalar neural output" } else { null };
+  [r[0] for r in rows]
 }
 
 // dL/dz = upstream * activation'(z). Compute W^T dL/dz using the original

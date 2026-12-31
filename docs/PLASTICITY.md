@@ -132,7 +132,7 @@ let b = await dispatch({ready:false}, [5,2]);
 
 | 接口 | 约定 |
 | --- | --- |
-| `P.create(seed,capacity=3)` | 创建空库。1 至 4 个模块位置，最多 8 项任务。每个网络与种子同形，1 至 3 个全连接层，输入和各层宽度均为 1 至 4，最终输出一个数 |
+| `P.create(seed,capacity=3)` | 创建空库。1 至 4 个模块位置，最多 8 项任务。默认每个网络与种子同形，1 至 3 个全连接层，输入和各层宽度均为 1 至 4，最终输出一个数 |
 | `await P.learn(state,task,rate=0.5,tolerance=0,budget=8,plasticity=null)` | 纯数据学习。后四项为命名参数。任务为 `{name,train,holdout}`，名称非空、最多 64 字符。提供 2 至 8 个训练点和 1 至 6 个验收点，格式为 `{x:数值向量,y:数值}` |
 | `P.compile(state,name)` | 返回一个接收向量、输出标量的函数。保留编译时的快照 |
 | `P.readout(state,names)` | 指定 1 至 8 个互异的已有任务名，返回接收向量的函数。输出 `{outputs,active}`，其中 `active` 为本次执行的模块编号 |
@@ -140,6 +140,8 @@ let b = await dispatch({ready:false}, [5,2]);
 | [`P.compact(state,probes,review)`](CONSOLIDATION.md) | 搜索更小的共享模块集合并独立复验。返回新快照，无梯度更新 |
 | [`await P.consolidate(key,expected,probes,review)`](CONSOLIDATION.md) | 在已有记忆键上执行重构。复验、覆盖和版本检查都通过才写入 |
 | `P.snapshot(state)` | 检查完整模块库并返回独立的数据快照 |
+| `P.prepare(state)` | 在访问传感器之前验证并冻结模块库。返回输入宽度 `width` 与绑定快照的 `survey(rows)`，后者等价于启用 `guard` 的观测。只在内存中使用 |
+| [混合结构](STRUCTURE.md) | 结构搜索验收成功后，`schema=2` 的库允许不同层数和激活。输入宽度保持一致，原有 `compile`、`readout`、`learn` 与重构流程继续可用 |
 | [`P.survey(state,rows)`](CURRICULUM.md) | 对一组观测做共享推理，返回未学通道的差距 `gaps` 与旧通道失配名单 `drift` |
 
 `rate` 为正数，`tolerance` 为非负数，默认要求完全匹配。浮点任务宜按业务允许的误差指定容差。`plasticity` 按层设置 0 到 1 的倍率，0 冻结该层，默认全部为 1。它只作用于新训练的网络。

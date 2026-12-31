@@ -7,29 +7,43 @@ fn create(bank:Record) -> Record {
   {schema:1,turn:0,bank:P.snapshot(bank),history:[]}
 }
 
-// Eight visible channels plus one failed rewiring. No unsuccessful action
-// can displace a blocked channel in a stationary full window.
+// Keep the last eight structural trials independently of the nine
+// ordinary attempts (eight channels plus one possible rewiring).
 let historyLimit = 9;
+let searchLimit = 8;
 
 fn check(state,budget) {
   if budget < 0 || budget > 8 { throw "Expected 0..8 updates" } else { null };
   if sort(keys(state)) != ["bank","history","schema","turn"] || state.schema != 1 ||
      type_of(state.turn) != "Int" || state.turn < 0 || state.turn > 9007199254740991 ||
-     type_of(state.history) != "List" || length(state.history) != min([historyLimit,state.turn]) {
+     type_of(state.history) != "List" || length(state.history) > min([historyLimit+searchLimit,state.turn]) {
     throw "Invalid curriculum checkpoint"
   } else { null };
+  var searches = 0;
   for item in state.history {
-    if sort(keys(item)) != ["budget","generation","name","reason"] ||
+    let search = has(item,"limit");
+    if search { searches = searches+1 } else { null };
+    let fields = if search { ["budget","capacity","generation","limit","name","reason"] }
+                 else { ["budget","generation","name","reason"] };
+    if sort(keys(item)) != fields ||
+       (search && (type_of(item.limit) != "Int" || item.limit < 1 || item.limit > 64 ||
+                   type_of(item.capacity) != "Int" || item.capacity < 1 || item.capacity > 4 ||
+                   item.budget != 0 || !contains(["accepted","training","holdout","capacity","budget"],item.reason))) ||
        type_of(item.name) != "String" || length(trim(item.name)) == 0 || length(item.name) > 64 ||
        type_of(item.generation) != "Int" || item.generation < 0 || item.generation > state.bank.generation ||
        type_of(item.budget) != "Int" || item.budget < 0 || item.budget > 8 ||
        !contains(["accepted","training","holdout","budget","capacity","compacted","unchanged","review","coverage"],item.reason) {
       throw "Invalid curriculum feedback"
     } else { null }
-  }
+  };
+  let ordinary = length(state.history)-searches;
+  if searches > searchLimit || ordinary > historyLimit ||
+     (searches < searchLimit && ordinary < historyLimit && length(state.history) != state.turn) {
+    throw "Invalid curriculum history length"
+  } else { null }
 }
 
-fn decide(state,report,budget) {
+fn decide(state,report,budget,search=null) {
   let bank = state.bank;
   let gaps = report.gaps;
   let names = keys(gaps);
@@ -49,6 +63,15 @@ fn decide(state,report,budget) {
   var tried = false;
   for item in state.history {
     let same = item.generation == bank.generation;
+    if search != null {
+      if same && has(item,"limit") && has(gaps,item.name) &&
+         !(item.reason == "budget" && search.limit > item.limit) &&
+         !(item.reason == "capacity" && length(bank.modules) < search.capacity) {
+        skipped = set(skipped,item.name,item.reason)
+      } else { null };
+      continue
+    } else { null };
+    if has(item,"limit") { continue } else { null };
     if same && contains(["unchanged","review","coverage"],item.reason) {
       tried = true
     } else { null };
@@ -64,45 +87,106 @@ fn decide(state,report,budget) {
   };
   if pending != null && !tried { return choice("compact",pending,"capacity") } else { null };
   var best = null;
+  var waiting = null;
   for name in names {
+    if search != null && contains(report.quiet,name) && !has(skipped,name) {
+      skipped = set(skipped,name,"training");
+      if waiting == null { waiting = name } else { null }
+    } else { null };
     if !has(skipped,name) && (best == null || gaps[name] < gaps[best]) {
       best = name
     } else { null }
   };
-  if best == null { choice("retain",null,"blocked") } else { choice("learn",best,"nearest") }
+  if best == null && waiting != null { choice("retain",waiting,"training") }
+  else if best == null { choice("retain",null,"blocked") }
+  else { choice(if search == null { "learn" } else { "explore" },best,"nearest") }
 }
 
-fn plan(state:Record, rows:List, *, budget:Int=4) -> Record {
-  check(state,budget);
-  decide(state,P.survey(state.bank,rows),budget)
-}
-
-async fn step(state:Record, rows:List, examine, probes:List, review:List, *, budget:Int=4, rate:Number=0.5) -> Record {
-  if rate <= 0 { throw "Expected positive learning rate" } else { null };
-  let prior = process_step(state).state;
-  check(prior,budget);
-  let report = P.survey(prior.bank,rows,guard=true);
-  let decision = decide(prior,report,budget);
-  let bank = prior.bank;
-  if decision.action == "retain" {
-    return merge(decision,{state:prior,operation:"retain",accepted:false,updates:0,released:0})
+fn policy(bank,search) {
+  if search == null { return null } else { null };
+  if type_of(search) != "Record" || any(fn(k) { !contains(["capacity","limit"],k) },keys(search)) {
+    throw "Expected search options capacity and limit"
   } else { null };
-  let name = decision.name;
-  let trial = if decision.action == "compact" {
+  let slots = get(search,"capacity",bank.capacity);
+  let limit = get(search,"limit",48);
+  if type_of(slots) != "Int" || slots < bank.capacity || slots > 4 ||
+     type_of(limit) != "Int" || limit < 1 || limit > 64 {
+    throw "Expected current capacity..4 slots and 1..64 candidates"
+  } else { {capacity:slots,limit:limit} }
+}
+
+// Ordinary reuse, learning and compaction take precedence. Only a blocked
+// curriculum may fall back to structure search. Reuse the same frozen batch.
+fn choose(state,report,budget,options) {
+  let first = decide(state,report,budget);
+  if options != null && first.reason == "blocked" { decide(state,report,0,options) }
+  else { first }
+}
+
+fn plan(state:Record, rows:List, *, budget:Int=4, search=null) -> Record {
+  check(state,budget);
+  let options = policy(state.bank,search);
+  choose(state,P.survey(state.bank,rows,guard=options != null),budget,options)
+}
+
+fn recordTrial(prior,decision,trial,budget,search) {
+  let event = {name:decision.name,generation:prior.bank.generation,budget:budget,reason:trial.reason};
+  let item = if search == null { event } else { merge(event,search) };
+  let size = if search == null { historyLimit } else { searchLimit };
+  var rows = prior.history;
+  if length(rows) >= size {
+    let positions = [i for i in range(length(rows)) if has(rows[i],"limit") == (search != null)];
+    if length(positions) == size {
+      let i = positions[0];
+      rows = take(i,rows)+drop(i+1,rows)
+    } else { null }
+  } else { null };
+  let history = append(rows,item);
+  let next = {schema:1,turn:prior.turn+1,bank:trial.state,history:history};
+  merge(merge(decision,trial),{state:next})
+}
+
+// Callers check and freeze the checkpoint before any observations or exams.
+async fn advance(prior,rows,examine,probes,review,budget,rate,options,force,prepared=null) {
+  let report = if prepared == null { P.survey(prior.bank,rows,guard=true) } else { prepared.survey(rows) };
+  let d = if force { decide(prior,report,0,options) } else { choose(prior,report,budget,options) };
+  if d.action == "retain" {
+    let paused = merge(d,{state:prior,operation:"retain",accepted:false,updates:0,released:0});
+    return if options == null { paused } else { merge(paused,{tried:0,architecture:null,errors:[]}) }
+  } else { null };
+  if d.action == "compact" {
     let c = report.compact(probes,review);
-    merge(c,{operation:"compact",updates:0})
-  } else {
-    let response = examine(name);
+    return recordTrial(prior,d,merge(c,{operation:"compact",updates:0}),budget,null)
+  } else { null };
+
+  let draft = if d.action == "explore" { report.structure(d.name,options.capacity,options.limit) }
+              else { null };
+  let result = if draft != null && draft.reason != "candidate" { draft } else {
+    let response = examine(d.name);
     let tests = if type_of(response) == "Task" {
       async with task_group() as group { await group.spawn(response) }
     } else { response };
-    let result = report.learn(name,tests,budget=budget,rate=rate);
-    set(result,"released",0)
+    if draft == null { report.learn(d.name,tests,budget=budget,rate=rate) } else { draft.review(tests) }
   };
-  let item = {name:name,generation:bank.generation,budget:budget,reason:trial.reason};
-  let history = append(if length(prior.history) == historyLimit { drop(1,prior.history) } else { prior.history },item);
-  let next = {schema:1,turn:prior.turn+1,bank:trial.state,history:history};
-  merge(merge(decision,trial),{state:next})
+  if draft == null { return recordTrial(prior,d,set(result,"released",0),budget,null) } else { null };
+  let trial = merge(result,{operation:"structure",updates:0,released:0});
+  recordTrial(prior,d,trial,0,options)
+}
+
+async fn step(state:Record, rows:List, examine, probes:List, review:List, *, budget:Int=4, rate:Number=0.5, search=null) -> Record {
+  if rate <= 0 { throw "Expected positive learning rate" } else { null };
+  let prior = process_step(state).state;
+  check(prior,budget);
+  await advance(prior,rows,examine,probes,review,budget,rate,policy(prior.bank,search),false)
+}
+
+// Opt in to searching a different family of functions. Gradient failures
+// are evidence to try a new family, not a ban on learning this channel.
+async fn explore(state:Record, rows:List, examine:Function, *, capacity=null, limit:Int=48) -> Record {
+  let options = if capacity == null { {limit:limit} } else { {capacity:capacity,limit:limit} };
+  let prior = process_step(state).state;
+  check(prior,0);
+  await advance(prior,rows,examine,[],[],0,0.5,policy(prior.bank,options),true)
 }
 
 // Gather one immutable window from independently scheduled observations.
@@ -127,22 +211,26 @@ async fn collect(points:List, observe:Function, *, width:Int=0) -> List {
 
 // Bind observation and examination to a language Process, not its state.
 // A pause in learning leaves the Process available for new observations.
-fn controller(observe:Function, examine:Function, probes:List, review:List, *, budget:Int=4, rate:Number=0.5) -> Function {
+fn controller(observe:Function, examine:Function, probes:List, review:List, *, budget:Int=4, rate:Number=0.5, search=null) -> Function {
   if rate <= 0 || budget < 0 || budget > 8 { throw "Invalid learning controls" } else { null };
-  let split = process_step({probes:probes,review:review}).state;
+  let split = process_step({probes:probes,review:review,search:search}).state;
   async fn transition(ctx:Record) {
-    check(ctx.state,budget);
-    let bank = ctx.state.bank;
+    let prior = process_step(ctx.state).state;
+    let bank = prior.bank;
+    check(prior,budget);
+    let options = policy(bank,split.search);
+    let prepared = P.prepare(bank);
     if ctx.input == null {
-      P.snapshot(bank);
-      return process_step(ctx.state,{turn:ctx.state.turn,action:"retain",reason:"waiting"},false)
+      return process_step(prior,{turn:prior.turn,action:"retain",reason:"waiting"},false)
     } else { null };
-    let rows = await collect(ctx.input,observe,width=length(bank.seed[0].weights[0]));
-    let r = await step(ctx.state,rows,examine,split.probes,split.review,budget=budget,rate=rate);
+    let rows = await collect(ctx.input,observe,width=prepared.width);
+    let r = await advance(prior,rows,examine,split.probes,split.review,budget,rate,options,false,prepared);
     let event = {turn:r.state.turn,action:r.action,operation:r.operation,reason:r.reason,
                  name:r.name,gaps:r.gaps,drift:r.drift,skipped:r.skipped,
                  accepted:r.accepted,released:r.released,updates:r.updates};
-    process_step(r.state,event,r.reason == "limit")
+    let output = if r.action == "explore" { merge(event,{architecture:r.architecture,tried:r.tried}) }
+                 else { event };
+    process_step(r.state,output,r.reason == "limit")
   }
   transition
 }
@@ -150,18 +238,18 @@ fn controller(observe:Function, examine:Function, probes:List, review:List, *, b
 // Failures are observable lessons. Store their outcome, not their examples.
 // A retain decision has no side effects and consumes no memory revision.
 async fn revise(key:String, expected:Int, rows:List, examine, probes:List, review:List, *,
-                initial=null, budget:Int=4, rate:Number=0.5) -> Record {
+                initial=null, budget:Int=4, rate:Number=0.5, search=null) -> Record {
   if expected < 0 || expected >= 9007199254740991 { throw "Invalid revision" } else { null };
   let cell = M.read(key);
   if cell.revision != expected { return {status:"conflict",revision:cell.revision} } else { null };
   if cell.exists && initial != null { throw "Existing curriculum" } else { null };
   if !cell.exists && (initial == null || initial.turn != 0) { throw "Expected an initial curriculum" } else { null };
   let prior = if cell.exists { cell.value } else { initial };
-  let r = await step(prior,rows,examine,probes,review,budget=budget,rate=rate);
+  let r = await step(prior,rows,examine,probes,review,budget=budget,rate=rate,search=search);
   if r.action == "retain" { return merge(r,{status:"retained",revision:expected}) } else { null };
   let saved = M.compare_exchange(key,expected,r.state);
   if saved.swapped { merge(r,{status:"stored",revision:saved.revision}) }
   else { {status:"conflict",revision:saved.revision} }
 }
 
-export {create,plan,step,collect,controller,revise};
+export {create,plan,step,explore,collect,controller,revise};

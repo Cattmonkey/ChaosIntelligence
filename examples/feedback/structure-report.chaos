@@ -1,0 +1,106 @@
+// Only the recorded network, decisions and measurements enter this report.
+let title = "Bot 怎样从加减学到乘法？";
+let arch = input.architecture;
+let prior = input.old;
+let final = input.new;
+let scores = input.measurements;
+let routes = final.routes;
+let count = length(input.audit);
+let goal = {diff:"X − Y",x:"X",blend:"X + Y",heavy:"X + 2Y",fault:"XY",shift:"XY + X"};
+let cases = ["full","blind","cold","mismatch","expanded"];
+let labels = {full:"保持原容量",blind:"仅坐标轴",cold:"从空库起步",mismatch:"验收不符",expanded:"旧投影与新观测"};
+let reasons = {capacity:"库已满",training:"无合格结构",budget:"预算用尽",holdout:"未通过验收",accepted:"接入"};
+let projection = final.modules[routes.fault.left][0];
+let hidden = range(length(projection.bias));
+let axes = ["X","Y"];
+
+fn text(s) { ui_node("Text",[s]) }
+fn card(title,items) { ui_node("Card",[title,items]) }
+fn metric(label,value,note) { ui_node("Metric",[label,value,note]) }
+fn table(cols,rows) { ui_node("Table",[cols,rows]) }
+fn row(items) { ui_node("Stack",[items,"row","medium"]) }
+fn ratio(n,m) { str(n)+" / "+str(m) }
+fn unit(i) { "M"+str(i+1) }
+fn source(i) {
+  let s = arch.sources[i];
+  if s.task == null { axes[s.axis] } else { goal[s.task] }
+}
+fn wiring(key) {
+  let r = routes[key];
+  if r.right == null { unit(r.left) } else {
+    unit(r.left)+(if r.sign == 1 { " + " } else { " − " })+unit(r.right)
+  }
+}
+fn hit(stage,k) {
+  if has(stage.hits,k) { ratio(stage.hits[k],count) } else { "—" }
+}
+
+let inputs = [{id:axis,label:axis,group:"1",status:"open"} for axis in axes];
+let nodes = [{id:str(i),label:"("+source(i)+")²",group:"2",status:"running"} for i in hidden];
+let links = flatten(map(fn(i) {
+  let weights = projection.weights[i];
+  [{id:axes[j]+str(i),source:axes[j],target:str(i),kind:str(weights[j])}
+    for j in range(length(axes)) if weights[j] != 0]
+},hidden));
+let outputs = [{id:"w"+str(i),source:str(i),target:"product",kind:str(arch.weights[i])} for i in hidden];
+let network = ui_node("NetworkGraph",["新模块的两层连接",
+  inputs+nodes+[{id:"product",label:goal.fault,group:"3",status:"completed"}],
+  links+outputs,"layered","auto"]);
+let growth = [
+  row([network,card("两个旧读数，如何算出乘积？",[
+    text("Bot 尝试了 "+str(input.arms.expanded.tried)+" 个候选。选中的网络复制合计和差值的参数，分别平方，再用训练点求出输出权重。"),
+    table(["旧投影","平方后的权重"],[[source(i),arch.weights[i]] for i in hidden]),
+    text("展开平方后，X² 和 Y² 恰好抵消，剩下 XY。只有这一套结构进入独立验收。")
+  ])]),
+  card("再接入 XY + X，还要训练吗？",[
+    text("两次尝试都不允许梯度更新。旧库的结果是「"+reasons[input.baseline]+"」。接入乘积后，Bot 用 "+wiring("shift")+" 组合新输出。下表按模块创建顺序编号，旧函数的连接不变。"),
+    table(["任务","目标","调用模块","独立命中"],[[k,goal[k],wiring(k),hit(scores.final,k)] for k in keys(routes)])
+  ])
+];
+let comparison = [
+  text("同一目标 XY，分别改变容量、观测、已有知识或验收标签。只有通过训练检查的候选才会触发验收。"),
+  table(["实验条件","允许模块","已试候选","验收调用","结果"],map(fn(k) {
+    let a = input.arms[k];
+    [labels[k],a.capacity,a.tried,a.exams,reasons[a.reason]]
+  },cases)),
+  row([card("为什么需要离轴观测？",[
+    text("原来的训练点都在坐标轴上，XY 恒为零。让 X 和 Y 同时离开零，乘积才有正负之分。"),
+    table(["输入","训练目标"],[[json_stringify(r.x),r.signals.fault] for r in input.rows])
+  ]),card("验收能左右选型吗？",[
+    text("对照组只把最后一个验收标签增加 1。两组选定同一结构，对照组拒绝接入，保留原库。"),
+    table(["验收输入","原误差","改标后误差"],map(fn(i) {
+      [json_stringify(input.checks[i].x),input.errors[i],input.mismatch[i]]
+    },range(length(input.checks)))),
+    text("从空库起步只能用输入轴投影。在这组候选里，单独变换 X 和 Y 再加权求和无法拟合交互项。")
+  ])])
+];
+let audit = [
+  text("验收结束后，重新生成 "+str(count)+" 个独立输入。每项都要在每个输入上答对才算通过。横线表示尚未接入。"),
+  table(["目标","接入前","加入乘积","迁移后"],map(fn(k) {
+    [goal[k],hit(scores.before,k),hit(scores.learned,k),hit(scores.final,k)]
+  },keys(input.targets))),
+  ui_node("Disclosure",["逐点比对两项新任务的目标与输出",[
+    table(["输入","XY 目标","XY 输出","XY + X 目标","XY + X 输出"],map(fn(i) {
+      [json_stringify(input.audit[i]),input.targets.fault[i],scores.final.values.fault[i],
+       input.targets.shift[i],scores.final.values.shift[i]]
+    },range(count)))
+  ]]),
+  text("结论适用于这组模拟信号和有限搜索空间。候选数没有计入生成特征、求解权重、推理和复验的成本。")
+];
+ui_artifact("report",title,ui_node("Stack",[[
+  ui_node("Heading",[title,1]),
+  text("上一轮课程里，模拟仪表的乘积读数没有通过验收。这次给 Bot 多一个模块位置，再补充一批观测。它要学会 XY，还要保住原来的四项能力。"),
+  row([metric("通过任务",str(length(scores.before.passed))+" → "+str(length(scores.final.passed)),"每项均以 "+str(count)+" 个新输入复测"),
+       metric("占用模块",str(length(prior.modules))+" → "+str(length(final.modules)),"新模块使用 "+str(length(hidden))+" 个平方单元"),
+       metric("迁移时梯度更新",str(input.updates)+" 步","从 XY 到 XY + X，直接组合")]),
+  ui_node("Tabs",[[
+    ui_node("Tab",["学到的网络",growth]),
+    ui_node("Tab",["五组对照",comparison]),
+    ui_node("Tab",["独立复测",audit])
+  ]]),
+  ui_node("Disclosure",["查看输入与预算",[
+    text("上一轮的四个训练点为 "+json_stringify([r.x for r in input.blind])+"。本轮允许的模块数由实验预先指定，只有接入成功才会改变容量。"),
+    text("系统预先提供线性、平方和 ReLU 三种激活。每个候选使用一到两个投影，输出系数由训练数据确定。"),
+    text("迁移时不做梯度更新。训练点为 "+json_stringify([r.x for r in input.transfer])+"，验收点为 "+json_stringify([r.x for r in input.transferChecks])+"。")
+  ]])
+]]))

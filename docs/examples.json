@@ -56,6 +56,18 @@
     "expect": ["waiting","gain","accepted",1]
   },
   {
+    "id": "structure-start",
+    "expect": ["accepted","square",[2.0],32.0]
+  },
+  {
+    "id": "structure-next",
+    "expect": ["holdout","explore","energy"]
+  },
+  {
+    "id": "structure-columns",
+    "expect": ["candidate","square",[0,1],[0.25,-0.25]]
+  },
+  {
     "id": "discover-choose",
     "expect": ["identified",[9,-1],[6,4]]
   },

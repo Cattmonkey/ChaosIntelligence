@@ -37,11 +37,13 @@ class LayerContracts(unittest.TestCase):
         cases = [dict(block, width=True), dict(block, heads=3), dict(block, causal=1),
                  dict(block, extra=1), dict(block, kind=[]), dict(block, qkv=block['project']),
                  dict(block, project=dict(block['project'], activation='relu')),
+                 dict(block, expand=dict(block['expand'], activation='square')),
                  dict(block, reduce=dict(block['reduce'], weights=[[1]]*4)),
                  dict(block, norm1=dict(block['norm1'], epsilon=1e-50)),
                  dict(block, norm2=dict(block['norm2'], kind='other')),
                  dict(block, norm1=dict(block['norm1'], scale=[0,0,False,0])),
                  dict(conv, stride=False), dict(conv, padding=-1), dict(conv, channels=3),
+                 dict(conv, activation='square'),
                  dict(conv, kind='conv2d', height=2, width=3),
                  dict(kind='transpose', rows=2, columns=3)]
         with patch.object(gpu, 'run', side_effect=AssertionError('entered worker')):

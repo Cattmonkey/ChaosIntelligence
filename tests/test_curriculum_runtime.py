@@ -102,9 +102,10 @@ class CurriculumRuntime(unittest.TestCase):
 
     def test_ide_and_compiled_bot_match_source_and_graph(self):
         self.assertFalse(analyze(DEMO)['diagnostics'])
-        for name, args in [('step','state rows examine probes review budget rate'),
-                           ('controller','observe examine probes review budget rate'),
-                           ('revise','key expected rows examine probes review initial budget rate')]:
+        for name, args in [('step','state rows examine probes review budget rate search'),
+                           ('controller','observe examine probes review budget rate search'),
+                           ('revise','key expected rows examine probes review initial budget rate search'),
+                           ('explore','state rows examine capacity limit')]:
             params = analyze(IMPORT+'U.'+name+'(')['signatureHelp']['parameters']
             self.assertEqual([p['name'] for p in params],args.split())
         image = compile_executable(format_source(DEMO))

@@ -205,6 +205,13 @@
       "description": "并发采集观测，识别新任务，利用失败反馈选择下一课。在容量不足时安排重构，复验后继续学习。"
     },
     {
+      "id": "structure",
+      "path": "STRUCTURE.md",
+      "title": "自主神经结构搜索与跨任务迁移",
+      "section": "语言与计算",
+      "description": "从已有函数中提取投影，通过独立验收后接入新网络，比较五组条件和零梯度迁移。"
+    },
+    {
       "id": "adaptation",
       "path": "ADAPTATION.md",
       "title": "响应变化与跨智能体学习",

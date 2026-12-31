@@ -102,6 +102,26 @@ class Neural(unittest.TestCase):
         self.assertEqual(soft['input'], [-0.25])
         self.assertEqual(soft['layers'], [{'weights': [[0.25]], 'bias': [-0.25]}])
 
+    def test_square_gradients_and_frozen_feature_transfer(self):
+        result = evaluate('''
+            let basis = N.dense([[1,1],[1,-1]], [0,0], "square");
+            let m = [basis, N.dense([[0.25,-0.25]], [0])];
+            let step = N.train(m, [1,1], 2, 0.03125, plasticity=[0,1]);
+            {values:N.batch(m, [[-3,2],[0,1],[0.5,1.5]]),
+             grad:N.gradients(m, [-0.75,2], 0.5),
+             zero:N.gradients([N.dense([[1]],[0],"square")], [0], 1),
+             basis:basis, step:step, after:N.predict(step.model, [1,1])}
+        ''')
+        # ((x+y)^2 - (x-y)^2)/4 = xy. The loss derivative is -2 here.
+        self.assertEqual(result['values'], [-6, 0, 0.75])
+        self.assertEqual(result['grad']['input'], [-4, 1.5])
+        self.assertEqual(result['grad']['layers'][0]['bias'], [-1.25, -2.75])
+        self.assertEqual(result['zero']['input'], [0])
+        self.assertEqual(result['step']['model'][0], result['basis'])
+        self.assertEqual(result['after'], 1.53125)
+        with self.assertRaises(LanguageError):
+            evaluate('N.predict([N.dense([[1]],[0],"square")],[1e200])')
+
     def test_shape_numeric_activation_and_rate_checks_including_reloaded_models(self):
         invalid = [
             'N.dense([], [])', 'N.dense([[]], [0])', 'N.dense([[1], [2, 3]], [0, 0])',
