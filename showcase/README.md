@@ -1,10 +1,22 @@
-# Chaos Intelligence · 谁来验证？
+# Chaos Intelligence · 谁能接手？
 
-[![Chaos 交互演示](interface.jpg)](https://chaosl.starsatai.com/)
+[![三个智能体的工作，一个能接下来吗？](poster.jpg)](https://chaosl.starsatai.com/#film)
 
 [看 60 秒短片](https://chaosl.starsatai.com/#film) · [下载影片](film.mp4) · [简体中文字幕](film.zh.vtt) · [回到仓库首页](../README.md)
 
-## 智能体怎样成为函数？
+## 从哪一步开始看？
+
+打开[协作实验](https://chaosl.starsatai.com/#architecture)。两个任务都由三个角色执行。一个算平方，一个把负数归零，最后一个把两项相加。任务 F 交换了前两个角色的输入。
+
+| 选择 | 观察 |
+| --- | --- |
+| 持续反馈 | 第 5 次请求后 E 合并，第 6 次后 F 合并。它们分别由一个角色执行。 |
+| 读数改变 | 第 8 次后只将 E 的读数加 1。第 9 次预测 14.75，读数 15.75。第 11 次 E 再次出错，恢复分工。 |
+| 只预测 | 32 次都正确。因为没有把读数交给程序，两项任务都保留三个角色。 |
+
+拖动滑块或按方向键逐步查看。点「导出记录」得到当前组的 32 次请求和 33 个分工状态，第 0 个是初始状态。页面回放的是主分支的合成数据实验。它检验程序如何改变协作，未测量生产性能或模型调用成本。[实验说明](../docs/ARCHITECTURE.md) · [源码](../examples/feedback/architecture_study.py)
+
+## [上一集《谁来验证？》](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · 智能体怎样成为函数？
 
 片中三位虚构角色分别代表[规划、创作、复核](../examples/learning-models/pipeline.chaos)。调用时传入任务和上一步的结果，拿到的值可以继续传给普通函数。真实模型调用需要配置，可能产生费用。
 
@@ -28,4 +40,4 @@
 
 这些程序独立运行。官网回放已记录的结果。将 `index.html`、`film.mp4`、`film.zh.vtt`、`poster.jpg` 保存在同一目录即可离线观看和体验报告，文档与仓库链接需要网络。
 
-[上一版影片《第五次更新》](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/v0.158.0/showcase/film.mp4)
+[早期影片《第五次更新》](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/v0.158.0/showcase/film.mp4)
