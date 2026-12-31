@@ -15,13 +15,15 @@
 
 <a id="film"></a>
 
-## AI 给了答案，谁来验证？
+## 三个智能体的工作，一个能接手吗？
 
-[![60 秒短片《谁来验证？》预告。三个智能体分工，函数经历两次验证，IDE 生成交互报告。](showcase/preview.gif)](https://chaosl.starsatai.com/#film)
+[![60 秒短片《谁能接手？》预告。计算分工、合并与读数变化后的拆分。](showcase/preview.gif)](https://chaosl.starsatai.com/#film)
 
-[▶ 看 60 秒短片](https://chaosl.starsatai.com/#film) · [下载 1080p](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · [中文字幕](showcase/film.zh.vtt) · [查看实验结果](https://chaosl.starsatai.com/#experiment) · [更多影片](#research-film)
+[▶ 看 60 秒短片](https://chaosl.starsatai.com/#film) · [下载 1080p](https://chaosl.starsatai.com/film.mp4) · [中文字幕](showcase/film.zh.vtt) · [拖动时间轴](https://chaosl.starsatai.com/#architecture) · [更多影片](#research-film)
 
-**程序能改进自己吗？** 输入 `14`，原函数原样返回 `14`。程序从三组观测中学习，第一次写出 `3 × x`，得到 `42`，三个测试全失败。第二次补上常数项，得到 `43`，三个测试全部通过。你可以检查候选源码和每轮记录，原函数仍保留在磁盘上。
+先看[第 11 次请求](https://chaosl.starsatai.com/#architecture)。任务 E 第二次出现偏差，三个角色重新分工。任务 F 仍由一个角色完成。切到「只预测」，即使 32 次全答对，两个任务也都没有合并。**反馈改变了协作方式，公式和误差仍然保留。** 这是主分支的合成数据实验，可逐次核对[程序与记录](docs/ARCHITECTURE.md)。
+
+**[程序能改进自己吗？](https://chaosl.starsatai.com/#experiment)** 输入 `14`，原函数原样返回 `14`。程序从三组观测中学习，第一次写出 `3 × x`，得到 `42`，三个测试全失败。第二次补上常数项，得到 `43`，三个测试全部通过。你可以检查候选源码和每轮记录，原函数仍保留在磁盘上。
 
 **能把实验变成可用的软件吗？** 下面是 15 秒编辑器实录。运行[项目进展程序](examples/showcase/live-report.chaos)，查看四个小组的演示数据，点击表头排序，再打开真实运行网络检查节点。
 
@@ -89,7 +91,7 @@ Windows PowerShell 用 `.\chaos.cmd quickstart --open`。在源码仓库运行 `
 
 [40 秒详细演示](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/docs/assets/showcase/overview.mp4) · [代码格式化](docs/assets/showcase/ide-workflow.gif) · [运行面板](docs/assets/showcase/live-dashboard.gif) · [IDE 使用指南](docs/IDE.md)
 
-短片人物是角色示意。[函数改写](examples/learning-core/main.chaos)与[报告生成](examples/showcase/live-report.chaos)是两个独立程序。15 秒实录录自 v0.158.0，使用演示数据和真实运行事件。早期 40 秒演示来自 v0.154.3。量子与仿生实验采用软件模拟，神经网络回放使用 Apple GPU 实测结果。
+《谁来验证？》中的人物是角色示意。[函数改写](examples/learning-core/main.chaos)与[报告生成](examples/showcase/live-report.chaos)是两个独立程序。15 秒实录录自 v0.158.0，使用演示数据和真实运行事件。早期 40 秒演示来自 v0.154.3。量子与仿生实验采用软件模拟，神经网络回放使用 Apple GPU 实测结果。
 
 </details>
 
@@ -236,7 +238,7 @@ ui_artifact("page", "系统实时网络",
 
 ## 更多影片
 
-[上一版《第五次更新》](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/v0.158.0/showcase/film.mp4) · [复现实验](docs/FEEDBACK.md#查看五轮验证结果)
+[《谁来验证？》](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · [《第五次更新》](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/v0.158.0/showcase/film.mp4) · [复现实验](docs/FEEDBACK.md#查看五轮验证结果)
 
 <a id="research-film"></a>
 

@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#080d1c">
-<meta name="description" content="Chaos 是一门智能体函数式编程语言。在同一程序中组合量子计算仿真、生物智能探索和神经网络训练，回放三个本地实验。">
+<meta name="description" content="用 Chaos 把智能体写成函数。逐步回放 32 次请求，观察程序如何从反馈中调整分工，体验量子仿真、仿生记忆和神经网络训练。">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MiA0MiI+PHJlY3Qgd2lkdGg9IjQyIiBoZWlnaHQ9IjQyIiByeD0iMTIiIGZpbGw9IiMwYTExMjYiLz48ZWxsaXBzZSBjeD0iMjEiIGN5PSIyMSIgcng9IjE5IiByeT0iOC41IiB0cmFuc2Zvcm09InJvdGF0ZSgtNDUgMjEgMjEpIiBmaWxsPSJub25lIiBzdHJva2U9IiM4MGY0ZmYiIHN0cm9rZS13aWR0aD0iMi40Ii8+PGVsbGlwc2UgY3g9IjIxIiBjeT0iMjEiIHJ4PSIxOSIgcnk9IjguNSIgdHJhbnNmb3JtPSJyb3RhdGUoNDUgMjEgMjEpIiBmaWxsPSJub25lIiBzdHJva2U9IiNjNWFjZmYiIHN0cm9rZS13aWR0aD0iMi40Ii8+PGNpcmNsZSByPSIzLjMiIGN4PSIyMSIgY3k9IjIxIiBmaWxsPSIjZmZiNzhlIi8+PC9zdmc+">
 <link rel="canonical" href="https://chaosl.starsatai.com/">
 <meta property="og:title" content="Chaos Intelligence · 智能体函数式编程语言">
-<meta property="og:description" content="从量子计算仿真、仿生记忆到神经网络训练，看看 Chaos 程序如何从实验结果中学习。">
+<meta property="og:description" content="三个智能体的工作，一个能接手吗？看 60 秒短片，逐次检查分工、预测和误差。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://chaosl.starsatai.com/">
-<meta property="og:image" content="https://chaosl.starsatai.com/poster.jpg?v=3303751842dc">
+<meta property="og:image" content="https://chaosl.starsatai.com/poster.jpg?v=f7b979050703">
 <meta property="og:locale" content="zh_CN">
 <title>Chaos Intelligence · 智能体函数式编程语言</title>
 <style>
@@ -381,7 +381,7 @@ figure .hint{margin:0 4px 0 15px}
   @media(hover:hover){.glass:hover{transform:translateY(-4px);border-color:var(--tint)}}
 }
 @media(forced-colors:active){h1 em{color:CanvasText}}
-.hero .try-lab{display:inline-flex;align-items:center;gap:8px;margin-top:24px;font-size:15px;color:var(--aqua)}
+.quick-links{display:flex;align-items:center;gap:9px 24px;flex-wrap:wrap;margin-top:22px}.quick-links .text-link{border:0;font-size:14px}.quick-links .try-lab{color:#c5d4f0}@media(max-width:600px){.quick-links{gap:5px 15px;margin-top:16px}.quick-links .text-link{font-size:13px}}
 #report-open,#experiment-open{display:flex;gap:10px;font-size:14px;min-height:44px;padding:0 18px;margin:0 0 20px}
 #report{color-scheme:light dark;background:#0e172b;border:1px solid #bacdff60;box-shadow:0 30px 90px #03062091;border-radius:22px;overflow:hidden;width:min(1100px,94vw);max-width:94vw;max-height:94dvh;padding:0}
 #report::backdrop{background:#070e1dcc;backdrop-filter:blur(9px)}
@@ -391,6 +391,92 @@ figure .hint{margin:0 4px 0 15px}
 body:has(#report[open]){overflow:hidden}
 @media(max-width:370px){#report .row{padding:9px;gap:6px}}
 #report iframe{display:block;border:none;width:100%;height:min(78vh,900px);height:min(78dvh,900px)}
+#architecture {padding-block:46px 78px;position:relative;isolation:isolate}
+.route-head,.route-top,.route-base,.transport,.lane,.metrics,.stops,.branch,.route-core {display:flex;align-items:center}
+.route-head,.route-top,.route-base,.lane,.metrics {justify-content:space-between}
+.route-head {gap:24px;align-items:flex-end;margin:0 0 32px}
+.route-head h2 {font-size:clamp(30px,3vw,44px);margin-top:15px;word-break:keep-all}
+.route-head p {max-width:425px;font-size:15px}
+.routes {position:relative;border:1px solid #c4deff49;border-radius:28px;background:radial-gradient(ellipse at 0 45%,#10558164,transparent 59%),radial-gradient(ellipse at 100% 0,#6847bb5c,transparent 58%),linear-gradient(134deg,#12213b,#10152d);box-shadow:inset 0 1px 1px #ffffff3a,0 25px 60px #080b1e55;padding:26px 36px}
+.route-top {gap:16px;flex-wrap:wrap;color:#c3d4f1;font-size:14px;margin-bottom:24px}
+.branch {border-radius:50px;background:#080e2599;padding:4px;border:1px solid #a9c0ff3d}
+.branch button {border-radius:40px;padding:7px 20px;color:#c9d7ef;transition:background .14s}
+.branch button:hover,.stops button:hover {color:white;background:#fff1}
+.branch [aria-pressed="true"] {background:#bbecff;color:#091937;font-weight:600;box-shadow:0 0 20px #77deff3b}
+.route-core {min-height:197px;align-items:stretch;gap:4%}
+.pair {width:55%;display:grid;gap:6px}
+.lane {color:#82eaff;gap:20px}
+#f-line {color:#c2adff}
+.lane+ .lane {border-top:1px solid #c5eaff23}
+.lane strong,.lane code {display:block}
+.lane strong {font-size:19px;letter-spacing:.03em}
+.lane code {font-size:14px;line-height:1.9;color:#cedbf1;white-space:nowrap}
+.chain {display:flex;align-items:center;justify-content:space-evenly;position:relative;isolation:isolate;flex:1}
+.chain:before {content:"";position:absolute;inset:50% 0 auto;height:2px;z-index:-1;background:linear-gradient(90deg,transparent,currentColor,transparent)}
+.chain span {min-width:68px;text-align:center;font-size:15px;line-height:1.6;font-weight:550;border-radius:16px;padding:10px 14px;color:inherit;background:linear-gradient(135deg,#d9ffff22,transparent),#102a48;box-shadow:inset 0 2px 9px #cdebff24,0 0 21px #50cbff23;border:1px solid currentColor}
+.chain b {font:500 13px var(--mono);display:block;opacity:.89}
+#f-line .chain span {background:linear-gradient(135deg,#e3d7ff1f,transparent),#292250}
+.chain i {font-style:normal;color:var(--ink);font-size:22px;text-shadow:0 2px 2px #050822}
+.chain span:only-child {border-radius:32px;padding:10px 29px}
+.decision {flex:1;min-width:0;padding:19px 22px;background:#040e269c;border-radius:18px;border:1px solid #cbdbff25}
+.decision .row {justify-content:space-between;color:#f3f8ff;font-size:15px}
+#verdict {color:#8cf1d9;font-size:14px}
+#verdict.miss {color:#ffb284}
+.metrics {margin:15px 0 8px;color:var(--steel);font-size:13px}
+.metrics strong {display:block;font:550 clamp(20px,1.65vw,27px)/1.55 var(--mono);color:var(--ink)}
+.decision p {color:#c5d4eb;font-size:14px;line-height:1.65}
+.transport {gap:20px;margin-top:24px}
+#request {min-width:0;flex:1;accent-color:var(--aqua);height:32px;cursor:pointer}
+#repeat {padding:7px 15px;font-size:14px}
+#counter {font-size:15px;white-space:nowrap}
+.stops {gap:16px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.stops button {padding:4px 10px;border-radius:7px;color:#bdd1ec;font-size:13px}
+.stops [aria-current="step"] {background:#a4ffff1c;color:var(--aqua)}
+.route-base {gap:12px;flex-wrap:wrap;padding:16px 4px 0}
+.route-base .row {gap:20px}
+@media(max-width:1040px){
+  .routes {padding:22px}
+  .decision {padding:16px}
+  .route-core {gap:2%}
+  .pair {width:51%}
+  .lane {gap:10px}
+  .chain span {min-width:54px;padding:8px;font-size:13px}
+  .chain i {font-size:16px}
+  .lane code {font-size:12px}
+  .route-head p {max-width:38%}
+}
+@media(max-width:860px){
+  .route-head,.route-core {display:block}
+  .route-head p {max-width:unset;margin-top:16px}
+  .pair {width:100%;margin-bottom:14px;gap:0}
+  .lane {min-height:83px}
+  .decision {min-height:165px}
+  .route-top {margin-bottom:10px;gap:12px}
+  .route-head {margin-bottom:20px}.route-head h2 {font-size:clamp(26px,7.35vw,31px)}
+  .lane code {font-size:14px}
+}
+@media(max-width:600px){
+  #architecture {padding-block:38px 46px}
+  .routes {padding:15px;border-radius:22px}
+  .branch {width:100%;font-size:13px}
+  .branch button {flex:1;padding:8px 1px}
+  .lane {gap:4px;min-height:77px}
+  .lane strong {font-size:15px}
+  .lane code {font-size:10px;letter-spacing:-.05em}
+  .chain span {padding:7px 3px;min-width:43px;font-size:12px;border-radius:12px}
+  .chain b {font-size:11px}
+  .chain i {font-size:12px}
+  .chain span:only-child {padding:7px 19px}
+  .transport {gap:10px;margin-top:13px}
+  #repeat {font-size:13px;padding:7px 10px}
+  #counter {font-size:12px}
+  .decision {padding:12px;min-height:178px}
+  .decision .row,.decision p,#condition {font-size:13px}
+  .metrics strong {font-size:clamp(15px,4.8vw,21px)}
+  .metrics {font-size:12px}
+  .stops {gap:0;justify-content:space-between}
+  .stops button {padding:7px 3px;font-size:12px}
+}
 </style>
 </head>
 <body id="top">
@@ -420,7 +506,7 @@ body:has(#report[open]){overflow:hidden}
   <div class="wrap row">
     <a class="logo row" href="#top"><svg class="mark" aria-hidden="true"><use href="#logo"/></svg>Chaos Intelligence</a>
     <nav class="row" aria-label="页内导航">
-      <a href="#compute">核心能力</a><a href="#language">编程示例</a><a href="#film">短片</a><a href="#lab">实验回放</a><a href="#start">快速开始</a>
+      <a href="#architecture">协作实验</a><a href="#compute">计算能力</a><a href="#language">编程示例</a><a href="#film">短片</a><a href="#start">快速开始</a>
     </nav>
     <a class="button github" href="https://github.com/Cattmonkey/ChaosIntelligence">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 21.5A10 10 0 1 1 15.5 21.5V18a3.7 3.7 0 0 0-.9-2.6c2.8-.4 5-1.4 5-5 0-1.3-.5-2.3-1.3-3.1.2-.9.2-1.9-.3-2.9-1.2 0-2.5.7-3.4 1.3a13 13 0 0 0-5.2 0C8.5 5.1 7.2 4.4 6 4.4a4.9 4.9 0 0 0-.3 2.9 4.6 4.6 0 0 0-1.3 3.1c0 3.6 2.2 4.6 5 5a3.7 3.7 0 0 0-.9 2.6v3.5Z" fill="currentColor" stroke="none"/></svg>
@@ -432,18 +518,19 @@ body:has(#report[open]){overflow:hidden}
   <section class="hero">
     <div class="hero-grid wrap">
       <div class="hero-copy">
-        <div class="kicker">智能体函数式编程语言 <span>v0.159.0</span></div>
-        <h1>把智能体写成函数<br><em>让代码验证答案</em></h1>
-        <p>Chaos 是一门能组合智能体的编程语言。<br class="desktop">用 Chaos 进行<a href="#quantum">量子计算仿真</a>、探索<a href="#bio">生物智能</a>，或调用<a href="#neural">底层神经网络引擎</a>训练自己的模型。</p>
+        <div class="kicker">智能体函数式编程语言 <span>/ CHAOS</span></div>
+        <h1>把智能体写成函数<br><em>让反馈改变分工</em></h1>
+        <p>用 Chaos 组合智能体、工具和普通函数。<br class="desktop">程序能复用学过的算法，验证结果，调整分工。</p>
         <div class="row actions">
-          <a class="button primary" href="#start">下载并开始 <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+          <a class="button primary" href="#architecture">动手试一试 <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
           <a class="button" href="#film"><svg class="ico" aria-hidden="true"><use href="#play"/></svg>观看短片 <small>01:00</small></a>
         </div>
-        <a id="experiment" href="#experiment" aria-haspopup="dialog" class="text-link try-lab">不安装，先看 42 为什么没通过测试 <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+        <div class="quick-links"><a class="text-link" href="#start">下载与快速开始 <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a id="experiment" href="#experiment" aria-haspopup="dialog" class="text-link try-lab">为什么 42 没通过测试？</a></div>
       </div>
       <figure class="orbit">
         <div class="stage">
-          <canvas id="prism" width="840" height="630" aria-label="可旋转的玻璃环。拖动旋转，双击复位。"></canvas>
+          <canvas id="prism" width="840" height="630" aria-label="协作示意图。三条光带分别表示平方、负数归零和求和。拖动旋转，双击复位。"></canvas>
           <canvas hidden id="attractor" width="840" height="630" aria-label="洛伦兹吸引子数值轨迹。拖动旋转，双击复位。"></canvas>
         </div>
         <figcaption class="figure-bottom row">
@@ -455,6 +542,49 @@ body:has(#report[open]){overflow:hidden}
         </figcaption>
       </figure>
     </div>
+  </section>
+  <section class="wrap" id="architecture" aria-labelledby="arch-title">
+    <div class="route-head">
+      <div>
+        <div class="kicker">协作实验 <span>/ main 分支预览</span></div>
+        <h2 id="arch-title">三个角色，<wbr>何时合成一个？</h2>
+      </div>
+      <p>一组读数突然多了 1，两个任务都要拆开吗？拖动时间轴，或切换反馈条件查看同一时刻的分工。</p>
+    </div>
+    <div class="routes">
+      <div class="route-top">
+        <div role="group" aria-label="选择反馈条件" class="branch">
+          <button data-branch="frozen" aria-pressed="false">只预测</button>
+          <button data-branch="clean" aria-pressed="false">持续反馈</button>
+          <button data-branch="shift" aria-pressed="true">读数改变</button>
+        </div>
+        <span id="condition">第 8 次后，任务 E 的读数加 1</span>
+      </div>
+      <div class="route-core">
+        <div class="pair">
+          <div class="lane" id="e-line"><div><strong>任务 E</strong><code>x² + max(y, 0)</code></div><div class="chain"></div></div>
+          <div class="lane" id="f-line"><div><strong>任务 F</strong><code>y² + max(x, 0)</code></div><div class="chain"></div></div>
+        </div>
+        <div class="decision" aria-live="polite" aria-atomic="true">
+          <div class="row"><span id="target"></span><b id="verdict"></b></div>
+          <div class="metrics"><span>预测值<strong id="pred"></strong></span><span>读数<strong id="truth"></strong></span><span>累计命中<strong id="hits"></strong></span></div>
+          <p id="explain"></p>
+        </div>
+      </div>
+      <div class="transport">
+        <button class="control" type="button" id="repeat"><svg class="ico" aria-hidden="true"><use href="#play"/></svg><span>回放</span></button>
+        <input type="range" id="request" min="0" max="32" value="11" aria-label="请求序号">
+        <output for="request" class="mono" id="counter">11 / 32</output>
+      </div>
+      <div class="stops" aria-label="跳到关键请求">
+        <button data-frame="0">初始</button><button data-frame="6">第 6 次</button><button data-frame="9">第 9 次</button><button data-frame="11">第 11 次</button><button data-frame="32">最终</button>
+      </div>
+    </div>
+    <div class="route-base">
+      <small>本地实验回放 · 合成读数 · 图中表示处理请求后的分工。角色合并不改变公式。</small>
+      <div class="row"><button class="text-link" id="trace-export">导出记录 ↓</button><a class="text-link" href="https://github.com/Cattmonkey/ChaosIntelligence/blob/main/docs/ARCHITECTURE.md">复现实验 ↗</a></div>
+    </div>
+    <noscript><p>启用 JavaScript 即可逐次回放。第 11 次反馈后，任务 E 恢复分工，任务 F 仍由一个角色执行。</p></noscript>
   </section>
   <section id="compute" class="compute wrap" aria-label="核心计算能力">
     <article id="quantum" class="glass">
@@ -631,23 +761,24 @@ body:has(#report[open]){overflow:hidden}
     <div class="wrap film-grid">
       <div>
         <div class="kicker">02 <span>/ SHORT FILM</span></div>
-        <h2>《谁来验证？》</h2>
-        <p>让三位智能体分工，再看一个程序如何发现漏掉的常数项。最后，跟随编辑器实录，追踪一份报告的生成过程。</p>
+        <h2>《谁能接手？》</h2>
+        <p>三个智能体的工作，一个能接下来吗？跟踪两项任务，看看一次读数变化如何让程序重新分工。</p>
         <div class="chapters" aria-label="播放章节">
-          <button data-at="0"><span class="mono">00:00</span>谁来验证 AI 的答案？<svg class="ico" aria-hidden="true"><use href="#play"/></svg></button>
-          <button data-at="20.62"><span class="mono">00:20</span>为什么 42 没有通过？<svg class="ico" aria-hidden="true"><use href="#play"/></svg></button>
-          <button data-at="33.5"><span class="mono">00:33</span>从源码到交互报告<svg class="ico" aria-hidden="true"><use href="#play"/></svg></button>
+          <button data-at="0"><span class="mono">00:00</span>三个角色能合成一个吗？<svg class="ico" aria-hidden="true"><use href="#play"/></svg></button>
+          <button data-at="19.1"><span class="mono">00:19</span>两路并行，再相加<svg class="ico" aria-hidden="true"><use href="#play"/></svg></button>
+          <button data-at="36"><span class="mono">00:36</span>读数变了，谁要拆分？<svg class="ico" aria-hidden="true"><use href="#play"/></svg></button>
         </div>
+        <div class="quick-links"><a class="text-link" href="#architecture">回放片中实验 ↗</a><a class="text-link" href="https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4">上集《谁来验证？》↓</a></div>
       </div>
       <figure>
-        <video id="movie" controls playsinline preload="metadata" poster="poster.jpg?v=3303751842dc" src="film.mp4?v=c603612d9cec" aria-label="谁来验证？">
+        <video id="movie" controls playsinline preload="metadata" poster="poster.jpg?v=f7b979050703" src="film.mp4?v=48dee45847f0" aria-label="谁能接手？">
           <track kind="subtitles" label="简体中文" srclang="zh" id="subtitles">
-          <a href="film.mp4?v=c603612d9cec">用系统播放器观看</a>
+          <a href="film.mp4?v=48dee45847f0">用系统播放器观看</a>
         </video>
         <p id="film-fail" role="alert" hidden>无法在此窗口播放。请确认同目录包含 film.mp4，或<a class="text-link" href="https://github.com/Cattmonkey/ChaosIntelligence/blob/main/showcase/film.mp4">从 GitHub 获取影片</a>。</p>
         <figcaption class="film-bottom row">
           <small>01:00 &nbsp; / &nbsp; 中文配音与字幕</small>
-          <div class="row"><a class="text-link" href="film.mp4?v=c603612d9cec" download>下载影片</a><a class="text-link" href="film.zh.vtt?v=e55883abb5f4" download>下载字幕</a></div>
+          <div class="row"><a class="text-link" href="film.mp4?v=48dee45847f0" download>下载影片</a><a class="text-link" href="film.zh.vtt?v=d9132ed79e6b" download>下载字幕</a></div>
         </figcaption>
       </figure>
     </div>
@@ -820,8 +951,8 @@ routeReport();
 
 // Browsers can block file: WebVTT siblings. A local copy keeps captions available offline.
 const movie = $('movie'), failure = $('film-fail');
-const vtt = "WEBVTT\n\n00:00:00.300 --> 00:00:03.640\n先别发布。先看它没有见过的数据。\n\n00:00:04.550 --> 00:00:05.770\n它叫 凯奥斯。\n\n00:00:05.890 --> 00:00:09.340\n一门把智能体当函数的编程语言。\n\n00:00:10.420 --> 00:00:12.782\n规划、创作、复核，\n\n00:00:12.850 --> 00:00:15.920\n各自分工，再组合成工作流程。\n\n00:00:16.320 --> 00:00:22.140\n我的建议也是一个值，可以传给函数，被检验，被新的证据推翻。\n\n00:00:22.600 --> 00:00:24.480\n不要只看拟合图。\n\n00:00:27.800 --> 00:00:31.990\n每个结果都要能追到参数、代码版本和原始数据。\n\n00:00:33.920 --> 00:00:37.655\n代码一运行，报告、图表、运行网络，\n\n00:00:37.760 --> 00:00:39.230\n直接出现在眼前。\n\n00:00:41.330 --> 00:00:45.225\n执行事件实时返回，关系网络展示连接，\n\n00:00:45.320 --> 00:00:47.910\n点开节点，检查这一步的结果。\n\n00:00:49.800 --> 00:00:53.160\n能力增加了，仍然用同一门语言组合。\n\n00:00:55.900 --> 00:00:59.080\n去 项目主页，试试你的第一个智能程序。\n";
-$('subtitles').src = location.protocol === 'file:' ? URL.createObjectURL(new Blob([vtt],{type:'text/vtt'})) : 'film.zh.vtt?v=e55883abb5f4';
+const vtt = "WEBVTT\n\n00:00:00.450 --> 00:00:04.650\n三个智能体的工作，一个能接下来吗？\n\n00:00:04.990 --> 00:00:06.210\n它叫 Chaos。\n\n00:00:06.310 --> 00:00:09.760\n一门把智能体当函数的编程语言。\n\n00:00:10.100 --> 00:00:14.350\n先给它几组读数，让它自己找出平方的规律。\n\n00:00:14.900 --> 00:00:18.750\n这套算法，换一组数据，也能接着用。\n\n00:00:19.500 --> 00:00:24.900\n现在，一个算平方，一个把负数归零，第三个负责相加。\n\n00:00:25.550 --> 00:00:29.900\n光有答案还不够。我们把实测结果送回去。\n\n00:00:30.450 --> 00:00:35.350\n结果接连正确，三个角色的活儿，一个就能接下来。\n\n00:00:36.100 --> 00:00:39.850\n可要是其中一组读数，突然都多了一呢？\n\n00:00:40.700 --> 00:00:45.700\n两次出错，这一组就拆回分工。另一组照常运行。\n\n00:00:46.350 --> 00:00:50.450\n分工变了，公式没变。误差也还在。\n\n00:00:51.150 --> 00:00:55.450\n我们可以看到，哪一步出错，哪一步重新分工。\n\n00:00:56.100 --> 00:00:59.300\n打开实验，看看每一次判断的依据。\n";
+$('subtitles').src = location.protocol === 'file:' ? URL.createObjectURL(new Blob([vtt],{type:'text/vtt'})) : 'film.zh.vtt?v=d9132ed79e6b';
 function movieError(){
   failure.hidden=false;
   all('.chapters button').forEach(b=>b.disabled=true);
@@ -986,113 +1117,159 @@ all('.copy').forEach((b,i)=>{
   }
 })();
 
-// A swept glass loop for the cover. The original numerical attractor also serves as the 2D fallback.
-function glassLoop(surface) {
-  const gl=surface.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:false});
-  if(!gl)return null;
-  const program=gl.createProgram();
-  function shader(type,src){
-    const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
-    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
-    gl.attachShader(program,s);gl.deleteShader(s);
+// Records from architecture_study. Each route is queried after applying this observation.
+(function replay(records){
+  const cursor=$('request'), trigger=$('repeat'), branches=all('[data-branch]'), stops=all('[data-frame]');
+  let branch='shift', interval, fresh=true;
+  function showLane(name, actors) {
+    const chain=$(name+'-line').querySelector('.chain');
+    const labels=actors.length===1?['合并执行']:['平方','负数归零','相加'];
+    const elements=[];
+    for(const [i,id] of actors.entries()){
+      if(i){
+        const op=document.createElement('i');
+        op.textContent=i===1?'∥':'→';
+        op.setAttribute('aria-label',i===1?'并行':'然后');
+        elements.push(op);
+      }
+      const span=document.createElement('span'), code=document.createElement('b');
+      code.textContent=id;
+      span.append(labels[i],code);elements.push(span);
+    }
+    chain.replaceChildren(...elements);
   }
-  shader(gl.VERTEX_SHADER,`#version 300 es
-  precision highp float;
-  uniform vec3 pose;
-  out vec3 normal,position;
-  out vec2 coords;
-  const float pi=3.14159265;
-  vec3 spine(float u){
-    return vec3(1.8*sin(u),0.87*sin(2.*u),0.91*cos(u)+.17*cos(3.*u));
+  function draw(n){
+    const {log,routes}=records[branch], record=log[n-1], now=routes[n];
+    cursor.value=n;
+    $('counter').textContent=String(n).padStart(2,'0')+' / '+log.length;
+    cursor.setAttribute('aria-valuetext',n?'第 '+n+' 次请求后':'初始分工');
+    branches.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.branch===branch)));
+    stops.forEach(btn=>btn.setAttribute('aria-current',+btn.dataset.frame===n?'step':'false'));
+    $('condition').textContent={clean:'每次预测后回传读数',shift:'第 8 次之后，只给任务 E 的读数加 1',frozen:'保留读数作对照，不回传给程序'}[branch];
+    for(const name of ['e','f'])showLane(name,now[name]);
+    $('target').textContent=n?'任务 '+record.sample.name.toUpperCase()+'   ·   ('+record.sample.x.join(', ')+')':'尚无请求';
+    $('verdict').textContent=!n?'':record.correct?'命中':'偏差  +'+(record.sample.y-record.prediction);
+    $('verdict').classList.toggle('miss',!!n&&!record.correct);
+    $('pred').textContent=n?record.prediction:'—';
+    $('truth').textContent=n?record.sample.y:'—';
+    $('hits').textContent=log.slice(0,n).filter(z=>z.correct).length+' / '+n;
+    const split=now.e.length>1, first=now.f.length>1, misses=log.slice(0,n).filter(z=>!z.correct).length;
+    let reason='两个角色并行计算，第三个把结果相加。';
+    if(n&&branch==='frozen')reason='即使预测正确，程序也没有收到验证结果。两项任务仍分别调用三个角色。';
+    else if(misses>0)reason=split?'任务 E 已出错 '+misses+' 次，恢复分工。公式未变，任务 F 仍由一个角色执行。':'任务 E 首次出现偏差。一次偏差还不足以拆分，两个任务仍各用一个角色。';
+    else if(!first)reason='两项任务都已通过多次验证。每项各由一个角色执行原有的三个步骤。';
+    else if(!split)reason='任务 E 已有三次直接验证，改由一个角色执行。任务 F 还在收集反馈。';
+    else if(n)reason='两个任务交替收到反馈。各自最近四次直接反馈中，至少三次正确才能合并。';
+    $('explain').textContent=reason;
   }
-  mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
-  vec3 sweep(float u,float v){
-    vec3 p=spine(u);
-    vec3 tangent=normalize(spine(u+.002)-spine(u-.002));
-    vec3 side=normalize(cross(tangent,vec3(0.,0.,1.)));
-    vec3 up=cross(side,tangent);
-    float k=pose.x;
-    float twist=1.5*u+.53*sin(3.*u+.33*k)+.22*k;
-    vec2 e=rot(twist)*vec2(.51*cos(v),.29*sin(v));
-    p+=(e.x*side+e.y*up)*(1.+.115*sin(u*4.+k*.52));
-    p.xz=rot(pose.y-.24+.15*sin(.32*k))*p.xz;
-    p.yz=rot(pose.z+.25+.11*sin(.43*k))*p.yz;
-    p.xy=rot(.32+.07*cos(.26*k))*p.xy;
-    return p;
+  function stop(){
+    clearInterval(interval);interval=null;
+    trigger.querySelector('span').textContent=+cursor.value===32?'重播':'回放';
+    trigger.querySelector('use').setAttribute('href','#play');
   }
-  void main(){
-    int id=gl_VertexID;
-    float u=float(id/85)*pi/190.,v=float(id%85)*pi/42.;
-    position=sweep(u,v);
-    vec3 s=sweep(u+.002,v)-sweep(u-.002,v),t=sweep(u,v+.002)-sweep(u,v-.002);
-    normal=normalize(cross(s,t));
-    coords=vec2(u,v);
-    gl_Position=vec4(position.xy*vec2(.354,.472),-position.z*.19,1.-.04*position.z);
-  }`);
-  shader(gl.FRAGMENT_SHADER,`#version 300 es
-  precision highp float;
-  in vec3 normal,position;
-  in vec2 coords;
-  uniform vec3 pose;
-  out vec4 color;
-  float sq(float x){return x*x;}
-  float strip(float f,float w){return exp(-sq(f/w));}
-  vec3 spectrum(float a){
-    vec3 sky=vec3(.015,.72,1.),lilac=vec3(.58,.32,1.),rose=vec3(1.,.35,.59);
-    vec3 c=mix(sky,lilac,smoothstep(-1.,.85,sin(a)));
-    return mix(c,rose,smoothstep(.46,1.,cos(a+2.37)));
-  }
-  void main(){
-    vec3 V=normalize(vec3(0.,0.,10.)-position),N=normalize(normal);
-    float f=abs(dot(N,V));
-    if(dot(N,V)<0.) N=-N;
-    float time=pose.x,u=coords.x,v=coords.y;
-    vec3 R=reflect(-V,N);
-    float r=R.y+.38*R.x-.2*R.z;
-    float x=R.x+.42*R.z+.25*R.y;
-    float h=position.x*.98+position.y*.77+.4*sin(.38*time);
-    vec3 tint=spectrum(h+.6*R.y);
-    vec3 edge=spectrum(h+.9+.6*R.x);
-    vec3 white=vec3(.94,.99,1.);
-    float wave=.36*cos(u*3.-time*.46)+1.5*u+v;
-    float sheen=pow(.5+.5*sin(2.*wave),4.);
-    float rim=pow(1.-f,2.5);
-    vec3 c=vec3(.028,.068,.18)+tint*(.10+.19*sheen+.42*rim);
-    c+=tint*(.44*strip(r-.6,.34)+.19*strip(x+.69,.53));
-    c+=edge*(.44*strip(r+.85,.23)+.64*strip(x-.22,.068)+.5*strip(r+.75,.03));
-    c+=mix(edge,white,.58)*(.7*strip(r-.76,.046)+.8*strip(x+.92,.055)+.42*strip(r+.42,.028));
-    c+=white*(strip(r-.77,.012)+.55*strip(x-.25,.022)+.8*strip(f-.19,.048));
-    c+=mix(edge,white,.56)*rim*.96;
-    // Fine filaments beneath the surface.
-    float l=44.*v+2.*sin(6.*u+.5*time)+10.*sin(2.*u-.38*time);
-    float freq=1.-smoothstep(.65,2.8,fwidth(l));
-    c+=tint*pow(.5+.5*cos(l),9.)*freq*(.13+.3*sheen);
-    float spec=strip(u-1.55,.15)+strip(u-4.55,.1)+strip(u-3.36,.18);
-    c+=vec3(1.,.74,.45)*spec*strip(x+.6,.29);
-    float glint=pow(.5+.5*cos(8.*u-2.*time+.61*sin(v*2.)),15.);
-    c+=glint*(.18*tint+.52*strip(r-.66,.18)*white);
-    c+=vec3(1.,.4,.19)*(.38*strip(r+.36,.23)+.7*strip(x+.12,.062))*smoothstep(-.3,1.,cos(h*2.2));
-    c=1.26*c/(.94+c*.56);
-    color=vec4(c,min(.99,.43+.36*rim+.49*max(c.r,max(c.g,c.b))));
-  }`);
-  gl.linkProgram(program);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  gl.useProgram(program);
-  const pose=gl.getUniformLocation(program,'pose'), faces=[];
-  for(let i=0;i<380;i++)for(let j=0;j<84;j++){
-    const a=i*85+j;
-    faces.push(a,a+1,a+85,a+1,a+86,a+85);
-  }
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(faces),gl.STATIC_DRAW);
-  gl.enable(gl.DEPTH_TEST);
-  gl.clearColor(0,0,0,0);
-  return (time,yaw,pitch)=>{
-    gl.viewport(0,0,surface.width,surface.height);
-    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.uniform3f(pose,time,yaw,pitch);
-    gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_SHORT,0);
+  function seek(n){fresh=false;draw(n);stop()}
+  cursor.oninput=()=>seek(+cursor.value);
+  for(const btn of stops)btn.onclick=()=>seek(+btn.dataset.frame);
+  for(const btn of branches)btn.onclick=()=>{branch=btn.dataset.branch;seek(+cursor.value)};
+  trigger.onclick=()=>{
+    if(interval)return stop();
+    if(+cursor.value>=32||fresh)draw(0);fresh=false;
+    trigger.querySelector('span').textContent='暂停';
+    trigger.querySelector('use').setAttribute('href','#pause');
+    interval=setInterval(()=>{draw(+cursor.value+1);if(+cursor.value>=32)stop()},850);
   };
+  $('trace-export').onclick=()=>{
+    const url=URL.createObjectURL(new Blob([JSON.stringify(records[branch],null,2)],{type:'application/json'}));
+    const anchor=document.createElement('a');
+    anchor.href=url;anchor.download='chaos-'+branch+'.json';anchor.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+  draw(+cursor.value);
+})({"clean":{"log":[{"sample":{"name":"e","x":[-4.0,10.0],"y":26.0},"offset":0,"prediction":26.0,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[-3.75,10.25],"y":105.0625},"offset":0,"prediction":105.0625,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-3.5,-10.5],"y":12.25},"offset":0,"prediction":12.25,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[-3.25,-10.75],"y":115.5625},"offset":0,"prediction":115.5625,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-3.0,11.0],"y":20.0},"offset":0,"prediction":20.0,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[-2.75,10.0],"y":100.0},"offset":0,"prediction":100.0,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-2.5,-10.25],"y":6.25},"offset":0,"prediction":6.25,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[-2.25,-10.5],"y":110.25},"offset":0,"prediction":110.25,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-2.0,10.75],"y":14.75},"offset":0,"prediction":14.75,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[-1.75,11.0],"y":121.0},"offset":0,"prediction":121.0,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-1.5,-10.0],"y":2.25},"offset":0,"prediction":2.25,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[-1.25,-10.25],"y":105.0625},"offset":0,"prediction":105.0625,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-1.0,10.5],"y":11.5},"offset":0,"prediction":11.5,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[-0.75,10.75],"y":115.5625},"offset":0,"prediction":115.5625,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-0.5,-11.0],"y":0.25},"offset":0,"prediction":0.25,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[-0.25,-10.0],"y":100.0},"offset":0,"prediction":100.0,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[0.0,10.25],"y":10.25},"offset":0,"prediction":10.25,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[0.25,10.5],"y":110.5},"offset":0,"prediction":110.5,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[0.5,-10.75],"y":0.25},"offset":0,"prediction":0.25,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[0.75,-11.0],"y":121.75},"offset":0,"prediction":121.75,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[1.0,10.0],"y":11.0},"offset":0,"prediction":11.0,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[1.25,10.25],"y":106.3125},"offset":0,"prediction":106.3125,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[1.5,-10.5],"y":2.25},"offset":0,"prediction":2.25,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[1.75,-10.75],"y":117.3125},"offset":0,"prediction":117.3125,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[2.0,11.0],"y":15.0},"offset":0,"prediction":15.0,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[2.25,10.0],"y":102.25},"offset":0,"prediction":102.25,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[2.5,-10.25],"y":6.25},"offset":0,"prediction":6.25,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[2.75,-10.5],"y":113.0},"offset":0,"prediction":113.0,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[3.0,10.75],"y":19.75},"offset":0,"prediction":19.75,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[3.25,11.0],"y":124.25},"offset":0,"prediction":124.25,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[3.5,-10.0],"y":12.25},"offset":0,"prediction":12.25,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[3.75,-10.25],"y":108.8125},"offset":0,"prediction":108.8125,"correct":true,"credited":["b","c","f"]}],"routes":[{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["team5"],"f":["op1","op3","op5"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]}]},"shift":{"log":[{"sample":{"name":"e","x":[-4.0,10.0],"y":26.0},"offset":0,"prediction":26.0,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[-3.75,10.25],"y":105.0625},"offset":0,"prediction":105.0625,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-3.5,-10.5],"y":12.25},"offset":0,"prediction":12.25,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[-3.25,-10.75],"y":115.5625},"offset":0,"prediction":115.5625,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-3.0,11.0],"y":20.0},"offset":0,"prediction":20.0,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[-2.75,10.0],"y":100.0},"offset":0,"prediction":100.0,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-2.5,-10.25],"y":6.25},"offset":0,"prediction":6.25,"correct":true,"credited":["a","d","e"]},{"sample":{"name":"f","x":[-2.25,-10.5],"y":110.25},"offset":0,"prediction":110.25,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-2.0,10.75],"y":15.75},"offset":1,"prediction":14.75,"correct":false,"credited":[]},{"sample":{"name":"f","x":[-1.75,11.0],"y":121.0},"offset":0,"prediction":121.0,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-1.5,-10.0],"y":3.25},"offset":1,"prediction":2.25,"correct":false,"credited":[]},{"sample":{"name":"f","x":[-1.25,-10.25],"y":105.0625},"offset":0,"prediction":105.0625,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-1.0,10.5],"y":12.5},"offset":1,"prediction":11.5,"correct":false,"credited":[]},{"sample":{"name":"f","x":[-0.75,10.75],"y":115.5625},"offset":0,"prediction":115.5625,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[-0.5,-11.0],"y":1.25},"offset":1,"prediction":0.25,"correct":false,"credited":[]},{"sample":{"name":"f","x":[-0.25,-10.0],"y":100.0},"offset":0,"prediction":100.0,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[0.0,10.25],"y":11.25},"offset":1,"prediction":10.25,"correct":false,"credited":[]},{"sample":{"name":"f","x":[0.25,10.5],"y":110.5},"offset":0,"prediction":110.5,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[0.5,-10.75],"y":1.25},"offset":1,"prediction":0.25,"correct":false,"credited":[]},{"sample":{"name":"f","x":[0.75,-11.0],"y":121.75},"offset":0,"prediction":121.75,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[1.0,10.0],"y":12.0},"offset":1,"prediction":11.0,"correct":false,"credited":[]},{"sample":{"name":"f","x":[1.25,10.25],"y":106.3125},"offset":0,"prediction":106.3125,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[1.5,-10.5],"y":3.25},"offset":1,"prediction":2.25,"correct":false,"credited":[]},{"sample":{"name":"f","x":[1.75,-10.75],"y":117.3125},"offset":0,"prediction":117.3125,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[2.0,11.0],"y":16.0},"offset":1,"prediction":15.0,"correct":false,"credited":[]},{"sample":{"name":"f","x":[2.25,10.0],"y":102.25},"offset":0,"prediction":102.25,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[2.5,-10.25],"y":7.25},"offset":1,"prediction":6.25,"correct":false,"credited":[]},{"sample":{"name":"f","x":[2.75,-10.5],"y":113.0},"offset":0,"prediction":113.0,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[3.0,10.75],"y":20.75},"offset":1,"prediction":19.75,"correct":false,"credited":[]},{"sample":{"name":"f","x":[3.25,11.0],"y":124.25},"offset":0,"prediction":124.25,"correct":true,"credited":["b","c","f"]},{"sample":{"name":"e","x":[3.5,-10.0],"y":13.25},"offset":1,"prediction":12.25,"correct":false,"credited":[]},{"sample":{"name":"f","x":[3.75,-10.25],"y":108.8125},"offset":0,"prediction":108.8125,"correct":true,"credited":["b","c","f"]}],"routes":[{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["team5"],"f":["op1","op3","op5"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["team5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]},{"e":["op1","op3","op5"],"f":["team6"]}]},"frozen":{"log":[{"sample":{"name":"e","x":[-4.0,10.0],"y":26.0},"offset":0,"prediction":26.0,"correct":true,"credited":[]},{"sample":{"name":"f","x":[-3.75,10.25],"y":105.0625},"offset":0,"prediction":105.0625,"correct":true,"credited":[]},{"sample":{"name":"e","x":[-3.5,-10.5],"y":12.25},"offset":0,"prediction":12.25,"correct":true,"credited":[]},{"sample":{"name":"f","x":[-3.25,-10.75],"y":115.5625},"offset":0,"prediction":115.5625,"correct":true,"credited":[]},{"sample":{"name":"e","x":[-3.0,11.0],"y":20.0},"offset":0,"prediction":20.0,"correct":true,"credited":[]},{"sample":{"name":"f","x":[-2.75,10.0],"y":100.0},"offset":0,"prediction":100.0,"correct":true,"credited":[]},{"sample":{"name":"e","x":[-2.5,-10.25],"y":6.25},"offset":0,"prediction":6.25,"correct":true,"credited":[]},{"sample":{"name":"f","x":[-2.25,-10.5],"y":110.25},"offset":0,"prediction":110.25,"correct":true,"credited":[]},{"sample":{"name":"e","x":[-2.0,10.75],"y":14.75},"offset":0,"prediction":14.75,"correct":true,"credited":[]},{"sample":{"name":"f","x":[-1.75,11.0],"y":121.0},"offset":0,"prediction":121.0,"correct":true,"credited":[]},{"sample":{"name":"e","x":[-1.5,-10.0],"y":2.25},"offset":0,"prediction":2.25,"correct":true,"credited":[]},{"sample":{"name":"f","x":[-1.25,-10.25],"y":105.0625},"offset":0,"prediction":105.0625,"correct":true,"credited":[]},{"sample":{"name":"e","x":[-1.0,10.5],"y":11.5},"offset":0,"prediction":11.5,"correct":true,"credited":[]},{"sample":{"name":"f","x":[-0.75,10.75],"y":115.5625},"offset":0,"prediction":115.5625,"correct":true,"credited":[]},{"sample":{"name":"e","x":[-0.5,-11.0],"y":0.25},"offset":0,"prediction":0.25,"correct":true,"credited":[]},{"sample":{"name":"f","x":[-0.25,-10.0],"y":100.0},"offset":0,"prediction":100.0,"correct":true,"credited":[]},{"sample":{"name":"e","x":[0.0,10.25],"y":10.25},"offset":0,"prediction":10.25,"correct":true,"credited":[]},{"sample":{"name":"f","x":[0.25,10.5],"y":110.5},"offset":0,"prediction":110.5,"correct":true,"credited":[]},{"sample":{"name":"e","x":[0.5,-10.75],"y":0.25},"offset":0,"prediction":0.25,"correct":true,"credited":[]},{"sample":{"name":"f","x":[0.75,-11.0],"y":121.75},"offset":0,"prediction":121.75,"correct":true,"credited":[]},{"sample":{"name":"e","x":[1.0,10.0],"y":11.0},"offset":0,"prediction":11.0,"correct":true,"credited":[]},{"sample":{"name":"f","x":[1.25,10.25],"y":106.3125},"offset":0,"prediction":106.3125,"correct":true,"credited":[]},{"sample":{"name":"e","x":[1.5,-10.5],"y":2.25},"offset":0,"prediction":2.25,"correct":true,"credited":[]},{"sample":{"name":"f","x":[1.75,-10.75],"y":117.3125},"offset":0,"prediction":117.3125,"correct":true,"credited":[]},{"sample":{"name":"e","x":[2.0,11.0],"y":15.0},"offset":0,"prediction":15.0,"correct":true,"credited":[]},{"sample":{"name":"f","x":[2.25,10.0],"y":102.25},"offset":0,"prediction":102.25,"correct":true,"credited":[]},{"sample":{"name":"e","x":[2.5,-10.25],"y":6.25},"offset":0,"prediction":6.25,"correct":true,"credited":[]},{"sample":{"name":"f","x":[2.75,-10.5],"y":113.0},"offset":0,"prediction":113.0,"correct":true,"credited":[]},{"sample":{"name":"e","x":[3.0,10.75],"y":19.75},"offset":0,"prediction":19.75,"correct":true,"credited":[]},{"sample":{"name":"f","x":[3.25,11.0],"y":124.25},"offset":0,"prediction":124.25,"correct":true,"credited":[]},{"sample":{"name":"e","x":[3.5,-10.0],"y":12.25},"offset":0,"prediction":12.25,"correct":true,"credited":[]},{"sample":{"name":"f","x":[3.75,-10.25],"y":108.8125},"offset":0,"prediction":108.8125,"correct":true,"credited":[]}],"routes":[{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]},{"e":["op1","op3","op5"],"f":["op1","op3","op5"]}]}});
+
+// Procedural light sculpture. Three independent closed strands become a common braid.
+function optics(canvas) {
+  const c = canvas.getContext('2d'), tau=Math.PI*2, {sin,cos,pow}=Math;
+  const silk=['#36deff','#9993ff','#ff9876'],ice=['#bcfbff','#ebdfff','#ffdfbf'];
+  function spot(x,y,r,color,fade=1) {
+    let g=c.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,color);g.addColorStop(.34,color+'57');g.addColorStop(1,color+'00');
+    c.save();c.globalAlpha*=fade;c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);c.restore()
+  }
+  function line(x,y,x2,y2,color,w=1) {
+    c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.strokeStyle=color;c.lineWidth=w;c.stroke()
+  }
+  function ball(x,y,r,j,s,t) {
+    c.save();c.translate(x,y);
+    const col=silk[j],hot=ice[j];
+    spot(0,0,r*2.5,col,.36);
+    let g=c.createRadialGradient(-r*.24,-r*.4,r*.04,0,0,r);
+    [hot+'d8',col+'70','#0f1a41cb','#081329ed',col+'92',hot].forEach((v,i)=>g.addColorStop([0,.15,.44,.63,.91,1][i],v));
+    c.beginPath();c.arc(0,0,r,0,tau);c.fillStyle=g;c.fill();
+    c.strokeStyle=hot;c.lineWidth=1.4;c.stroke();
+    c.globalCompositeOperation='lighter';
+    for(let k=0;k<10;k++) {
+      c.beginPath();c.ellipse(0,0,r*(.78+k*.018),r*(.58+.04*k),t*.15-k*.09,1.3+k*.75,2+k*.82);c.strokeStyle=hot+'90';c.lineWidth=k%2?.7:1.8;c.stroke();
+    }
+    spot(-r*.43,-r*.87,r*.32,hot,.87);spot(r*.36,r*.86,r*.55,col,.7);
+    c.fillStyle='#ffffff';c.font='bold '+r*.9+'px "Helvetica Neue",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(s,0,r*.04);
+    c.restore()
+  }
+  function draw(t,yaw=0,pitch=0,union=0,mag=1) {
+    const w=canvas.width,h=canvas.height,r=Math.min(w/840,h/630)*mag;
+    c.clearRect(0,0,w,h);c.save();c.translate(w*.5,h*.5);c.scale(r,r);
+    c.globalCompositeOperation='lighter';
+    let roll=.12*sin(t*.42)+pitch*.31, ang=.25*sin(t*.37)+yaw;
+    const co=cos(ang),si=sin(ang),sp=sin(roll),cp=cos(roll);
+    function point(u,d,j){
+      const a=u*2-.32*t+j*tau/3;
+      const v=a+d*.73;
+      const bend=(1-union*.68)*(100+12*sin(t*.56+d));
+      const R=206+bend*cos(v)+d*9;
+      let x=R*cos(u),y=.69*R*sin(u),z=118*sin(v)+d*23;
+      let X=x*co-.5*y*si,Y=y*co+.4*x*si;
+      let b=Y*cp+z*sp,depth=z*cp-Y*sp;
+      let m=1+depth/1010;
+      return [X*m*1.045,(b-.29*X)*m*.86,depth]
+    }
+    spot(-122,80,311,'#1274ff',.24);spot(130,-45,298,'#a44aff',.19);
+    for(let i=0;i<165;i++) {
+      const x=384*sin(i*45.781+.014*t),y=252*cos(i*33.689+t*.02);
+      c.fillStyle=i%5?'#c6eaff55':'#d0f3ffad';c.fillRect(x,y,i%3?1:2,i%3?1:2)
+    }
+    const rings=[];
+    for(let j=0;j<3;j++){
+      let v=t*.052+j*tau/3+.2;
+      let node=point(v,0,j);
+      rings.push(node);
+      for(let k=-22;k<=22;k++){
+        let d=k/22;
+        c.beginPath();
+        const step=tau/154;
+        for(let i=0;i<=154;i++){
+          const [x,y]=point(i*step,d,j);if(!i)c.moveTo(x,y);else c.lineTo(x,y)
+        }
+        c.globalAlpha=k%11===0?.69:(.12+.26*pow(cos(k*.22),6));
+        c.lineWidth=k%11===0?1.5:.85;c.strokeStyle=k%11===0?ice[j]:silk[j];c.stroke();
+      }
+      c.globalAlpha=1;
+      for(let i=0;i<126;i++) {
+        const u=(i/126+t*(.024+.001*(i%5)))*tau;
+        const [x,y,z]=point(u,i%2?-1.12:1.1,j);
+        if(i%13===0){spot(x,y,14,silk[j],.86);spot(x,y,4,ice[j]);}
+        c.fillStyle=ice[j];c.globalAlpha=.66+.002*z;c.beginPath();c.arc(x,y,.95+z/260,0,tau);c.fill();
+      }
+    }
+    c.globalAlpha=1;c.globalCompositeOperation='source-over';
+    for(let j=0;j<3;j++) {
+      let [x,y,z]=rings[j]; let f=1-union;
+      if(f>.05)ball(x*f,y*f,(39+z*.04)*f,j,['x²','y₊','Σ'][j],t)
+    }
+    if(union>.02)ball(0,0,65*union,0,'ƒ',t);
+    c.restore()
+  }
+  return draw;
 }
 
 // Draw the same Lorenz system as examples/research-lab/first-step.chaos in this browser.
@@ -1100,7 +1277,7 @@ function glassLoop(surface) {
   const node=$('attractor'), ctx=node.getContext('2d');
   const prism=$('prism'),stage=node.parentElement;
   let glass=null;
-  try{glass=glassLoop(prism)}catch{ /* The 2D plot remains interactive without WebGL. */ }
+  try{glass=optics(prism)}catch{ /* The 2D plot remains interactive without WebGL. */ }
   let useGlass=!!glass;
   const TAU=2*Math.PI, glow='#93ffe1', gold='#ffbd78';
   const m=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -1223,7 +1400,7 @@ function glassLoop(surface) {
     node.hidden=useGlass;prism.hidden=!useGlass;
     $('orbit-source').hidden=useGlass;
     $('shape').hidden=!glass;
-    $('shape').querySelector('span').textContent=useGlass?'切换洛伦兹轨迹':'切换玻璃环';
+    $('shape').querySelector('span').textContent=useGlass?'切换洛伦兹轨迹':'切换协作光环';
     offset=pitch=clock=0;
     resize();
   }

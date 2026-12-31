@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip"><strong>Download project ZIP</strong></a> ·
-  <a href="#film">Who verifies the result?</a> · <a href="https://chaosl.starsatai.com/">Interactive demo</a> ·
+  <a href="#film">Can one agent take over?</a> · <a href="https://chaosl.starsatai.com/">Interactive demo</a> ·
   <a href="#start-in-your-own-directory">Quick start</a> ·
   <a href="docs/MODEL_EXAMPLES.md">Agent examples</a> ·
   <a href="docs/README.md">Documentation</a> ·
@@ -15,11 +15,17 @@
 
 <a id="film"></a>
 
-## AI proposed an answer. How do you check it?
+## Can one agent take over the work of three?
 
-[![Watch the one-minute film, from agent collaboration to live results](showcase/preview.gif)](https://chaosl.starsatai.com/#film)
+[![Watch three roles combine, then separate when the readings change](showcase/preview.gif)](https://chaosl.starsatai.com/#film)
 
-[Watch the film](https://chaosl.starsatai.com/#film) · [Download MP4](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · [Chinese captions](showcase/film.zh.vtt) · [Inspect the run](https://chaosl.starsatai.com/#experiment)
+[Watch the 60-second film](https://chaosl.starsatai.com/#film) · [Download MP4](https://chaosl.starsatai.com/film.mp4) · [Chinese captions](showcase/film.zh.vtt) · [Replay the experiment](https://chaosl.starsatai.com/#architecture)
+
+At request 11, a second miss sends task E back to three roles. Task F still runs as one. Switch to the prediction-only control and neither task consolidates, even with 32 correct predictions. Feedback changes how the work is assigned. The underlying formula and its error remain. [Reproduce the synthetic experiment on main](docs/ARCHITECTURE.md).
+
+### Who checks an agent’s answer?
+
+[Watch the previous film](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · [Inspect the test results](https://chaosl.starsatai.com/#experiment)
 
 In the [local experiment](examples/learning-core/main.chaos), the first candidate returns `42` for input `14`. It fails all three held-out cases. The next candidate restores the learned intercept and returns `43`. Inspect the passing code without changing the original.
 
