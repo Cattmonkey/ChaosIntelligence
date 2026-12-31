@@ -1,0 +1,151 @@
+// A static projection of decisions, compiled predictions and later feedback.
+let title = "用户只要风险值，前两项能力还值得保留吗？";
+let names = {energy:"能量",load:"负荷",risk:"风险",auxiliary:"辅助量",total:"合计"};
+let labels = {free:"自主选择",reset:"逐轮清空",other:"其他两项",skip:"跳过负荷"};
+let cases = ["free","reset","other","skip"];
+let sample = input.cases.free;
+let logs = input.shift;
+let clean = input.clean;
+let stats = logs[-1].stats;
+let count = length(logs);
+let graph = input.nodes;
+let axes = ["X","Y"];
+fn text(s) { ui_node("Text",[s]) }
+fn row(items) { ui_node("Stack",[items,"row","medium"]) }
+fn metric(label,value,detail) { ui_node("Metric",[label,str(value),detail]) }
+fn table(cols,rows) { ui_node("Table",[cols,rows]) }
+fn card(label,items) { ui_node("Card",[label,items]) }
+fn more(label,items) { ui_node("Disclosure",[label,items]) }
+fn ratio(hits,total) { str(hits)+" / "+str(total) }
+fn ready(ok) { if ok { "通过" } else { "未通过" } }
+fn ref(key) { if type_of(key) == "Int" { axes[key] } else { names[key] } }
+fn feature(s) {
+  if length(s) == 1 { ref(s[0]) }
+  else if length(s) == 2 { ref(s[0])+"²" }
+  else { "("+ref(s[0])+(if s[2] == 1 { " + " } else { " − " })+ref(s[1])+")" }
+}
+fn expression(node) {
+  fn term(i) {
+    let w = node.weights[i];
+    let x = feature(node.sources[i]);
+    let f = if node.activation == "square" { x+"²" }
+            else if node.activation == "relu" { "ReLU("+x+")" } else { x };
+    (if abs(w-1) <= 0 { "" } else { str(w)+" × " })+f
+  }
+  join(" + ",map(term,range(length(node.weights))))
+}
+let nodes = [{id:x,label:x,group:"0",status:"open"} for x in axes]+
+  [{id:names[graph[i].name],label:names[graph[i].name],group:str(i+1),status:"completed"}
+    for i in range(length(graph))];
+fn links(n) {
+  let target = names[n.name];
+  let ids = flatten([take(if length(src) == 3 { 2 } else { 1 },src) for src in n.sources]);
+  [{id:target+str(i),source:ref(ids[i]),target:target} for i in range(length(ids))]
+}
+let network = ui_node("NetworkGraph",["已接入函数的依赖图",nodes,flatten(map(links,graph)),"layered","auto"]);
+let lessons = [
+  row([network,card("三列读数，先学哪一列？",[
+    text("每轮都有相同的能量、负荷、风险三列读数。程序自己选择目标，每次只送验一个函数。下表展示它真正采用的运算。"),
+    table(["轮次","自主目标","学到的表达式","尝试数"],map(fn(i) {
+      let n = graph[i];
+      [i+1,names[n.name],expression(n),sample[i].tried]
+    },range(length(graph)))),
+    text("负荷可以直接引用能量。风险又引用负荷，三项能力组成一条计算路径。")
+  ])]),
+  more("为什么先学能量？",[
+    text("把整列读数与零函数和每个旧函数分别比较。各点绝对误差之和越低，说明离现有计算能力越近。下表每格取最小值，横线代表已学会。"),
+    table(["轮次","能量差距","负荷差距","风险差距","所选目标"],map(fn(i) {
+      let r = sample[i];
+      [i+1,get(r.gaps,"energy"),get(r.gaps,"load"),get(r.gaps,"risk"),names[r.name]]
+    },range(length(sample))))
+  ]),
+  more("查看输入和三列读数",[
+    table(["X","Y","能量","负荷","风险"],map(fn(r) {
+      [r.x[0],r.x[1],r.signals.energy,r.signals.load,r.signals.risk]
+    },input.rows)),
+    text("每个候选在训练后另取两个未见输入验收。验收通过才接入。")
+  ]),
+  more("新能力接入后，旧函数还算得对吗？",[
+    table(["复测输入","能量","负荷","风险"],map(fn(i) {
+      [json_stringify(input.points[i])]+[input.retained[n.name].observed[i] for n in graph]
+    },range(length(input.points)))),
+    table(["接入顺序","与模拟值逐点比对"],[[names[n.name],ready(input.retained[n.name].passed)] for n in graph])
+  ])
+];
+let reasons = {training:"未拟合",holdout:"拒收",accepted:"接入",budget:"预算用完"};
+fn cost(k) { sum([t.tried for t in input.cases[k]]) }
+fn shortcut(n) {
+  if n == null { "省掉负荷后，程序未能通过风险任务。" }
+  else { "省掉负荷后，程序在搜索中直接构造了 "+expression(n)+"。它在风险函数内部先合成一个加法步骤，再做平方。这个中间步骤随风险函数一起验收。" }
+}
+let comparison = [
+  text("四组都要预测同一列风险读数。训练点、风险验收点和复测点相同。除自主组外，每轮目标都由实验指定。四组每轮最多试 "+str(input.limit)+" 个候选。"),
+  table(["条件","按顺序尝试的目标","风险候选数","风险结果","风险复测"],map(fn(k) {
+    let trials = input.cases[k];
+    let final = trials[-1];
+    [labels[k],join(" → ",[names[r.name] for r in trials]),final.tried,get(reasons,final.reason,final.reason),if final.reason == "accepted" { ready(final.passed) } else { null }]
+  },cases)),
+  row([ui_node("BarChart",["各组全程尝试的候选数",[labels[k] for k in cases],map(cost,cases)]),
+       card("已有能力的内容也很重要",[
+         text("逐轮清空组每次从头开始。其他两项组先学 Y² 和 X + Y，检验仅有同样数量的旧函数是否足够。"),
+         text(shortcut(input.alternate))
+       ])]),
+  text("候选数计入失败尝试。跳过负荷组只有两轮，其余组有三轮。总数不等于计算时间。横线表示没有可复测的函数。")
+];
+let feedback = [
+  text("从同一份已验收的函数库开始，只调用风险函数。两组收到相同的新输入。偏移组第 5、6 次的期望值各增加 1。程序先计算输出，再用反馈记分。"),
+  table(["需求序号","输入","预测","反馈目标","得分的函数","风险累计分"],map(fn(i) {
+    let r = logs[i];
+    [i+1,json_stringify(r.sample.x),r.prediction,r.sample.y,
+     if r.correct { join(" · ",[names[n] for n in r.credited]) } else { "未命中" },r.stats.risk.score]
+  },range(count))),
+  card("查询次数和间接贡献分开核算",[
+    table(["能力","调用前得分","单独查询","直接命中","间接命中","累计分"],map(fn(n) {
+      let v = stats[n.name];
+      [names[n.name],input.before[n.name].score,v.uses,v.hits,v.transfers,v.score]
+    },graph)),
+    text("直接命中得 1 分，未命中扣 1 分。下游成功给每项依赖各记 1 分，失败不给上游扣分。它记录共同参与，不能单独证明某个函数不可替代。")
+  ])
+];
+let offer = input.promotion;
+let plain = offer.baseline;
+let changed = offer.updated;
+let proposals = [
+  text("另开一个实验。程序先学会能量 X²、辅助量 Y²、合计 X + Y。再给它四组输入，不提供任何目标读数。它会主动提出哪种新函数？"),
+  row([card("保留初始经验",[
+         metric("提案 A",expression(plain.goal),ready(plain.accepted)+"独立验收"),
+         text("三项能力都没有使用记录。程序先试最早学到的两项，提出在探测点上表现不同的新函数。")
+       ]),
+       card("增加一次合计命中",[
+         metric("提案 B",expression(changed.goal),ready(changed.accepted)+"独立验收"),
+         text("从同一份函数库出发。合计在 "+json_stringify(offer.sample.x)+" 上答对了 "+str(offer.sample.y)+"，它的得分上升，优先参与新组合。")
+       ])]),
+  card("把两项提案交给同一个外部标准",[
+    text("实验预先固定检验目标为 (X² + X + Y)²。这条公式只由验收方掌握。两组各送验一次，误差必须全部为零。"),
+    table(["验收输入","目标","A 绝对误差","B 绝对误差"],map(fn(i) {
+      let t = offer.tests[i];
+      [json_stringify(t.x),t.y,plain.errors[i],changed.errors[i]]
+    },range(length(offer.tests)))),
+    text("探测时没有重复旧能力，只能说明值得一试。一次使用记录改变了搜索顺序，不能保证下一项提案也有用。")
+  ]),
+  more("核对无标签探测点和接入后的独立复测",[
+    text("探测输入 "+json_stringify(offer.probes)+"。接入提案 B 后，再换四个输入，调用已编译的新函数。"),
+    table(["复测输入","目标","新函数输出"],map(fn(i) {
+      [json_stringify(offer.points[i]),offer.expected[i],changed.observed[i]]
+    },range(length(offer.points))))
+  ])
+];
+ui_artifact("report",title,ui_node("Stack",[[
+  ui_node("Heading",[title,1]),
+  text("智能体从能量、负荷、风险三列模拟读数中自主选课。学完后只查询风险，追踪哪些函数参与了正确预测。"),
+  row([metric("能量 · 单独查询",stats.energy.uses,"只统计后续需求"),
+       metric("能量 · 间接命中",stats.energy.transfers,"偏移组中参与正确预测"),
+       metric("风险 · 偏移组命中",ratio(stats.risk.hits,count),"无偏移组 "+ratio(clean[-1].stats.risk.hits,count))]),
+  ui_node("Tabs",[[
+    ui_node("Tab",["自主选课",lessons]),
+    ui_node("Tab",["四组对照",comparison]),
+    ui_node("Tab",["后续价值",feedback]),
+    ui_node("Tab",["自主提案",proposals])
+  ]]),
+  text("这是确定性的数值实验。能量、负荷和风险只是模拟通道的名称。结果只适用于本组输入、算子和搜索预算。")
+]]))
