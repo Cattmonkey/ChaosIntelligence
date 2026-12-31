@@ -67,6 +67,7 @@ chaos --help
 - `structure` 复用旧函数，搜索一个能通过独立验收的新网络。加 `--input-json '"reject"'` 查看否决结果。沿用上一例的数据库传入 7 和 8 可接着学习。详见[结构搜索与迁移](STRUCTURE.md)。
 - `invent` 从空库开始测量，构造网络并验收。使用 `--input-json '"short"'` 限制联合探测次数，或用 `--input-json '"reject"'` 验证拒收路径。详见[自主探测](INVENTION.md)。
 - `growth` 自选学习目标，组合已学函数，在独立样本上验收。加 `--input-json '"decline"'` 查看没有验收数据时的行为。[跨进程实验](GROWTH.md)演示如何记录后续用途。
+- `architecture` 展示旧算子如何换一组输入，`--input-json '"reject"'` 展示独立验收否决。[连续实验](ARCHITECTURE.md)通过多次调用观察角色形成、合并和拆分。
 
 默认 `run` 打印最终结果 JSON。若程序直接返回一个页面、报告或演示，可加 `--html`，例如 `./chaos run my-page.chaos --html my-page.html`。成功后终端输出包含 `path`、`kind` 和 `hash` 的 JSON。导出的文件可离线交互，实时状态需在 IDE 中查看。
 

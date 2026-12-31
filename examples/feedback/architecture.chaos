@@ -1,0 +1,52 @@
+// Learn one operator, transfer it, then bring two specializations together.
+// The instrument is isolated from search. Only train and exam rows go in.
+import "std/architecture" as A;
+import "std/memory" as M;
+
+let key = "lab.architecture.v1";
+let names = ["a","b","c","d","e"];
+let points = [[0,0],[1,0],[0,1],[-2,2],[2,1],[-1,-2]];
+fn instrument(name,x) {
+  let a = x[0]*x[0];
+  let b = x[1]*x[1];
+  let c = max([0,x[0]]);
+  let d = max([0,x[1]]);
+  {a:a,b:b,c:c,d:d,e:a+d}[name]
+}
+fn lesson(name) {
+  {name:name,train:[{x:x,y:instrument(name,x)} for x in points]}
+}
+fn examine(name) {
+  let other = if input == "reject" { 1 } else { 0 };
+  [{x:[3,-2],y:instrument(name,[3,-2])},
+   {x:[-2,3],y:instrument(name,[-2,3])+other}]
+}
+fn meter(q) {
+  let drift = if q.x[0] == 8 || q.x[0] == 9 { 1 } else { 0 };
+  instrument(q.name,q.x)+drift
+}
+
+if input == "status" {
+  let cell = M.read(key);
+  if !cell.exists { {revision:cell.revision,ready:false} }
+  else {
+    let g = A.describe(cell.value);
+    {revision:cell.revision,roles:g.specialists,links:g.links,next:g.plan.mode}
+  }
+} else if type_of(input) == "Int" && input >= 0 && input < 12 {
+  let event = if input < 5 { {task:lesson(names[input])} }
+              else { {cooperate:{name:"e",born:5,x:[input-1,4]}} };
+  let initial = if input == 0 { A.create(2) } else { null };
+  let r = await A.revise(key,input,event,examine,initial=initial,measure=meter);
+  remove(r,"state")
+} else if input == null || input == "reject" {
+  let first = await A.step(A.create(2),lesson("a"),examine);
+  if !first.accepted { {reason:first.reason,errors:first.errors,operator:first.operator} }
+  else {
+    let second = await A.step(first.state,lesson("b"),examine);
+    let f = A.operator(second.state,second.operator);
+    {tasks:[first.name,second.name],operators:[first.operator,second.operator],
+     strategy:[first.plan.mode,second.plan.mode],operation:second.operation,
+     args:[-3],result:f([-3])}
+  }
+} else { throw "Use null, reject, status, or revision 0..11" }

@@ -34,6 +34,7 @@ EXAMPLES = {
     'structure': Example('feedback/structure.chaos', '结构搜索 · 让 Bot 迁移旧函数，学会乘积并复用新网络'),
     'invent': Example('feedback/invent.chaos', '自主探测 · 从空白网络开始，自己选择测量点并验证新结构'),
     'growth': Example('feedback/growth.chaos', '能力进化 · 自选目标，组合已学函数，在后续任务中核算贡献'),
+    'architecture': Example('feedback/architecture.chaos', '认知架构 · 创造算子、分化角色并按协作反馈改变执行路径'),
     'library': Example('feedback/library.chaos', '函数归纳 · 并发提出、组合、验证并跨进程复用函数'),
     'transfer': Example('feedback/transfer.chaos', '跨智能体迁移 · 用独立任务复核共享初始权重'),
     'circuit': Example('circuit.chaos', '仿生反馈 · 局部限幅、预测误差和价值学习'),

@@ -210,7 +210,7 @@ let point = Make(y=3, x=2);
 
 ## 标准模块完整导出索引
 
-下表列出 43 个标准模块，模块内未导出的辅助函数属于实现细节。
+下表列出 44 个标准模块，模块内未导出的辅助函数属于实现细节。
 
 全局原语 `circuit_decide(actuators, proposal, correction, limits)` 计算各通道修正值与局部许可范围，返回提案、修正、约束、限幅与阻止通道及最终动作。任一通道否决，整份动作置为 `null`。它不调用设备。[控制协议与例子](CIRCUITS.md)也覆盖规划、奖励归因和候选评分。
 
@@ -240,6 +240,8 @@ let point = Make(y=3, x=2);
 
 [开放式能力进化](GROWTH.md)用 `std/growth` 保存可复用的函数图，提出无标签目标，在任务结束后区分直接命中和上游贡献。
 
+[开放式认知架构进化](ARCHITECTURE.md)用 `std/architecture` 从不同输入中识别同一算子，按近期反馈调整搜索和分工，持续验证协作结果。
+
 `std/feedback` 组合观测、决策和状态推进。相同的转移可用于惰性流或持久 Process。它还提供固定测试驱动的源码改进函数 `refine`。参见[调用协议与离线实验](FEEDBACK.md)。
 
 | 模块路径 | 完整导出 |
@@ -261,13 +263,14 @@ let point = Make(y=3, x=2);
 | [`std/dynamics`](WORLD_MODELS.md) | `create, predict, learn, response` |
 | [`std/world`](WORLD_MODELS.md) | `plan, propose, recover, adopt` |
 | [`std/induction`](INDUCTION.md) | `affine, program, compile, learn, recall, explore, discover, synthesize, priors, assess, practice, tune, validate` |
-| [`std/strategy`](STRATEGY.md) | `create, plan, begin` |
+| [`std/strategy`](STRATEGY.md) | `create, plan, begin, allocate` |
 | [`std/cognition`](COGNITION.md) | `create, plan, compile, bind, evolve, revise, run, episode` |
 | [`std/plasticity`](PLASTICITY.md) | `create, compile, readout, learn, revise, compact, consolidate, snapshot, points, survey, prepare` |
 | [`std/curriculum`](CURRICULUM.md) | `create, plan, step, explore, collect, controller, revise` |
-| [`std/structure`](STRUCTURE.md) | `fit` |
+| [`std/structure`](STRUCTURE.md) | `fit, join` |
 | [`std/discovery`](INVENTION.md) | `create, plan, step, controller, revise` |
-| [`std/growth`](GROWTH.md) | `create, plan, step, compile, value, assess, propose, explore, controller, revise` |
+| [`std/growth`](GROWTH.md) | `create, plan, step, compile, value, assess, propose, explore, controller, revise, repertoire, study` |
+| [`std/architecture`](ARCHITECTURE.md) | `create, adopt, step, learn, explore, compile, operator, assess, describe, run, agents, cooperate, controller, revise` |
 | `std/feedback` | `controller, frames, run, refine` |
 | [`std/bootstrap`](SELF_PROGRAMMING.md#核心编译器的自动自举) | `compile, run, rewrite` |
 | [`std/neural`](FEEDBACK.md#在反馈循环中训练神经网络) | `dense, predict, gradients, train, adapt, reptile, batch` |

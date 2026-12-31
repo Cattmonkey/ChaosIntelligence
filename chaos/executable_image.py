@@ -15,7 +15,9 @@ OBJECT_SCHEMA = 'chaos.module-object/1'
 IMAGE_SCHEMA = 'chaos.executable/1'
 EXECUTABLE_ABI = 'chaos.expanded-ast/1'
 MAX_EXECUTABLE_BYTES = 16000000
-MAX_EXECUTABLE_VALUES = 800000
+# The 44-module standard library occupies ~815k keys/values in a single
+# linked image. Keep separate byte, depth and per-module syntax budgets.
+MAX_EXECUTABLE_VALUES = 1_000_000
 MAX_EXECUTABLE_DEPTH = 256
 MAX_OBJECTS = 96
 _HEX = re.compile(r'[0-9a-f]{64}\Z')

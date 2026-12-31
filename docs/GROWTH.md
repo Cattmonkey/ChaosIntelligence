@@ -6,6 +6,8 @@
 
 ## 三次运行，三种结果
 
+已有 `G.create` 生成的能力库可以通过 `A.adopt(bank)` 接入[开放式认知架构进化](ARCHITECTURE.md)，保留原有依赖和反馈。
+
 在源码目录运行[这个 Bot](../examples/feedback/growth.chaos)。解压项目包后换用 `./chaos`，Windows 项目包用 `.\chaos.cmd`，已安装命令则用 `chaos`。示例离线运行，无需模型密钥。
 
 ```sh

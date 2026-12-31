@@ -80,6 +80,18 @@
     "expect": ["quiet",5,[0,2],0]
   },
   {
+    "id": "architecture-operator",
+    "expect": ["accepted", "op1", -7.0, 13.0]
+  },
+  {
+    "id": "architecture-transfer",
+    "expect": ["fresh", "inherit", "rebind", ["op1"]]
+  },
+  {
+    "id": "architecture-join",
+    "expect": [[2.0, -3.0], null]
+  },
+  {
     "id": "growth-goal",
     "expect": ["left","right","accepted",["left","right"],169.0]
   },

@@ -47,6 +47,7 @@ fn dependencies(sources:List,width,known) {
 fn checked(raw:Record) {
   let s = process_step(raw).state;
   if sort(keys(s)) != ["capacity","cursor","defer","events","nodes","schema","turn","width"] ||
+     type_of(s.schema) != "Int" ||
      s.schema != 1 || !count(s.turn) || !count(s.cursor) || s.cursor >= 90 || !count(s.events) || type_of(s.nodes) != "List" {
     throw "Invalid growth state"
   } else { null };
@@ -59,7 +60,7 @@ fn checked(raw:Record) {
     if sort(keys(n)) != ["activation","born","hits","name","parents","recent","seen","sources","transfers","uses","weights"] ||
        contains(known,label(n.name)) || !count(n.born) || n.born <= lastBorn || n.born > s.turn ||
        !contains(["linear","square","relu"],n.activation) || type_of(n.weights) != "List" ||
-       !contains([1,2],length(n.weights)) || length(n.sources) != length(n.weights) ||
+       !contains([1,2],length(n.weights)) || type_of(n.sources) != "List" || length(n.sources) != length(n.weights) ||
        !all(bounded,n.weights) || n.parents != dependencies(n.sources,s.width,known) {
       throw "Invalid capability graph"
     } else { null };
@@ -111,7 +112,7 @@ fn feature(src,xs,outputs) {
   let b = column(src[1],xs,outputs);
   [p[0]+src[2]*p[1] for p in zip(a,b)]
 }
-fn evaluate(n,xs,outputs) {
+fn evaluate(n,xs,outputs,strict=true) {
   fn term(i) {
     let zs = feature(n.sources[i],xs,outputs);
     let w = n.weights[i];
@@ -122,19 +123,21 @@ fn evaluate(n,xs,outputs) {
   let a = term(0);
   let ys = if length(n.weights) == 1 { a }
            else { [p[0]+p[1] for p in zip(a,term(1))] };
-  if !all(bounded,ys) { throw "Capability output exceeds numeric range" } else { ys }
+  if all(bounded,ys) { ys } else if strict { throw "Capability output exceeds numeric range" }
+  else { null }
 }
 fn execute(nodes,xs) {
   var outputs = {};
   for n in nodes { outputs = set(outputs,n.name,evaluate(n,xs,outputs)) };
   outputs
 }
-fn compile(state:Record,name:String) -> Function {
-  let s = checked(state);
+fn compiled(s,name) {
   let path = closure(s.nodes,name);
   fn run(x:List) { key(x,s.width); execute(path,[x])[name][0] }
   run
 }
+
+fn compile(state:Record,name:String) -> Function { compiled(checked(state),name) }
 
 fn metrics(n) {
   {uses:n.uses,hits:n.hits,recent:n.recent,transfers:n.transfers,score:2*n.hits-n.uses+n.transfers}
@@ -145,14 +148,8 @@ fn value(state:Record) -> Record {
   result
 }
 
-// Only a downstream success credits its distinct dependencies. A wrong
-// answer is evidence about the requested output, not about each ancestor.
-fn assessChecked(s,sample:Record) {
-  let fields = sort(keys(sample));
-  if s.events >= bound || (fields != ["name","x","y"] && fields != ["born","name","x","y"]) ||
-     !bounded(sample.y) {
-    throw "Expected a fresh measured result"
-  } else { null };
+fn fresh(s,sample) {
+  if s.events >= bound { throw "Assessment limit reached" } else { null };
   let name = label(sample.name);
   let path = closure(s.nodes,name);
   if get(sample,"born",path[-1].born) != path[-1].born { throw "Stale capability version" } else { null };
@@ -162,6 +159,21 @@ fn assessChecked(s,sample:Record) {
     if key(parse_json(token),s.width) != token { throw "Invalid assessment history" } else { null }
   };
   if contains(path[-1].seen,id) { throw "An assessment needs a new input" } else { null };
+  {path:path,id:id}
+}
+
+// Only a downstream success credits its distinct dependencies. A wrong
+// answer is evidence about the requested output, not about each ancestor.
+fn assessChecked(s,sample:Record) {
+  let fields = sort(keys(sample));
+  if (fields != ["name","x","y"] && fields != ["born","name","x","y"]) ||
+     !bounded(sample.y) {
+    throw "Expected a fresh measured result"
+  } else { null };
+  let request = fresh(s,sample);
+  let name = sample.name;
+  let path = request.path;
+  let id = request.id;
   let prediction = execute(path,[sample.x])[name][0];
   let ok = abs(prediction-sample.y) <= 0;
   let credit = if ok { [n.name for n in path] } else { [] };
@@ -239,10 +251,10 @@ fn initNode(s,name,parents,sources,activation,weights) {
 
 // Keep one search budget across reuse, signed projections and a latent
 // square subgoal. A hidden feature is admitted only with its final output.
-fn search(s,view,ys,limit,omit) {
+fn search(s,view,ys,limit,omit,rawOnly=false) {
   let axes = range(s.width);
   let parents = [n.name for n in reverse(s.nodes) if n.name != omit];
-  let refs = parents+axes;
+  let refs = if rawOnly { axes } else { parents+axes };
   var tried = 0;
   fn attempt(sources) {
     let columns = [feature(src,view.xs,view.outputs) for src in sources];
@@ -283,6 +295,162 @@ fn search(s,view,ys,limit,omit) {
    parents:[],subgoals:[],operation:"search",node:null}
 }
 
+// Factor a verified projection into a portable expression with numbered ports.
+// Port order follows first use, including repeated refs and signed operands.
+fn abstractNode(n) {
+  var ports = [];
+  fn slot(ref) {
+    for i in range(length(ports)) { if ports[i] == ref { return i } else { null } };
+    ports = append(ports,ref);
+    length(ports)-1
+  }
+  var body = [];
+  for src in n.sources {
+    let a = slot(src[0]);
+    body = append(body,if length(src) == 3 { [a,slot(src[1]),src[2]] } else { [a]+drop(1,src) })
+  };
+  {ports:ports,body:{arity:length(ports),activation:n.activation,weights:n.weights,sources:body}}
+}
+
+fn catalog(s) {
+  var bodies = [];
+  var items = [];
+  var bindings = {};
+  for n in s.nodes {
+    let a = abstractNode(n);
+    var at = length(items);
+    for i in range(length(items)) {
+      if bodies[i] == a.body { at = i; break } else { null }
+    };
+    if at == length(items) {
+      bodies = append(bodies,a.body);
+      items = append(items,merge(a.body,{id:"op"+str(n.born),tasks:[],ports:[]}))
+    } else { null };
+    let old = items[at];
+    let ports = if contains(old.ports,a.ports) { old.ports } else { append(old.ports,a.ports) };
+    items = take(at,items)+[merge(old,{tasks:append(old.tasks,n.name),ports:ports})]+drop(at+1,items);
+    bindings = set(bindings,n.name,{operator:old.id,ports:a.ports})
+  };
+  {operators:items,bindings:bindings}
+}
+
+// A promoted collaboration is a candidate primitive for later lessons, not
+// just an inference shortcut. Recompute eligibility from the current graph.
+fn joint(registry,n) {
+  if length(n.parents) < 2 || length([b for b in n.recent if b]) < 3 { return false } else { null };
+  let owners = [registry.bindings[k].operator for k in n.parents];
+  length([op for op in registry.operators if length(op.ports) >= 2 && contains(owners,op.id)]) >= 2
+}
+
+// Reconstruct the bank from evidence instead of persisting a parallel index.
+// The closures capture only validated data and cannot run arbitrary code.
+fn repertoire(state:Record) {
+  let s = checked(state);
+  let registry = catalog(s);
+  var index = {};
+  for op in registry.operators { index = set(index,op.id,op) };
+  fn instantiate(id:String) {
+    if !has(index,id) { throw "Unknown operator" } else { null };
+    let op = index[id];
+    fn apply(args:List) {
+      key(args,op.arity);
+      evaluate(op,[args],{})[0]
+    }
+    apply
+  }
+  fn emit(name:String) { compiled(s,name) }
+  fn path(name:String) { [n.name for n in closure(s.nodes,name)] }
+  fn checkInput(x:List) { key(x,s.width); null }
+  fn validate(sample:Record) { fresh(s,sample); null }
+  fn record(sample:Record) { assessChecked(s,sample) }
+  let teams = [n.name for n in s.nodes if joint(registry,n)];
+  merge(registry,{operator:instantiate,compile:emit,path:path,checkInput:checkInput,
+                  fresh:validate,assess:record,teams:teams})
+}
+
+fn rebind(op,ports) {
+  fn bind(src) {
+    let a = ports[src[0]];
+    if length(src) == 3 { [a,ports[src[1]],src[2]] } else { [a]+drop(1,src) }
+  }
+  map(bind,op.sources)
+}
+
+// A single proposal may come from a parameterized operator, collaborating
+// projections, or the ordinary search. Count every evaluated expression.
+fn transfer(s,view,ys,mode,limit,omit) {
+  let available = [n for n in s.nodes if n.name != omit];
+  let registry = catalog({nodes:available});
+  let ops = registry.operators;
+  var tried = 0;
+  let axes = range(s.width);
+  let known = [n.name for n in available];
+  fn test(sources,activation,weights,kind) {
+    tried = tried+1;
+    let parents = dependencies(sources,s.width,known);
+    let node = initNode(s,view.goal.name,parents,sources,activation,weights);
+    let zs = evaluate(node,view.xs,view.outputs,false);
+    if zs == null { return null } else { null };
+    if any(fn(p) { abs(p[0]-p[1]) > 0 },zip(zs,ys)) { return null } else { null };
+    {reason:"candidate",operation:kind,node:node,tried:tried,parents:parents,subgoals:[]}
+  }
+  // Try each validated group as a single unit before searching individual
+  // workers. Its readout may change weight or activation on the next task.
+  for n in reverse(available) {
+    if !joint(registry,n) { continue } else { null };
+    if tried >= limit { break } else { null };
+    let fit = S.fit([view.outputs[n.name]],ys,limit=limit-tried);
+    tried = tried+fit.tried;
+    if fit.reason == "candidate" {
+      let node = initNode(s,view.goal.name,[n.name],[[n.name]],fit.activation,fit.weights);
+      return {reason:"candidate",operation:"extend",node:node,tried:tried,parents:[n.name],subgoals:[]}
+    } else { null }
+  };
+  if mode == "inherit" {
+    for op in ops {
+      // Larger imported projections remain callable. The rebinding search
+      // enumerates the unary and binary operators produced by our fitter.
+      if op.arity > 2 { continue } else { null };
+      for i in axes {
+        let choices = if op.arity == 1 { [null] } else { [j for j in axes if j != i] };
+        for j in choices {
+          if tried >= limit { break } else { null };
+          let ports = if j == null { [i] } else { [i,j] };
+          let draft = test(rebind(op,ports),op.activation,op.weights,"rebind");
+          if draft != null { return draft } else { null }
+        };
+        if tried >= limit { break } else { null }
+      };
+      if tried >= limit { break } else { null }
+    }
+  } else { null };
+  // Distinct bindings qualify a specialist. Try novel cross-role joins
+  // before searching the primitive space, even in fresh mode.
+  let team = [op for op in ops if length(op.ports) >= 2];
+  if tried < limit && length(team) >= 2 {
+    for i in range(length(team)) {
+      for j in range(i+1,length(team)) {
+        for a in team[i].tasks {
+          for b in team[j].tasks {
+            if tried >= limit { break } else { null };
+            let weights = S.join(view.outputs[a],view.outputs[b],ys);
+            if weights == null { tried = tried+1; continue } else { null };
+            let draft = test([[a],[b]],"linear",weights,"collaborate");
+            if draft != null { return draft } else { null }
+          }
+        }
+      }
+    }
+  } else { null };
+  if tried == limit {
+    return {reason:"budget",operation:"search",node:null,tried:tried,parents:[],subgoals:[]}
+  } else { null };
+  // Keep ordinary growth composition available even when no specialist
+  // exists. With a small fresh budget give raw axes first chance to fit.
+  let raw = search(s,view,ys,limit-tried,omit,mode == "fresh" && limit-tried <= 3*s.width);
+  set(raw,"tried",tried+raw.tried)
+}
+
 async fn review(s,view,node,examine,goal=null) {
   let result = examine(if goal == null { node.name } else { process_step(goal).state });
   let raw = if type_of(result) == "Task" {
@@ -321,7 +489,7 @@ fn weakest(s,channels) {
   victim
 }
 
-async fn advance(s,rows,examine,limit,replace) {
+async fn advance(s,rows,examine,limit,replace,mode=null) {
   let view = prepare(s,rows);
   let goal = view.goal;
   let paused = merge(goal,{state:s,accepted:false,parents:[],subgoals:[],tried:0,errors:[],
@@ -332,7 +500,8 @@ async fn advance(s,rows,examine,limit,replace) {
   let victim = if full && replace { weakest(s,view.channels) } else { null };
   if full && victim == null { return set(paused,"reason","capacity") } else { null };
   let ys = [r.signals[goal.name] for r in rows];
-  let draft = search(s,view,ys,limit,victim);
+  let draft = if mode == null { search(s,view,ys,limit,victim) }
+              else { transfer(s,view,ys,mode,limit,victim) };
   let report = merge(paused,{operation:draft.operation,tried:draft.tried,
                              parents:draft.parents,subgoals:draft.subgoals});
   let next = merge(s,{turn:s.turn+1,defer:append(view.deferred,goal.name)});
@@ -348,7 +517,8 @@ async fn advance(s,rows,examine,limit,replace) {
   let kept = [n for n in s.nodes if n.name != victim];
   let node = set(draft.node,"seen",exam.seen);
   let adopted = merge(next,{nodes:append(kept,node),defer:view.deferred});
-  merge(report,{reason:"accepted",accepted:true,state:adopted,born:node.born,errors:exam.errors,retired:victim})
+  let result = merge(report,{reason:"accepted",accepted:true,state:adopted,born:node.born,errors:exam.errors,retired:victim});
+  if mode == null { result } else { set(result,"operator",catalog(adopted).bindings[node.name].operator) }
 }
 
 fn controls(limit:Int) {
@@ -358,6 +528,12 @@ fn controls(limit:Int) {
 async fn step(state:Record, rows:List, examine:Function, *, limit:Int=32, replace:Bool=false) -> Record {
   controls(limit);
   await advance(checked(state),process_step(rows).state,examine,limit,replace)
+}
+
+async fn study(state:Record,rows:List,examine:Function,mode:String,limit:Int,*,replace:Bool=false) {
+  controls(limit);
+  if !contains(["inherit","fresh"],mode) { throw "Unknown search strategy" } else { null };
+  await advance(checked(state),process_step(rows).state,examine,limit,replace,mode)
 }
 
 // No target column required. Select pairs by past use and evaluate only
@@ -492,4 +668,4 @@ async fn revise(key:String,expected:Int,event,observe:Function,examine:Function,
   else { {status:"conflict",revision:saved.revision} }
 }
 
-export {create,plan,step,compile,value,assess,propose,explore,controller,revise};
+export {create,plan,step,compile,value,assess,propose,explore,controller,revise,repertoire,study};
