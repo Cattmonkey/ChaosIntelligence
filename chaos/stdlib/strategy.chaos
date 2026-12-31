@@ -81,9 +81,11 @@ fn plan(policy:Record, available:Bool) -> Record {
 
 // Bind the observation to a frozen plan. The caller cannot accidentally
 // credit one mode with results from the other, or change the spent budget.
-fn begin(policy:Record, available:Bool) -> Record {
+fn allocate(policy:Record, available:Bool, ceiling:Int) -> Record {
+  if ceiling < 1 || ceiling > 12 { throw "Expected a budget ceiling of 1..12" } else { null };
   let state = checked(json_copy(policy));
-  let choice = decide(state,available);
+  let proposed = decide(set(state,"limit",min([state.limit,ceiling])),available);
+  let choice = set(proposed,"budget",min([ceiling,proposed.budget]));
   let history = state.history;
   fn finish(tried:Int, outcome:String) {
     let row = observation({mode:choice.mode,budget:choice.budget,tried:tried,outcome:outcome},state.limit);
@@ -93,4 +95,6 @@ fn begin(policy:Record, available:Bool) -> Record {
   {plan:json_copy(choice),finish:finish}
 }
 
-export {create,plan,begin};
+fn begin(policy:Record, available:Bool) -> Record { allocate(policy,available,12) }
+
+export {create,plan,begin,allocate};

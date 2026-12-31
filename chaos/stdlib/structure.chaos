@@ -90,4 +90,17 @@ fn fit(columns:List, targets:List, *, limit:Int=48) -> Record {
   result("training")
 }
 
-export {fit};
+// A single learned linear readout over two cooperating functions. Both
+// columns must contribute. A rank-deficient observation cannot spawn a team.
+fn join(left:List,right:List,targets:List) {
+  let n = length(targets);
+  if n < 3 || n > 8 || length(left) != n || length(right) != n ||
+     !all(bounded,left) || !all(bounded,right) || !all(bounded,targets) {
+    throw "Expected two bounded columns and matching observations"
+  } else { null };
+  var i = 0;
+  while i < n && abs(targets[i]) <= 0 { i = i+1 };
+  if i == n { null } else { pair(left,right,targets,i) }
+}
+
+export {fit,join};

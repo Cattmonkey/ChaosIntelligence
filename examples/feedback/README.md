@@ -68,6 +68,10 @@
 
 运行 `./bin/chaos run --example growth`，看[离线 Bot](growth.chaos)如何组合两个函数。按[手册](../../docs/GROWTH.md)运行 `python3 -m examples.feedback.growth_study --html growth.html > growth.json`，在[交互报告](growth-report.chaos)中比较复用路径和后续反馈。
 
+## 三个智能体能否学会合成一个新算子？
+
+运行 `./bin/chaos run --example architecture` 体验[算子迁移](architecture.chaos)。按[手册](../../docs/ARCHITECTURE.md)运行 `python3 -m examples.feedback.architecture_study --html architecture.html > architecture.json`，用[交互报告](architecture-report.chaos)比较连续学习、清空历史和局部偏移。
+
 ## 看见一个比特，能决定下一步吗？
 
 [bell.chaos](bell.chaos) 用四个复振幅表示两个量子比特。先对第一位做 Hadamard 变换，再做受控翻转，得到 Bell 态 `(|00⟩ + |11⟩) / √2`。程序分别计算两个测量结果，用振幅模方求概率，投影后除以概率的平方根恢复归一化。

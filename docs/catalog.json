@@ -219,6 +219,13 @@
       "description": "从空白网络开始选择探测点，识别两个输入的交互，独立验收。比较四种策略的读取成本和复测结果。"
     },
     {
+      "id": "architecture",
+      "path": "ARCHITECTURE.md",
+      "title": "开放式认知架构进化",
+      "section": "语言与计算",
+      "description": "从实例中抽出可传递的算子，调整学习策略和专业分工，用持续反馈重组实际执行路径。"
+    },
+    {
       "id": "growth",
       "path": "GROWTH.md",
       "title": "开放式能力进化",

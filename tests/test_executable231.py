@@ -172,6 +172,16 @@ let a=make();let b=make();[a(),a(),b()]'''
         self.assertTrue(set(STDLIB) <= {obj['module'] for obj in image['objects']})
         self.assertEqual(run_image(image,step_limit=200000)[0],original)
 
+    def test_image_value_budget_counts_keys_and_containers_before_schema_validation(self):
+        from chaos.executable_image import _data
+        from chaos.language import ResourceLimit
+        # root + key + list + scalar is exactly four values.
+        sample = {"key": [True]}
+        with patch("chaos.executable_image.MAX_EXECUTABLE_VALUES", 4):
+            self.assertEqual(_data(sample), sample)
+            with self.assertRaises(ResourceLimit):
+                load_executable({"key": [True, None]})
+
     def test_original_class_data_resource_protection_and_comprehension_compose(self):
         source='''var events=[];data Choice{Some(value),None};
 class Resource{fn __enter__(self){Some(40)};fn __exit__(self,error){events=append(events,"close");null}};

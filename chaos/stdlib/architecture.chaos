@@ -1,0 +1,325 @@
+// Specialization is derived from independently verified bindings, not
+// supplied role strings. Keep only the graph and search evidence in memory.
+import "std/growth" as G;
+import "std/strategy" as Strategy;
+import "std/memory" as M;
+
+fn create(width:Int,limit:Int=12) -> Record {
+  {schema:1,bank:G.create(width),policy:Strategy.create(limit),origin:0}
+}
+
+// Import an existing growth graph without treating its old observations as
+// strategy trials. The clock offset also counts unlabelled proposals.
+fn adopt(bank:Record,limit:Int=12) -> Record {
+  let snapshot = process_step(bank).state;
+  G.repertoire(snapshot);
+  {schema:1,bank:snapshot,policy:Strategy.create(limit),origin:snapshot.turn}
+}
+
+fn checked(raw:Record) {
+  let s = process_step(raw).state;
+  if sort(keys(s)) != ["bank","origin","policy","schema"] || type_of(s.schema) != "Int" || s.schema != 1 ||
+     type_of(s.origin) != "Int" || s.origin < 0 || s.bank.turn != s.policy.turn+s.origin {
+    throw "Invalid architecture checkpoint"
+  } else { s }
+}
+
+// A consolidated operator has input ports for the distinct raw axes of its
+// dependency closure. Its internal stages remain inspectable data. Rebinding
+// those ports does not require the original task names or their old columns.
+fn fuse(registry,name) {
+  let members = registry.path(name);
+  var ports = [];
+  var stages = [];
+  var positions = {};
+  fn argument(ref) {
+    if type_of(ref) == "String" { return {stage:positions[ref]} } else { null };
+    for i in range(length(ports)) {
+      if ports[i] == ref { return {axis:i} } else { null }
+    };
+    ports = append(ports,ref);
+    {axis:length(ports)-1}
+  }
+  for key in members {
+    let b = registry.bindings[key];
+    let stage = {operator:b.operator,inputs:map(argument,b.ports)};
+    positions = set(positions,key,length(stages));
+    stages = append(stages,stage)
+  };
+  {arity:length(ports),axes:ports,stages:stages}
+}
+
+fn searchPlan(s) {
+  // Each unit buys three expressions. Reserve VM steps for graph validation,
+  // review and durable dispatch as the number of live bindings increases.
+  let slots = length(s.bank.nodes);
+  let cap = if slots >= 5 { 4 } else if slots >= 3 { 6 } else if slots >= 1 { 10 } else { 12 };
+  Strategy.allocate(s.policy,slots > 0,cap)
+}
+
+fn prepare(s) {
+  let a = G.repertoire(s.bank);
+  let plan = searchPlan(s).plan;
+  var roles = [];
+  var specs = {};
+  for op in a.operators {
+    specs = set(specs,op.id,{arity:op.arity,sources:op.sources,weights:op.weights,activation:op.activation});
+    if length(op.ports) >= 2 { roles = append(roles,op.id) } else { null }
+  };
+  var links = [];
+  var teams = {};
+  var route = {};
+  for n in s.bank.nodes {
+    let id = a.bindings[n.name].operator;
+    let active = contains(a.teams,n.name);
+    let actor = if active { "team"+str(n.born) } else if contains(roles,id) { id } else { "general" };
+    if active {
+      let op = fuse(a,n.name);
+      teams = set(teams,actor,op);
+      roles = append(roles,actor);
+      route = set(route,n.name,{actor:actor,operator:actor,ports:op.axes,parents:[]})
+    } else {
+      route = set(route,n.name,merge(a.bindings[n.name],{actor:actor,parents:n.parents}))
+    };
+    links = append(links,{name:n.name,operator:id,actor:actor,parents:n.parents,
+                          uses:n.uses,hits:n.hits,active:active})
+  };
+  let summary = {turn:s.bank.turn,events:s.bank.events,operators:a.operators,
+                 specialists:roles,teams:teams,links:links,plan:plan};
+  {summary:summary,library:a,specs:specs,route:route}
+}
+
+fn describe(state:Record) -> Record {
+  prepare(checked(state)).summary
+}
+
+fn lower(p,id) {
+  if !has(p.summary.teams,id) { return p.library.operator(id) } else { null };
+  let spec = p.summary.teams[id];
+  let ops = [p.library.operator(stage.operator) for stage in spec.stages];
+  fn execute(args:List) {
+    if length(args) != spec.arity { throw "Invalid team operator arity" } else { null };
+    var outputs = [];
+    for i in range(length(ops)) {
+      let inputPorts = spec.stages[i].inputs;
+      let values = [if has(k,"axis") { args[k.axis] } else { outputs[k.stage] } for k in inputPorts];
+      outputs = append(outputs,ops[i](values))
+    };
+    outputs[-1]
+  }
+  execute
+}
+
+fn operator(state:Record,id:String) -> Function {
+  lower(prepare(checked(state)),id)
+}
+
+fn compile(state:Record,name:String) -> Function {
+  let s = checked(state);
+  let p = prepare(s);
+  if !has(p.route,name) { throw "Unknown task" } else { null };
+  let id = p.route[name].operator;
+  if !has(p.summary.teams,id) { return p.library.compile(name) } else { null };
+  let axes = p.summary.teams[id].axes;
+  let fused = lower(p,id);
+  fn apply(x:List) {
+    p.library.checkInput(x);
+    fused([x[i] for i in axes])
+  }
+  apply
+}
+
+fn specification(p,id) {
+  if !has(p.summary.teams,id) { return p.specs[id] } else { null };
+  let team = p.summary.teams[id];
+  let stages = [set(stage,"operator",p.specs[stage.operator]) for stage in team.stages];
+  {arity:team.arity,stages:stages}
+}
+
+// A caller supplies the live prototype explicitly. No checkpoint can add
+// providers, tools, credentials or permissions. Specializations have no tools.
+fn specialize(p,prototype:Function) {
+  let base = agent_info(prototype);
+  let config = merge(base.config,{tools:[],level:"worker"});
+  var bound = {};
+  for id in ["general"]+p.summary.specialists {
+    let role = if id == "general" { "Use the supplied expression." }
+               else { "Your verified expression is "+json_stringify(specification(p,id)) };
+    let prompt = get(config,"prompt","")+"\n"+role+" Return one JSON number for args, without units or prose.";
+    let worker = agent_from({kind:"agent",name:"arch_"+id,config:set(config,"prompt",prompt)});
+    bound = set(bound,id,worker)
+  };
+  bound
+}
+
+fn agents(state:Record,prototype:Function) -> Record {
+  specialize(prepare(checked(state)),prototype)
+}
+
+async fn project(group,p,worker,r,args) {
+  let compute = lower(p,r.operator);
+  let expected = compute(args);
+  if worker == null { return expected } else { null };
+  let query = {id:r.operator,expression:specification(p,r.operator),args:args};
+  let pending = worker(process_step(query).state);
+  let raw = if type_of(pending) == "Task" { await group.spawn(pending) } else { pending };
+  let y = if type_of(raw) == "String" && length(raw) <= 64 { parse_json(raw) } else { raw };
+  if (type_of(y) != "Int" && type_of(y) != "Number") || abs(y-expected) > 0 {
+    throw "Specialist output failed numerical verification"
+  } else { expected }
+}
+
+// Each wave reads only the preceding committed outputs. A shared ancestor
+// executes once. A fused route hides its internals from the live workers.
+async fn execute(s,p,name:String,x:List,workers) {
+  p.library.checkInput(x);
+  if !has(p.route,name) { throw "Unknown task" } else { null };
+  let bound = if type_of(workers) == "Function" { specialize(p,workers) } else { workers };
+  var wanted = [name];
+  for n in reverse(s.bank.nodes) {
+    if contains(wanted,n.name) { wanted = wanted+p.route[n.name].parents } else { null }
+  };
+  var pending = [n.name for n in s.bank.nodes if contains(wanted,n.name)];
+  if bound != null {
+    for k in pending {
+      if type_of(bound[p.route[k].actor]) != "Function" { throw "Missing specialist" } else { null }
+    }
+  } else { null };
+  var values = {};
+  var trace = [];
+  var actors = [];
+  var waves = [];
+  while length(pending) > 0 {
+    let ready = [k for k in pending if all(fn(t) { has(values,t) },p.route[k].parents)];
+    if length(ready) == 0 { throw "No runnable specialist" } else { null };
+    let results = async with task_group() as group {
+      var jobs = [];
+      for k in ready {
+        let r = p.route[k];
+        let args = [if type_of(ref) == "Int" { x[ref] } else { values[ref] } for ref in r.ports];
+        let worker = if bound == null { null } else { bound[r.actor] };
+        jobs = append(jobs,group.spawn(project(group,p,worker,r,args)))
+      };
+      var batch = [];
+      for job in jobs { batch = append(batch,await job) };
+      batch
+    };
+    for i in range(length(ready)) {
+      values = set(values,ready[i],results[i]);
+      actors = append(actors,p.route[ready[i]].actor)
+    };
+    trace = trace+ready;
+    waves = append(waves,ready);
+    pending = [k for k in pending if !has(values,k)]
+  };
+  {value:values[name],trace:trace,actors:actors,waves:waves}
+}
+
+async fn run(state:Record,name:String,x:List,*,workers=null) -> Record {
+  let s = checked(state);
+  await execute(s,prepare(s),name,x,workers)
+}
+
+async fn learn(state:Record,rows:List,examine:Function,*,replace:Bool=false) -> Record {
+  let s = checked(state);
+  let trial = searchPlan(s);
+  let plan = trial.plan;
+  let r = await G.study(s.bank,rows,examine,plan.mode,plan.budget*3,replace=replace);
+  let tried = ceil(r.tried/3);
+  let info = merge(remove(r,"state"),{plan:plan,tried:tried,candidates:r.tried,operator:null});
+  if tried == 0 { return set(info,"state",s) } else { null };
+  let outcome = if r.accepted { "passed" } else if r.reason == "holdout" { "rejected" }
+                else if r.reason == "budget" { "exhausted" } else { "unresolved" };
+  let next = merge(s,{bank:r.state,policy:trial.finish(tried,outcome)});
+  let id = get(r,"operator",null);
+  merge(info,{state:next,operator:id})
+}
+
+async fn step(state:Record,task:Record,examine:Function,*,replace:Bool=false) -> Record {
+  let job = process_step(task).state;
+  if sort(keys(job)) != ["name","train"] || type_of(job.train) != "List" ||
+     length(job.train) < 3 || length(job.train) > 6 {
+    throw "Expected a named training window"
+  } else { null };
+  var rows = [];
+  for row in job.train {
+    if sort(keys(row)) != ["x","y"] { throw "Expected x and y" } else { null };
+    rows = append(rows,{x:row.x,signals:set({},job.name,row.y)})
+  };
+  await learn(state,rows,examine,replace=replace)
+}
+
+fn assess(state:Record,sample:Record) {
+  let s = checked(state);
+  Strategy.plan(s.policy,length(s.bank.nodes) > 0);
+  let r = G.assess(s.bank,sample);
+  set(r,"state",set(s,"bank",r.state))
+}
+
+async fn explore(state:Record,probes:List,examine:Function,*,replace:Bool=false) -> Record {
+  let s = checked(state);
+  Strategy.plan(s.policy,length(s.bank.nodes) > 0);
+  let r = await G.explore(s.bank,probes,examine,replace=replace);
+  let next = merge(s,{bank:r.state,origin:s.origin+(r.state.turn-s.bank.turn)});
+  set(r,"state",next)
+}
+
+// Only validated calls reach the workers. Labels arrive afterwards from an
+// independent function, which does not receive the prediction or the graph.
+async fn cooperate(state:Record,request:Record,measure:Function,*,workers=null) -> Record {
+  let s = checked(state);
+  let p = prepare(s);
+  let q = process_step(request).state;
+  if sort(keys(q)) != ["born","name","x"] { throw "Expected name, born and input" } else { null };
+  p.library.fresh(q);
+  let result = await execute(s,p,q.name,q.x,workers);
+  let reading = measure(process_step(q).state);
+  let y = if type_of(reading) == "Task" {
+    async with task_group() as group { await group.spawn(reading) }
+  } else { reading };
+  let r = p.library.assess(set(q,"y",y));
+  if abs(result.value-r.prediction) > 0 { throw "Deployed route disagrees with graph" } else { null };
+  merge(r,{state:set(s,"bank",r.state),route:result})
+}
+
+// A Process message and an optimistic memory write share one transition.
+// An outdated caller never replays an examination or collaborator.
+async fn dispatch(s,event,examine,workers,measure,replace) {
+  if event == null {
+    let info = describe(s);
+    return {state:s,reason:"waiting",specialists:info.specialists}
+  } else { null };
+  let q = process_step(event).state;
+  if keys(q) == ["task"] { return await step(s,q.task,examine,replace=replace) } else { null };
+  if keys(q) == ["learn"] { return await learn(s,q.learn,examine,replace=replace) } else { null };
+  if keys(q) == ["explore"] { return await explore(s,q.explore,examine,replace=replace) } else { null };
+  if keys(q) == ["cooperate"] { return await cooperate(s,q.cooperate,measure,workers=workers) } else { null };
+  if keys(q) != ["assess"] || !has(q.assess,"born") { throw "Expected a versioned architecture event" } else { null };
+  assess(s,q.assess)
+}
+
+fn controller(examine:Function,*,workers=null,measure=null,replace:Bool=false) -> Function {
+  async fn transition(ctx:Record) {
+    let r = await dispatch(ctx.state,ctx.input,examine,workers,measure,replace);
+    let info = merge(remove(r,"state"),{turn:r.state.bank.turn,events:r.state.bank.events});
+    process_step(r.state,info,false)
+  }
+  transition
+}
+
+async fn revise(key:String,expected:Int,event,examine:Function,*,initial=null,
+                workers=null,measure=null,replace:Bool=false) -> Record {
+  if expected < 0 || expected >= 9007199254740991 { throw "Invalid architecture revision" } else { null };
+  let cell = M.read(key);
+  if cell.revision != expected { return {status:"conflict",revision:cell.revision} } else { null };
+  if cell.exists && initial != null { throw "Architecture already exists" } else { null };
+  if !cell.exists && initial == null { throw "Expected an initial architecture" } else { null };
+  let prior = if cell.exists { cell.value } else { initial };
+  let r = await dispatch(prior,event,examine,workers,measure,replace);
+  if prior == r.state { return merge(r,{status:"retained",revision:expected}) } else { null };
+  let saved = M.compare_exchange(key,expected,r.state);
+  if saved.swapped { merge(r,{status:"stored",revision:saved.revision}) }
+  else { {status:"conflict",revision:saved.revision} }
+}
+
+export {create,adopt,step,learn,explore,compile,operator,assess,describe,run,agents,cooperate,controller,revise};

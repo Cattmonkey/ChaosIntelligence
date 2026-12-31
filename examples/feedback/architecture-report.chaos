@@ -1,0 +1,139 @@
+// A read-only report of recorded search decisions, routes and measurement outcomes.
+let title = "六个任务，什么时候值得组队？";
+let lessons = input.lessons;
+let tasks = [x.name for x in lessons];
+let methods = ["frozen","clean","shift"];
+let names = {frozen:"只预测",clean:"正常反馈",shift:"局部偏移"};
+let modes = {fresh:"常规搜索",inherit:"先换输入"};
+let actions = {learn:"新拟合",rebind:"复用",collaborate:"组合"};
+let types = {square:"平方",relu:"正部",linear:"线性"};
+let snapshots = input.snapshots;
+let normal = input.normal;
+let shifted = input.shifted;
+let graph = input.graph;
+let before = input.before;
+let total = length(normal);
+let changed = input.shiftAfter;
+fn text(s) { ui_node("Text",[s]) }
+fn row(items) { ui_node("Stack",[items,"row","medium"]) }
+fn metric(label,value,detail) { ui_node("Metric",[label,str(value),detail]) }
+fn table(cols,rows) { ui_node("Table",[cols,rows]) }
+fn card(label,items) { ui_node("Card",[label,items]) }
+fn more(label,items) { ui_node("Disclosure",[label,items]) }
+fn ratio(hits,size) { str(hits)+" / "+str(size) }
+fn mark(ok) { if ok { "通过" } else { "未通过" } }
+fn countTrue(xs) { length([x for x in xs if x == true]) }
+fn active(g) { [x for x in g.links if x.active] }
+fn enabled(ids) {
+  if length(ids) == 0 { "—" } else { join("、",ids) }
+}
+fn network(label,nodes,edges) { ui_node("NetworkGraph",[label,nodes,edges,"layered","auto"]) }
+let units = before.operators;
+let formulas = {a:"X²",b:"Y²",c:"正部(X)",d:"正部(Y)",e:"a + d",f:"b + c"};
+fn taskLabel(t) { t+" · "+formulas[t] }
+let fnNodes = [{id:t,label:taskLabel(t),group:"2",status:"completed"} for t in tasks];
+let opNodes = [{id:o.id,label:o.id+" · "+types[o.activation],group:"1",status:"running"} for o in units];
+let opEdges = flatten([[{id:o.id+t,source:o.id,target:t} for t in o.tasks] for o in units]);
+let strategy = [
+  row([network("一个算子可服务多个任务",opNodes+fnNodes,opEdges),
+    card("学到了什么？",[
+      text("前四台模拟仪表分别返回 X²、Y²、X 的正部和 Y 的正部。最后两台返回 a + d 与 b + c。程序只看到输入和读数。"),
+      table(["算子","变换","权重","任务","专家"],[
+        [o.id,types[o.activation],json_stringify(o.weights),join("、",o.tasks),
+         if contains(before.specialists,o.id) { "是" } else { "否" }] for o in units
+      ]),
+      text("同一算子经两组不同输入的任务验收后，成为这类计算的专家。正部表示负数归零，其他值不变。")
+    ])]),
+  table(["任务","搜索策略","预算组数","尝试组数","采用方式","算子","重置后复测"],[
+    [r.name,modes[r.mode],r.budget,r.tried,actions[r.operation],r.operator,
+     if r.coldPassed == null { "未接入" } else { mark(r.coldPassed) }] for r in lessons
+  ]),
+  text("程序根据近期验收结果与搜索成本调整预算，决定是否先尝试给旧算子换输入。两种策略都可组合专家。重置组每轮清空，未接入的任务计为未通过。"),
+  more("脱离原任务，直接调用算子",[
+    text("向算子直接传入一组新参数，无需给出原仪表的 X 和 Y。下表展示每个算子的两次调用。"),
+    table(["算子","第一次输入","输出 1","第二次输入","输出 2"],[
+      [r.id,json_stringify(r.points[0]),r.outputs[0],json_stringify(r.points[1]),r.outputs[1]] for r in input.probes
+    ])
+  ]),
+  more("核对训练读数与实际搜索量",[
+    table(["输入 [X, Y]"]+tasks,map(fn(i) {
+      [json_stringify(lessons[0].rows[i].x)]+[r.rows[i].y for r in lessons]
+    },range(length(lessons[0].rows)))),
+    text("每组至多检查三个表达式。两组实验使用相同的输入和每轮预算上限。实际分配的组数与实际检查的表达式数分别列出。"),
+    table(["任务","连续组预算","连续组表达式","重置组预算","重置组表达式"],[
+      [r.name,r.budget,r.candidates,r.coldBudget,r.coldCandidates] for r in lessons
+    ])
+  ])
+];
+
+let live = active(graph);
+let edges = flatten([[{id:t+l.name,source:t,target:l.name} for t in l.parents] for l in live]);
+let targets = [l.name for l in live];
+let jobs = [{id:t,label:taskLabel(t),group:if contains(targets,t) { "2" } else { "1" },
+             status:if contains(targets,t) { "completed" } else { "running" }} for t in tasks];
+fn timeline(i) {
+  [snapshots[i].count]+[enabled(snapshots[i].active[k]) for k in methods]
+}
+fn trace(r) { join(" → ",[join(" + ",wave) for wave in r.waves]) }
+let teamwork = [
+  row([network("正常反馈后固化的任务组合",jobs,edges),
+    card("同一批请求，三种反馈",[
+      text("学完后分成三组，交替查询 e 和 f。第一组只预测，第二组每次反馈原读数。第三组从第 "+str(changed+1)+" 次起只把 e 的反馈加一。"),
+      table(["已查询"]+[names[k] for k in methods],map(timeline,range(length(snapshots)))),
+      text("每格列出已固化的组合。两个不同专家合作，任务在最近四次查询中至少命中三次，就能合为一次调用。")
+    ])]),
+  table(["条件","预测命中","已固化","调用 e","调用 f"],map(fn(k) {
+    let b = input.routes[k];
+    [names[k],ratio(input.hits[k],total),enabled(snapshots[-1].active[k]),
+     trace(b.e),trace(b.f)]
+  },methods)),
+  text("最后用 "+json_stringify(input.routePoint)+" 查询两项任务，记录真实调用路径。路径变化只反映分工，不能据此推断速度或精度提高。"),
+  more("核对执行角色、调用批次和输出",[
+    text("加号连接同一批次内可并发执行的任务，箭头表示先后依赖。角色按调用记录排列。这次实验使用本地算子计算。"),
+    table(["条件","任务","执行顺序","角色编号","结果"],flatten([[
+      [names[k],t,trace(input.routes[k][t]),join("、",input.routes[k][t].actors),
+       input.routes[k][t].value] for t in ["e","f"]] for k in methods]))
+  ]),
+  more("逐次核对反馈和贡献",[
+    table(["次序","任务","输入","预测","正常读数","偏移组读数","正常组记功","偏移组记功"],map(fn(i) {
+      let a = normal[i];
+      let b = shifted[i];
+      [i+1,a.sample.name,json_stringify(a.sample.x),a.prediction,a.sample.y,b.sample.y,
+       join("、",a.credited),join("、",b.credited)]
+    },range(total)))
+  ])
+];
+
+let exam = input.exam;
+let audit = [
+  row([card("一次验收就能否决候选吗？",[
+    text("从第五轮末尾另开一组，只把 f 的第二个验收读数加一。两组使用同一训练集。"),
+    table(["验收输入","原读数","改动后读数"],map(fn(i) {
+      [json_stringify(exam.clean[i].x),exam.clean[i].y,exam.veto[i].y]
+    },range(length(exam.clean)))),
+    text("原组"+mark(exam.passed)+"，改动组"+mark(exam.adopted)+"。")
+  ]),card("换过协作路径，旧函数还正确吗？",[
+    text("用 "+str(length(input.auditPoints))+" 个未参与训练、验收或后续反馈的点重测每一项。全部符合原仪表的读数才算通过。"),
+    table(["任务"]+[names[k] for k in methods],[[t]+[mark(input.retained[k][t]) for k in methods] for t in tasks])
+  ])]),
+  more("查看正常反馈后的实际输出",[
+    table(["复测输入"]+tasks,map(fn(i) {
+      [json_stringify(input.auditPoints[i])]+[input.outputs[t][i] for t in tasks]
+    },range(length(input.auditPoints))))
+  ]),
+  text("偏移组仍按原仪表复测。撤销固化、恢复分步调用后，函数仍然预测原来的读数。")
+];
+ui_artifact("report",title,ui_node("Stack",[[
+  ui_node("Heading",[title,1]),
+  text("六台仪表只提供输入和读数。先让程序学会预测，再用 "+str(total)+" 次新请求观察它如何调整协作关系。"),
+  row([metric("连续学习 · 复测通过",ratio(countTrue([r.passed for r in lessons]),length(tasks)),
+            "逐轮重置 "+ratio(countTrue([r.coldPassed for r in lessons]),length(tasks))),
+       metric("共享算子",length(units),"正常反馈后专家数 "+str(length(before.specialists))+" → "+str(length(graph.specialists))),
+       metric("正常反馈 · 固化组合",length(live),"局部偏移后 "+str(length(snapshots[-1].active.shift))+" 项")]),
+  ui_node("Tabs",[[
+    ui_node("Tab",["策略与算子",strategy]),
+    ui_node("Tab",["协作演化",teamwork]),
+    ui_node("Tab",["验收与复测",audit])
+  ]]),
+  text("这是固定输入和任务顺序下的数值模拟。结果仅适用于本次实验的算子、搜索预算和反馈序列。")
+]]))

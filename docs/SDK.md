@@ -84,6 +84,8 @@ chaos executable validate app.cxe.json
 chaos executable run app.cxe.json --input-json 7
 ```
 
+整份可执行映像的规范 JSON 最多 16,000,000 字节，包含键和容器在内最多 1,000,000 个值，最大嵌套深度 256。加载器同时检查每个模块的语法树限额和标准库源摘要。更新标准库后，若旧映像引用的模块摘要改变，请从原项目源码重新构建。
+
 ### 在其他工程使用预编译库
 
 发布者先构建模块对象，使用者仅保存 JSON 与自己的源码：
