@@ -93,7 +93,7 @@ video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:b
 .film-bottom .text-link{font-size:13px}
 .film-bottom .row{gap:16px}
 [hidden]{display:none!important}
-#film-fail{margin:12px 0 0;color:var(--orange)}
+#film-buffer{font-size:14px;color:var(--aqua);margin:8px 0}#film-fail{margin:12px 0 0;color:var(--orange)}
 .experiment .sect-header p{max-width:490px}
 .lab{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);overflow:hidden}
 .plot{padding:24px 32px 28px;min-width:0}
@@ -771,14 +771,15 @@ body:has(#report[open]){overflow:hidden}
         <div class="quick-links"><a class="text-link" href="#architecture">回放片中实验 ↗</a><a class="text-link" href="https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4">上集《谁来验证？》↓</a></div>
       </div>
       <figure>
-        <video id="movie" controls playsinline preload="metadata" poster="poster.jpg?v=f7b979050703" src="film.mp4?v=48dee45847f0" aria-label="谁能接手？">
+        <video id="movie" controls playsinline preload="metadata" poster="poster.jpg?v=f7b979050703" src="film.web.mp4?v=338aae48cd70" aria-label="谁能接手？">
           <track kind="subtitles" label="简体中文" srclang="zh" id="subtitles">
           <a href="film.mp4?v=48dee45847f0">用系统播放器观看</a>
         </video>
-        <p id="film-fail" role="alert" hidden>无法在此窗口播放。请确认同目录包含 film.mp4，或<a class="text-link" href="https://github.com/Cattmonkey/ChaosIntelligence/blob/main/showcase/film.mp4">从 GitHub 获取影片</a>。</p>
+        <p id="film-buffer" role="status" hidden>正在缓冲…</p>
+        <p id="film-fail" role="alert" hidden>无法在此窗口播放。请确认同目录包含 film.web.mp4，或<a class="text-link" href="https://github.com/Cattmonkey/ChaosIntelligence/blob/main/showcase/film.mp4">从 GitHub 获取影片</a>。</p>
         <figcaption class="film-bottom row">
-          <small>01:00 &nbsp; / &nbsp; 中文配音与字幕</small>
-          <div class="row"><a class="text-link" href="film.mp4?v=48dee45847f0" download>下载影片</a><a class="text-link" href="film.zh.vtt?v=d9132ed79e6b" download>下载字幕</a></div>
+          <small>01:00 · 中文配音与字幕</small>
+          <div class="row"><a class="text-link" href="film.mp4?v=48dee45847f0" download>下载 1080p</a><a class="text-link" href="film.zh.vtt?v=d9132ed79e6b" download>下载字幕</a></div>
         </figcaption>
       </figure>
     </div>
@@ -953,10 +954,27 @@ routeReport();
 const movie = $('movie'), failure = $('film-fail');
 const vtt = "WEBVTT\n\n00:00:00.450 --> 00:00:04.650\n三个智能体的工作，一个能接下来吗？\n\n00:00:04.990 --> 00:00:06.210\n它叫 Chaos。\n\n00:00:06.310 --> 00:00:09.760\n一门把智能体当函数的编程语言。\n\n00:00:10.100 --> 00:00:14.350\n先给它几组读数，让它自己找出平方的规律。\n\n00:00:14.900 --> 00:00:18.750\n这套算法，换一组数据，也能接着用。\n\n00:00:19.500 --> 00:00:24.900\n现在，一个算平方，一个把负数归零，第三个负责相加。\n\n00:00:25.550 --> 00:00:29.900\n光有答案还不够。我们把实测结果送回去。\n\n00:00:30.450 --> 00:00:35.350\n结果接连正确，三个角色的活儿，一个就能接下来。\n\n00:00:36.100 --> 00:00:39.850\n可要是其中一组读数，突然都多了一呢？\n\n00:00:40.700 --> 00:00:45.700\n两次出错，这一组就拆回分工。另一组照常运行。\n\n00:00:46.350 --> 00:00:50.450\n分工变了，公式没变。误差也还在。\n\n00:00:51.150 --> 00:00:55.450\n我们可以看到，哪一步出错，哪一步重新分工。\n\n00:00:56.100 --> 00:00:59.300\n打开实验，看看每一次判断的依据。\n";
 $('subtitles').src = location.protocol === 'file:' ? URL.createObjectURL(new Blob([vtt],{type:'text/vtt'})) : 'film.zh.vtt?v=d9132ed79e6b';
+const bufferHint=$('film-buffer');
+let waitingTimer;
+function hideBuffer(){
+  clearTimeout(waitingTimer);
+  bufferHint.hidden=true;
+}
+movie.addEventListener('waiting',()=>{
+  hideBuffer();
+  waitingTimer=setTimeout(()=>{
+    if(!movie.paused && !movie.error && movie.readyState<3){
+      bufferHint.textContent='正在缓冲 · '+Math.floor(movie.currentTime)+' 秒处';
+      bufferHint.hidden=false;
+    }
+  },900);
+});
+for(const event of ['playing','pause','ended','canplay'])movie.addEventListener(event,hideBuffer);
 function movieError(){
+  hideBuffer();
   failure.hidden=false;
   all('.chapters button').forEach(b=>b.disabled=true);
-  document.querySelector('.film-bottom a').hidden=true;
+  // Keep the independent HD download available if the stream cannot play.
 }
 movie.addEventListener('error',movieError);
 if(movie.error)movieError();

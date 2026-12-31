@@ -38,6 +38,6 @@
 - [生物智能探索](https://chaosl.starsatai.com/#bio)观察改变第一次输入后，合成信号的状态差异如何消退。
 - [神经网络训练](https://chaosl.starsatai.com/#lab)用五轮 Apple GPU 实测结果比较不同候选。前两项为软件模拟。[实验源码](../examples/feedback/README.md)
 
-这些程序独立运行。官网回放已记录的结果。将 `index.html`、`film.mp4`、`film.zh.vtt`、`poster.jpg` 保存在同一目录即可离线观看和体验报告，文档与仓库链接需要网络。
+这些程序独立运行。官网回放已记录的结果。将 `index.html`、`film.web.mp4`、`film.zh.vtt`、`poster.jpg` 保存在同一目录即可离线观看和体验报告，如需离线下载 1080p 原片，请一并保存 `film.mp4`。文档与仓库链接需要网络。
 
 [早期影片《第五次更新》](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/v0.158.0/showcase/film.mp4)
