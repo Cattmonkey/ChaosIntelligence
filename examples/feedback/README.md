@@ -64,6 +64,10 @@
 
 运行 `./bin/chaos run --example invent`，查看[空库探测](invent.chaos)和独立验收结果。按[手册](../../docs/INVENTION.md)运行 `python3 -m examples.feedback.invention_study --html invention.html > invention.json`，在[实验报告](invention-report.chaos)中逐轮比较四种策略。
 
+## 智能体能自己提出一个新目标吗？
+
+运行 `./bin/chaos run --example growth`，看[离线 Bot](growth.chaos)如何组合两个函数。按[手册](../../docs/GROWTH.md)运行 `python3 -m examples.feedback.growth_study --html growth.html > growth.json`，在[交互报告](growth-report.chaos)中比较复用路径和后续反馈。
+
 ## 看见一个比特，能决定下一步吗？
 
 [bell.chaos](bell.chaos) 用四个复振幅表示两个量子比特。先对第一位做 Hadamard 变换，再做受控翻转，得到 Bell 态 `(|00⟩ + |11⟩) / √2`。程序分别计算两个测量结果，用振幅模方求概率，投影后除以概率的平方根恢复归一化。

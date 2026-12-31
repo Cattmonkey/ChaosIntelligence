@@ -219,6 +219,13 @@
       "description": "从空白网络开始选择探测点，识别两个输入的交互，独立验收。比较四种策略的读取成本和复测结果。"
     },
     {
+      "id": "growth",
+      "path": "GROWTH.md",
+      "title": "开放式能力进化",
+      "section": "语言与计算",
+      "description": "让智能体自主选课、提出新目标、组合非线性函数，再用后续任务判断哪些依赖值得保留。"
+    },
+    {
       "id": "adaptation",
       "path": "ADAPTATION.md",
       "title": "响应变化与跨智能体学习",

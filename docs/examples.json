@@ -80,6 +80,18 @@
     "expect": ["quiet",5,[0,2],0]
   },
   {
+    "id": "growth-goal",
+    "expect": ["left","right","accepted",["left","right"],169.0]
+  },
+  {
+    "id": "growth-feedback",
+    "expect": [true,["energy","load"],0,1,1]
+  },
+  {
+    "id": "growth-hidden",
+    "expect": ["construct",[[0,"square"]],81.0]
+  },
+  {
     "id": "discover-choose",
     "expect": ["identified",[9,-1],[6,4]]
   },

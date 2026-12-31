@@ -37,6 +37,7 @@
 | 22. 如何让 Bot 自己选下一课 | [自主课程与能力评估](CURRICULUM.md) · [运行 Bot](../examples/feedback/curriculum.chaos) |
 | 23. 如何复用旧能力，学会非线性读数 | [自主神经结构搜索与跨任务迁移](STRUCTURE.md) · [运行 Bot](../examples/feedback/structure.chaos) |
 | 24. 空白网络先测什么，何时改变探测顺序 | [自主探测与网络构造](INVENTION.md) · [运行 Bot](../examples/feedback/invent.chaos) |
+| 25. 怎样提出新目标，判断旧函数是否还有用 | [开放式能力进化](GROWTH.md) · [运行 Bot](../examples/feedback/growth.chaos) |
 
 project ZIP、portable SDK ZIP 与 wheel 的用途不同，选择方式见[安装](INSTALLATION.md)。项目目录不是内置 Python 的独立 exe；纯计算可离线，首次完整 IDE／模型依赖需要显式 setup。
 

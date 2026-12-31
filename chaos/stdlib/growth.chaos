@@ -1,0 +1,495 @@
+// A snapshot contains an ordered graph of numerical functions. A reference
+// is either a raw input index or the name of an earlier, verified function.
+// Never evaluate a signal name as code, or serialize observers and examiners.
+import "std/structure" as S;
+import "std/curriculum" as U;
+import "std/memory" as M;
+
+let bound = 9007199254740991;
+fn count(n) { type_of(n) == "Int" && n >= 0 && n <= bound }
+fn bounded(n) { (type_of(n) == "Int" || type_of(n) == "Number") && abs(n) <= bound }
+fn label(name:String) {
+  if length(trim(name)) == 0 || length(name) > 64 { throw "Invalid signal name" } else { name }
+}
+fn shape(width:Int,capacity:Int) {
+  if width < 1 || width > 4 || capacity < 1 || capacity > 6 {
+    throw "Expected 1..4 axes and 1..6 capabilities"
+  } else { null }
+}
+fn create(width:Int, capacity:Int=6) -> Record {
+  shape(width,capacity);
+  {schema:1,width:width,capacity:capacity,turn:0,cursor:0,events:0,defer:[],nodes:[]}
+}
+
+// A source is [ref], a proposed intermediate [ref,"square"], or
+// [left,right,sign]. Derive dependencies and reject invalid forward links.
+fn dependencies(sources:List,width,known) {
+  var parents = [];
+  for src in sources {
+    let n = length(src);
+    if type_of(src) != "List" || n < 1 || n > 3 ||
+       (n == 2 && src[1] != "square") ||
+       (n == 3 && (src[0] == src[1] || !contains([-1,1],src[2]))) {
+      throw "Invalid intermediate expression"
+    } else { null };
+    for ref in (if n == 3 { take(2,src) } else { [src[0]] }) {
+      if type_of(ref) == "Int" {
+        if ref < 0 || ref >= width { throw "Invalid input axis" } else { null }
+      } else {
+        if !contains(known,ref) { throw "Missing or forward dependency" } else { null };
+        if !contains(parents,ref) { parents = append(parents,ref) } else { null }
+      }
+    }
+  };
+  parents
+}
+
+fn checked(raw:Record) {
+  let s = process_step(raw).state;
+  if sort(keys(s)) != ["capacity","cursor","defer","events","nodes","schema","turn","width"] ||
+     s.schema != 1 || !count(s.turn) || !count(s.cursor) || s.cursor >= 90 || !count(s.events) || type_of(s.nodes) != "List" {
+    throw "Invalid growth state"
+  } else { null };
+  shape(s.width,s.capacity);
+  if length(s.nodes) > s.capacity || length(s.nodes) > s.turn { throw "Invalid graph size" } else { null };
+  var known = [];
+  var lastBorn = 0;
+  var uses = 0;
+  for n in s.nodes {
+    if sort(keys(n)) != ["activation","born","hits","name","parents","recent","seen","sources","transfers","uses","weights"] ||
+       contains(known,label(n.name)) || !count(n.born) || n.born <= lastBorn || n.born > s.turn ||
+       !contains(["linear","square","relu"],n.activation) || type_of(n.weights) != "List" ||
+       !contains([1,2],length(n.weights)) || length(n.sources) != length(n.weights) ||
+       !all(bounded,n.weights) || n.parents != dependencies(n.sources,s.width,known) {
+      throw "Invalid capability graph"
+    } else { null };
+    if !count(n.uses) || !count(n.hits) || n.hits > n.uses || !count(n.transfers) ||
+       n.uses+n.transfers > s.events || type_of(n.recent) != "List" ||
+       length(n.recent) != min([n.uses,4]) || !all(fn(b) { type_of(b) == "Bool" },n.recent) ||
+       type_of(n.seen) != "List" || length(n.seen) > 20 ||
+       !all(fn(k) { type_of(k) == "String" && length(k) <= 160 },n.seen) {
+      throw "Invalid usage history"
+    } else { null };
+    let hits = length([b for b in n.recent if b]);
+    let split = length(n.seen)-min([8,n.uses]);
+    if hits > n.hits || n.hits-hits > n.uses-length(n.recent) ||
+       split < 4 || split > 12 || length(set_of(n.seen)) != length(n.seen) {
+      throw "Inconsistent feedback counters"
+    } else { null };
+    lastBorn = n.born;
+    uses = uses+n.uses;
+    known = append(known,n.name)
+  };
+  if uses > s.events || type_of(s.defer) != "List" || length(s.defer) > min([6,s.turn]) ||
+     length(set_of(s.defer)) != length(s.defer) || any(fn(k) { contains(known,label(k)) },s.defer) {
+    throw "Invalid growth counters"
+  } else { s }
+}
+
+// Normalize coordinates for split checks. Count Int and integral Number as
+// the same point while keeping numeric types unchanged for actual inference.
+fn key(x:List,width) {
+  if length(x) != width || !all(bounded,x) { throw "Invalid observation vector" } else { null };
+  json_stringify([if type_of(v) == "Int" || v > floor(v) { v } else { floor(v) } for v in x])
+}
+fn closure(nodes,name) {
+  var wanted = [name];
+  for n in reverse(nodes) {
+    if contains(wanted,n.name) { wanted = wanted+n.parents } else { null }
+  };
+  let path = [n for n in nodes if contains(wanted,n.name)];
+  if length(path) == 0 { throw "Unknown capability" } else { path }
+}
+
+fn column(ref,xs,outputs) {
+  if type_of(ref) == "Int" { [x[ref] for x in xs] } else { outputs[ref] }
+}
+fn feature(src,xs,outputs) {
+  let a = column(src[0],xs,outputs);
+  if length(src) == 1 { return a } else { null };
+  if length(src) == 2 { return [v*v for v in a] } else { null };
+  let b = column(src[1],xs,outputs);
+  [p[0]+src[2]*p[1] for p in zip(a,b)]
+}
+fn evaluate(n,xs,outputs) {
+  fn term(i) {
+    let zs = feature(n.sources[i],xs,outputs);
+    let w = n.weights[i];
+    if n.activation == "linear" { [w*z for z in zs] }
+    else if n.activation == "square" { [w*(z*z) for z in zs] }
+    else { [if z > 0 { w*z } else { 0 } for z in zs] }
+  }
+  let a = term(0);
+  let ys = if length(n.weights) == 1 { a }
+           else { [p[0]+p[1] for p in zip(a,term(1))] };
+  if !all(bounded,ys) { throw "Capability output exceeds numeric range" } else { ys }
+}
+fn execute(nodes,xs) {
+  var outputs = {};
+  for n in nodes { outputs = set(outputs,n.name,evaluate(n,xs,outputs)) };
+  outputs
+}
+fn compile(state:Record,name:String) -> Function {
+  let s = checked(state);
+  let path = closure(s.nodes,name);
+  fn run(x:List) { key(x,s.width); execute(path,[x])[name][0] }
+  run
+}
+
+fn metrics(n) {
+  {uses:n.uses,hits:n.hits,recent:n.recent,transfers:n.transfers,score:2*n.hits-n.uses+n.transfers}
+}
+fn value(state:Record) -> Record {
+  var result = {};
+  for n in checked(state).nodes { result = set(result,n.name,metrics(n)) };
+  result
+}
+
+// Only a downstream success credits its distinct dependencies. A wrong
+// answer is evidence about the requested output, not about each ancestor.
+fn assessChecked(s,sample:Record) {
+  let fields = sort(keys(sample));
+  if s.events >= bound || (fields != ["name","x","y"] && fields != ["born","name","x","y"]) ||
+     !bounded(sample.y) {
+    throw "Expected a fresh measured result"
+  } else { null };
+  let name = label(sample.name);
+  let path = closure(s.nodes,name);
+  if get(sample,"born",path[-1].born) != path[-1].born { throw "Stale capability version" } else { null };
+  let id = key(sample.x,s.width);
+  // Never credit replayed examples through a non-canonical checkpoint.
+  for token in path[-1].seen {
+    if key(parse_json(token),s.width) != token { throw "Invalid assessment history" } else { null }
+  };
+  if contains(path[-1].seen,id) { throw "An assessment needs a new input" } else { null };
+  let prediction = execute(path,[sample.x])[name][0];
+  let ok = abs(prediction-sample.y) <= 0;
+  let credit = if ok { [n.name for n in path] } else { [] };
+  fn update(n) {
+    if n.name == name {
+      let recent = append(if length(n.recent) == 4 { drop(1,n.recent) } else { n.recent },ok);
+      let seen = append(if n.uses >= 8 { take(length(n.seen)-8,n.seen)+drop(length(n.seen)-7,n.seen) }
+                        else { n.seen },id);
+      merge(n,{uses:n.uses+1,hits:n.hits+(if ok { 1 } else { 0 }),recent:recent,seen:seen})
+    } else if contains(credit,n.name) { set(n,"transfers",n.transfers+1) } else { n }
+  }
+  {state:merge(s,{events:s.events+1,nodes:map(update,s.nodes)}),name:name,born:path[-1].born,
+   correct:ok,prediction:prediction,credited:credit}
+}
+
+fn assess(state:Record,sample:Record) -> Record {
+  assessChecked(checked(state),sample)
+}
+
+fn prepare(s,rows) {
+  if length(rows) < 3 || length(rows) > 6 { throw "Expected 3..6 observations" } else { null };
+  let names = sort(keys(rows[0].signals));
+  if length(names) < 1 || length(names) > 6 { throw "Expected 1..6 channels" } else { null };
+  for name in names { label(name) };
+  var seen = [];
+  for r in rows {
+    if sort(keys(r)) != ["signals","x"] || sort(keys(r.signals)) != names || !all(bounded,values(r.signals)) {
+      throw "Inconsistent signal window"
+    } else { null };
+    let id = key(r.x,s.width);
+    if contains(seen,id) { throw "Duplicate measurement" } else { seen = append(seen,id) }
+  };
+  let xs = [r.x for r in rows];
+  let outputs = execute(s.nodes,xs);
+  var drift = [];
+  var gaps = {};
+  var choice = null;
+  var retry = null;
+  var quiet = [];
+  for name in names {
+    let ys = [r.signals[name] for r in rows];
+    if has(outputs,name) {
+      if any(fn(p) { abs(p[0]-p[1]) > 0 },zip(outputs[name],ys)) { drift = append(drift,name) } else { null }
+    } else {
+      var gap = sum(map(abs,ys));
+      if gap <= 0 { quiet = append(quiet,name); continue } else { null };
+      for old in values(outputs) {
+        let cost = sum([abs(p[0]-p[1]) for p in zip(old,ys)]);
+        if cost < gap { gap = cost } else { null }
+      };
+      gaps = set(gaps,name,gap);
+      if contains(s.defer,name) {
+        if retry == null || gap < gaps[retry] { retry = name } else { null }
+      }
+      else if choice == null || gap < gaps[choice] { choice = name } else { null }
+    }
+  };
+  // In a stable window try each residual at least once before retrying.
+  let deferred = if choice == null { [] } else { [k for k in s.defer if has(gaps,k)] };
+  if choice == null { choice = retry } else { null };
+  let why = if length(drift) > 0 { "drift" } else if choice != null { "nearest" }
+            else if length(quiet) > 0 { "quiet" } else { "mastered" };
+  let goal = {name:if why == "nearest" { choice } else { null },reason:why,gaps:gaps,drift:drift,quiet:quiet};
+  {goal:goal,xs:xs,seen:seen,outputs:outputs,channels:names,deferred:deferred}
+}
+
+fn plan(state:Record,rows:List) -> Record {
+  prepare(checked(state),process_step(rows).state).goal
+}
+
+fn initNode(s,name,parents,sources,activation,weights) {
+  {name:name,born:s.turn+1,parents:parents,sources:sources,activation:activation,
+   weights:weights,uses:0,hits:0,transfers:0,recent:[],seen:[]}
+}
+
+// Keep one search budget across reuse, signed projections and a latent
+// square subgoal. A hidden feature is admitted only with its final output.
+fn search(s,view,ys,limit,omit) {
+  let axes = range(s.width);
+  let parents = [n.name for n in reverse(s.nodes) if n.name != omit];
+  let refs = parents+axes;
+  var tried = 0;
+  fn attempt(sources) {
+    let columns = [feature(src,view.xs,view.outputs) for src in sources];
+    // Raw columns have already passed validation. Only generated columns
+    // may exceed the range accepted by the shared fitter.
+    if length(sources[0]) > 1 && any(fn(c) { max(map(abs,c)) > bound },columns) {
+      return null
+    } else { null };
+    let fit = S.fit(columns,ys,limit=limit-tried);
+    tried = tried+fit.tried;
+    if fit.reason != "candidate" { return null } else { null };
+    let chosen = [sources[i] for i in fit.indices];
+    let used = dependencies(chosen,s.width,parents);
+    let intermediate = [src for src in chosen if length(src) > 1];
+    let op = if length(intermediate) > 0 { "construct" }
+             else if length(used) > 0 { "compose" } else { "learn" };
+    let node = initNode(s,view.goal.name,used,chosen,fit.activation,fit.weights);
+    {reason:"candidate",operation:op,node:node,tried:tried,parents:used,subgoals:intermediate}
+  }
+  let first = attempt([[r] for r in refs]);
+  if first != null { return first } else { null };
+  for i in range(length(refs)) {
+    for j in range(i+1,length(refs)) {
+      if tried == limit { break } else { null };
+      let signed = attempt([[refs[i],refs[j],1],[refs[i],refs[j],-1]]);
+      if signed != null { return signed } else { null }
+    };
+    if tried == limit { break } else { null }
+  };
+  if tried < limit {
+    for r in refs {
+      let hidden = attempt([[r,"square"]]);
+      if hidden != null { return hidden } else { null };
+      if tried == limit { break } else { null }
+    }
+  } else { null };
+  {reason:if tried == limit { "budget" } else { "training" },tried:tried,
+   parents:[],subgoals:[],operation:"search",node:null}
+}
+
+async fn review(s,view,node,examine,goal=null) {
+  let result = examine(if goal == null { node.name } else { process_step(goal).state });
+  let raw = if type_of(result) == "Task" {
+    async with task_group() as group { await group.spawn(result) }
+  } else { result };
+  let tests = process_step(raw).state;
+  if goal != null && tests == [] { return null } else { null };
+  if type_of(tests) != "List" || length(tests) < 1 || length(tests) > 6 {
+    throw "Expected 1..6 independent tests"
+  } else { null };
+  var seen = view.seen;
+  for sample in tests {
+    if sort(keys(sample)) != ["x","y"] || !bounded(sample.y) { throw "Invalid test sample" } else { null };
+    let id = key(sample.x,s.width);
+    if contains(seen,id) { throw "Duplicate training or test input" } else { seen = append(seen,id) }
+  };
+  let path = closure(append(s.nodes,node),node.name);
+  let predictions = execute(path,[sample.x for sample in tests])[node.name];
+  let errors = [abs(p[0].y-p[1]) for p in zip(tests,predictions)];
+  {errors:errors,seen:seen}
+}
+
+// Replacement is opt-in. Protect every dependency, currently visible goal
+// and untested leaf. A proposed replacement must still pass its own exam.
+fn weakest(s,channels) {
+  var protected = channels;
+  for n in s.nodes { protected = protected+n.parents };
+  var victim = null;
+  var score = 0;
+  for n in s.nodes {
+    if !contains(protected,n.name) && n.uses >= 3 && !n.recent[-1] && metrics(n).score < score {
+      victim = n.name;
+      score = metrics(n).score
+    } else { null }
+  };
+  victim
+}
+
+async fn advance(s,rows,examine,limit,replace) {
+  let view = prepare(s,rows);
+  let goal = view.goal;
+  let paused = merge(goal,{state:s,accepted:false,parents:[],subgoals:[],tried:0,errors:[],
+                           operation:"retain",retired:null});
+  if goal.name == null { return paused } else { null };
+  if s.turn == bound { return set(paused,"reason","limit") } else { null };
+  let full = length(s.nodes) == s.capacity;
+  let victim = if full && replace { weakest(s,view.channels) } else { null };
+  if full && victim == null { return set(paused,"reason","capacity") } else { null };
+  let ys = [r.signals[goal.name] for r in rows];
+  let draft = search(s,view,ys,limit,victim);
+  let report = merge(paused,{operation:draft.operation,tried:draft.tried,
+                             parents:draft.parents,subgoals:draft.subgoals});
+  let next = merge(s,{turn:s.turn+1,defer:append(view.deferred,goal.name)});
+  if draft.reason != "candidate" { return merge(report,{reason:draft.reason,state:next}) } else { null };
+  let train = evaluate(draft.node,view.xs,view.outputs);
+  if any(fn(p) { abs(p[0]-p[1]) > 0 },zip(train,ys)) {
+    return merge(report,{reason:"training",state:next})
+  } else { null };
+  let exam = await review(s,view,draft.node,examine);
+  if max(exam.errors) > 0 {
+    return merge(report,{reason:"holdout",state:next,errors:exam.errors})
+  } else { null };
+  let kept = [n for n in s.nodes if n.name != victim];
+  let node = set(draft.node,"seen",exam.seen);
+  let adopted = merge(next,{nodes:append(kept,node),defer:view.deferred});
+  merge(report,{reason:"accepted",accepted:true,state:adopted,born:node.born,errors:exam.errors,retired:victim})
+}
+
+fn controls(limit:Int) {
+  if limit < 1 || limit > 64 { throw "Expected a search budget of 1..64" } else { null }
+}
+
+async fn step(state:Record, rows:List, examine:Function, *, limit:Int=32, replace:Bool=false) -> Record {
+  controls(limit);
+  await advance(checked(state),process_step(rows).state,examine,limit,replace)
+}
+
+// No target column required. Select pairs by past use and evaluate only
+// a bounded slice of the frontier. Probe novelty is not proof of utility.
+fn frontier(s,probes,replace) {
+  if length(probes) < 3 || length(probes) > 6 { throw "Expected 3..6 probes" } else { null };
+  let seen = [key(x,s.width) for x in probes];
+  if length(set_of(seen)) != length(seen) { throw "Duplicate probe" } else { null };
+  let full = length(s.nodes) == s.capacity;
+  let empty = {goal:null,reason:"quiet",cursor:s.cursor};
+  if length(s.nodes) < 2 { return empty } else { null };
+  let victim = if full && replace { weakest(s,[]) } else { null };
+  let eligible = [n for n in s.nodes if n.name != victim];
+  let size = length(eligible);
+  if full && (victim == null || size < 2) { return set(empty,"reason","capacity") } else { null };
+  if s.turn == bound { return set(empty,"reason","limit") } else { null };
+  let outputs = execute(s.nodes,probes);
+  let scores = [metrics(n).score for n in eligible];
+  var pairs = [];
+  var best = null;
+  for i in range(size) {
+    for j in range(i+1,size) {
+      let item = {i:i,j:j,score:scores[i]+scores[j]};
+      if best == null || item.score > best.score {
+        if best != null { pairs = append(pairs,best) } else { null };
+        best = item
+      } else { pairs = append(pairs,item) }
+    }
+  };
+  pairs = [best]+pairs;
+  var name = "_goal"+str(s.turn+1);
+  while has(outputs,name) { name = name+"_" };
+  let kinds = ["square","relu","linear"];
+  let slots = length(pairs)*6;
+  var cursor = s.cursor % slots;
+  for offset in range(min([slots,6])) {
+    let pair = pairs[floor(cursor/6)];
+    let a = eligible[pair.i].name;
+    let b = eligible[pair.j].name;
+    let sign = if cursor % 2 == 0 { 1 } else { -1 };
+    let kind = kinds[floor((cursor % 6)/2)];
+    cursor = (cursor+1) % slots;
+    let source = [[a,b,sign]];
+    let col = feature(source[0],probes,outputs);
+    if kind == "square" && max(map(abs,col)) > sqrt(bound) { continue } else { null };
+    if max(map(abs,col)) > bound { continue } else { null };
+    let node = initNode(s,name,[a,b],source,kind,[1]);
+    let ys = evaluate(node,probes,outputs);
+    if max(ys) <= min(ys) { continue } else { null };
+    var novel = true;
+    for old in values(outputs) {
+      if all(fn(p) { abs(p[0]-p[1]) <= 0 },zip(old,ys)) { novel = false; break } else { null }
+    };
+    if novel {
+      let goal = {name:name,parents:node.parents,sources:source,activation:kind,weights:[1],replace:victim};
+      return {reason:"proposal",goal:goal,seen:seen,node:node,cursor:cursor}
+    } else { null }
+  };
+  merge(empty,{cursor:cursor,reason:"duplicate"})
+}
+
+fn propose(state:Record,probes:List,*,replace:Bool=false) {
+  frontier(checked(state),process_step(probes).state,replace).goal
+}
+
+async fn exploreChecked(s,probes:List,examine,replace) {
+  let f = frontier(s,process_step(probes).state,replace);
+  let result = {state:s,goal:f.goal,accepted:false,operation:"propose",name:null,retired:null,
+                reason:f.reason,errors:[]};
+  if f.goal == null { return set(result,"state",set(s,"cursor",f.cursor)) } else { null };
+  let test = await review(s,f,f.node,examine,f.goal);
+  let next = merge(s,{turn:s.turn+1,cursor:f.cursor});
+  let event = merge(result,{name:f.goal.name,state:next});
+  if test == null { return set(event,"reason","declined") } else { null };
+  if max(test.errors) > 0 { return merge(event,{reason:"holdout",errors:test.errors}) } else { null };
+  let node = set(f.node,"seen",test.seen);
+  let kept = [n for n in s.nodes if n.name != f.goal.replace];
+  let adopted = set(next,"nodes",append(kept,node));
+  merge(event,{state:adopted,born:node.born,reason:"accepted",accepted:true,errors:test.errors,retired:f.goal.replace})
+}
+
+async fn explore(state:Record,probes:List,examine:Function,*,replace:Bool=false) -> Record {
+  await exploreChecked(checked(state),probes,examine,replace)
+}
+
+// One protocol for both Process and compare-and-exchange. Only "learn"
+// reads live channels. Late feedback cannot request a new examination.
+async fn dispatch(raw,event,observe,examine,limit,replace) {
+  let s = checked(raw);
+  if event == null { return {state:s,operation:"retain",reason:"waiting"} } else { null };
+  let request = process_step(event).state;
+  if keys(request) == ["assess"] {
+    if !has(request.assess,"born") { throw "Expected capability version for delayed feedback" } else { null };
+    return set(assessChecked(s,request.assess),"operation","assess")
+  } else { null };
+  if keys(request) == ["explore"] {
+    return await exploreChecked(s,request.explore,examine,replace)
+  } else { null };
+  if keys(request) != ["learn"] || type_of(request.learn) != "List" ||
+     length(request.learn) < 3 || length(request.learn) > 6 {
+    throw "Expected a learn, explore or assess event"
+  } else { null };
+  let rows = await U.collect(request.learn,observe,width=s.width);
+  await advance(s,rows,examine,limit,replace)
+}
+
+fn controller(observe:Function,examine:Function,*,limit:Int=32,replace:Bool=false) -> Function {
+  controls(limit);
+  async fn transition(ctx:Record) {
+    let r = await dispatch(ctx.state,ctx.input,observe,examine,limit,replace);
+    let event = merge(remove(r,"state"),{turn:r.state.turn,events:r.state.events});
+    process_step(r.state,event,false)
+  }
+  transition
+}
+
+async fn revise(key:String,expected:Int,event,observe:Function,examine:Function,*,
+                initial=null,limit:Int=32,replace:Bool=false) -> Record {
+  controls(limit);
+  if expected < 0 || expected >= bound { throw "Invalid revision" } else { null };
+  let cell = M.read(key);
+  if cell.revision != expected { return {status:"conflict",revision:cell.revision} } else { null };
+  if cell.exists && initial != null { throw "Existing growth state" } else { null };
+  if !cell.exists && (initial == null || initial.turn != 0 || initial.events != 0) {
+    throw "Expected a new growth state"
+  } else { null };
+  let prior = if cell.exists { cell.value } else { initial };
+  let r = await dispatch(prior,event,observe,examine,limit,replace);
+  if r.state == prior { return merge(r,{status:"retained",revision:expected}) } else { null };
+  let saved = M.compare_exchange(key,expected,r.state);
+  if saved.swapped { merge(r,{status:"stored",revision:saved.revision}) }
+  else { {status:"conflict",revision:saved.revision} }
+}
+
+export {create,plan,step,compile,value,assess,propose,explore,controller,revise};
