@@ -1,0 +1,3 @@
+// 保留在磁盘上的原函数。
+fn predict(x) { x }
+export {predict};

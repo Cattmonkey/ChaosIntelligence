@@ -1,0 +1,51 @@
+import "policy.chaos" as Policy;
+
+fn render(trial, tests, samples, x, answer) {
+  fn metric(label, value, detail) {
+    ui_node("Metric", [label, str(value), detail])
+  }
+  let overview = ui_node("Stack", [[
+    metric("新输入", x, "未参与本次训练"),
+    metric("原函数", Policy.predict(x), "磁盘上的版本"),
+    metric("候选函数", answer, "通过验证后调用")
+  ], "row", "large"]);
+  fn compare(row) {
+    let test = tests[row.index];
+    [test.input, trial.replay[row.index].actual, row.actual, test.expect]
+  }
+  let results = ui_node("Stack", [[
+    ui_node("Table", [
+      ["输入", "第一轮", "第二轮", "预期"], map(compare, trial.checks)
+    ]),
+    ui_node("Text", ["第一轮数值来自同一版本复测。第二轮通过全部独立用例。"])
+  ]]);
+  fn draft(i) {
+    let row = trial.history[i];
+    let decision = if row.accepted { "保留" } else { "未采用" };
+    ["第 " + str(i + 1) + " 轮", length(row.failed), decision]
+  }
+  let changes = ui_node("Stack", [[
+    ui_node("Table", [["候选", "失败数", "决策"], map(draft, [0, 1])]),
+    ui_node("Stack", [[
+      ui_node("Card", ["第一轮", [ui_node("Code", [trial.first, "chaos"])]]),
+      ui_node("Card", ["第二轮", [ui_node("Code", [trial.second, "chaos"])]])
+    ], "row"])
+  ]]);
+  let observations = ui_node("Stack", [[
+    ui_node("Table", [["输入", "观测值"], samples]),
+    ui_node("Text", ["神经网络拟合结果　权重 " + str(trial.model.weight)
+      + "　偏置 " + str(trial.model.bias)])
+  ]]);
+  let network = ui_node("RuntimeGraph", ["本次运行", "radial", "run", "dark"]);
+  ui_artifact("report", "差一 · 函数演化实验", ui_node("Stack", [[
+    ui_node("Heading", ["差一 · 函数演化实验", 1]),
+    overview,
+    ui_node("Tabs", [[
+      ui_node("Tab", ["验收结果", [results]]),
+      ui_node("Tab", ["改写记录", [changes]]),
+      ui_node("Tab", ["原始观测", [observations]]),
+      ui_node("Tab", ["运行网络", [network]])
+    ]])
+  ]]))
+}
+export {render};

@@ -17,13 +17,15 @@ Take an order that exceeds its budget. Let code calculate the total in cents and
 
 <a id="film"></a>
 
-## The Eleventh Reading · Which team should change?
+## Off by One · How do you test a function that a program rewrites?
 
-[![Three researchers portray three parts of a calculation in The Eleventh Reading](showcase/preview.gif)](https://chaosl.starsatai.com/#film)
+[![Off by One. Edit Chaos code, inspect the test results and trace the run in the IDE.](showcase/preview.gif)](https://chaosl.starsatai.com/#film)
 
-[Watch the 60-second film](https://chaosl.starsatai.com/#film) · [Download 1080p](https://chaosl.starsatai.com/film.mp4) · [Chinese captions](showcase/film.zh.vtt) · [Replay the experiment](https://chaosl.starsatai.com/#architecture) · [Production notes](showcase/README.md)
+[Watch the 60-second recording](https://chaosl.starsatai.com/#film) · [Run the example](examples/showcase/one-off/README.md) · [Download 1080p](https://chaosl.starsatai.com/film.mp4) · [Chinese captions](showcase/film.zh.vtt) · [Production notes](showcase/README.md)
 
-Two tasks each combine three roles into a single function. On requests 9 and 11, task E reads one unit above its prediction. **Only E returns to three roles. F keeps its combined function.** The error remains visible for investigation. The researchers are fictional. The run records come from a [synthetic experiment on main](docs/ARCHITECTURE.md).
+For input `14`, the first candidate returns `42`. The test expects `43`. A local agent passes three observations to a neural network. The program first uses the learned weight alone, then includes the learned bias. **All three tests fail on the first attempt and pass on the second.** The IDE shows the calls behind the result.
+
+Change `await report(20)` to `await report(30)` in [main.chaos](examples/showcase/one-off/main.chaos). Save and rerun. The candidate’s output changes from `61` to `91`. The original function on disk still returns its input. The example runs offline without an API key.
 
 ## Combine an agent and a function in four lines
 
@@ -53,7 +55,7 @@ The blank, incorrect and correct answers yield **`[false, false, true]`**. [Get 
 
 [Watch “Who Verifies?”](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · [Inspect the test results](https://chaosl.starsatai.com/#experiment)
 
-In the [local experiment](examples/learning-core/main.chaos), the first candidate returns `42` for input `14`. It fails all three held-out cases. The next candidate restores the learned intercept and returns `43`. Inspect the passing code without changing the original.
+The [quickstart program](examples/learning-core/main.chaos) creates an offline report of the two attempts. The [film example](examples/showcase/one-off/README.md) also reruns the first candidate, applies the accepted one to a fresh input and shows a runtime graph in the IDE.
 
 Download the [project ZIP](https://github.com/Cattmonkey/ChaosIntelligence/releases/latest/download/Chaos-Project.zip), extract it and run `./chaos quickstart --open` in the folder containing `main.chaos`. On Windows use `.\chaos.cmd quickstart --open`. This creates an editable experiment and offline report in a new `chaos-lab` folder. Requires Python 3.9+. No model key needed.
 
@@ -163,7 +165,7 @@ Chaos has its own language semantics and documented computational core. Complete
 
 ## Earlier films
 
-[Can One Agent Take Over?](https://github.com/Cattmonkey/ChaosIntelligence/blob/afedcfb35ad4679b53a327db445c5489d37181ad/showcase/film.mp4) · [Who Verifies?](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4)
+[The Eleventh Reading](https://github.com/Cattmonkey/ChaosIntelligence/blob/6beda87b7a3bff9489c5ceeb03dccd0a98eadea9/showcase/film.mp4) · [Replay the collaboration experiment](https://chaosl.starsatai.com/#architecture) · [Can One Agent Take Over?](https://github.com/Cattmonkey/ChaosIntelligence/blob/afedcfb35ad4679b53a327db445c5489d37181ad/showcase/film.mp4) · [Who Verifies?](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4)
 
 <a id="research-film"></a>
 

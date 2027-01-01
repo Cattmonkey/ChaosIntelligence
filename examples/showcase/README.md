@@ -1,8 +1,16 @@
-# 跟着首页动图操作
+# 跟着 Chaos IDE 实录编程
 
-这两个示例与[项目首页](../../README.md)动图使用同一份语言代码，可在 Chaos 0.154.3 运行。无需模型密钥，不调用外部工具；`local` Agent 进行确定性的结构检查，不是大模型推理。
+## 《差一》 · 程序改写函数，谁来验收？
 
-[▶ 播放／下载 40 秒演示](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/docs/assets/showcase/overview.mp4)：00:00 编写与排版 → 00:08 运行与事件 → 00:15 交互报告 → 00:26 网络与节点详情。视频为无配音的中文步骤字幕演示；下文提供完整操作步骤。
+[观看 60 秒实录](https://chaosl.starsatai.com/#film) · [打开四个源码文件与复现步骤](one-off/README.md)
+
+在编辑器里运行同一组测试，比较两个候选函数，再打开运行网络追踪这次调用。把输入从 20 改成 30 后，候选返回 91，原函数依然返回 30。这个示例使用 Chaos v0.159.0 的本地智能体，无需模型密钥。
+
+## 早期演示 · 从编辑器到交互报告
+
+下面两个练习使用 Chaos v0.154.3 的演示代码。`local` 智能体在本地进行确定性的结构检查。
+
+[播放或下载 40 秒演示](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/main/docs/assets/showcase/overview.mp4) · 00:00 编写与排版 → 00:08 运行与事件 → 00:15 交互报告 → 00:26 网络与节点详情。
 
 ## 准备一个练习目录
 
