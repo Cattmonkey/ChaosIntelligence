@@ -17,13 +17,15 @@
 
 <a id="film"></a>
 
-## 《第十一次》 · 一组读数变了，谁需要重新分工？
+## 《差一》 · 程序改了自己的函数，谁来验收？
 
-[![60 秒短片《第十一次》。三位研究者演绎三个计算角色，程序根据反馈调整分工。](showcase/preview.gif)](https://chaosl.starsatai.com/#film)
+[![《差一》实录，编辑 Chaos 代码，运行测试，检查调用记录，改动参数后重新运行](showcase/preview.gif)](https://chaosl.starsatai.com/#film)
 
-[▶ 看 60 秒短片](https://chaosl.starsatai.com/#film) · [下载 1080p](https://chaosl.starsatai.com/film.mp4) · [中文字幕](showcase/film.zh.vtt) · [回放实验](https://chaosl.starsatai.com/#architecture) · [幕后与往期](showcase/README.md)
+[▶ 看 60 秒实录](https://chaosl.starsatai.com/#film) · [跟着运行片中程序](examples/showcase/one-off/README.md) · [下载 1080p](https://chaosl.starsatai.com/film.mp4) · [中文字幕](showcase/film.zh.vtt) · [幕后与往期](showcase/README.md)
 
-两项任务都把三个角色的工作合成了一个函数。第 9 次和第 11 次请求，任务 E 的读数都比预测多 1。**只有 E 恢复分工，F 继续合并执行。** 误差仍在，可以逐步追查。片中人物为虚构角色，程序记录来自主分支的[合成数据实验](docs/ARCHITECTURE.md)。
+输入 `14`，第一版候选算出 `42`，测试要求 `43`。本地智能体把三组观测交给神经网络。程序先用学到的权重，再加上学到的偏置。**同样三项测试，从全错到全对。** 打开 IDE 的运行网络，可以追踪这次调用。
+
+把 [main.chaos](examples/showcase/one-off/main.chaos) 最后一行的 `await report(20)` 改成 `await report(30)`，保存并重新运行。候选的输出从 `61` 变为 `91`，磁盘上的原函数仍返回输入本身。实验可离线运行，无需大模型密钥。
 
 ## 四行代码，把智能体和函数接起来
 
@@ -51,9 +53,9 @@ map(check, ["", 41, 42])
 
 [语言设计与支持范围](docs/LANGUAGE_CONTRACT.md) · [配置自己的模型](docs/MODEL_CONFIGURATION.md) · [函数组合](docs/FUNCTION_COMPOSITION.md)
 
-**[程序能改进自己吗？](https://chaosl.starsatai.com/#experiment)** 输入 `14`，原函数原样返回 `14`。程序从三组观测中学习，第一次写出 `3 × x`，得到 `42`，三个测试全失败。第二次补上常数项，得到 `43`，三个测试全部通过。你可以检查候选源码和每轮记录，原函数仍保留在磁盘上。
+**[想先在浏览器里看测试记录？](https://chaosl.starsatai.com/#experiment)** 这是 [quickstart 基础版](examples/learning-core/main.chaos)的离线报告。短片中的[扩展示例](examples/showcase/one-off/README.md)还可以复测第一轮、调用通过验收的候选，并在 IDE 中追踪运行网络。
 
-**15 秒 IDE 实录。** 运行[项目进展程序](examples/showcase/live-report.chaos)，查看四个小组的演示数据，点击表头排序，再打开真实运行网络检查节点。
+**另一个例子 · 15 秒 IDE 实录。** 运行[项目进展程序](examples/showcase/live-report.chaos)，查看四个小组的演示数据，点击表头排序，再打开真实运行网络检查节点。
 
 [![真实 IDE 录屏，从编写函数到报告、图表与运行关系](showcase/ide.gif)](https://chaosl.starsatai.com/#report)
 
@@ -255,7 +257,7 @@ ui_artifact("page", "系统实时网络",
 
 ## 更多影片
 
-[《谁能接手？》](https://github.com/Cattmonkey/ChaosIntelligence/blob/afedcfb35ad4679b53a327db445c5489d37181ad/showcase/film.mp4) · [《谁来验证？》](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · [《第五次更新》](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/v0.158.0/showcase/film.mp4) · [复现实验](docs/FEEDBACK.md#查看五轮验证结果)
+[《第十一次》](https://github.com/Cattmonkey/ChaosIntelligence/blob/6beda87b7a3bff9489c5ceeb03dccd0a98eadea9/showcase/film.mp4) · [回放协作实验](https://chaosl.starsatai.com/#architecture) · [《谁能接手？》](https://github.com/Cattmonkey/ChaosIntelligence/blob/afedcfb35ad4679b53a327db445c5489d37181ad/showcase/film.mp4) · [《谁来验证？》](https://github.com/Cattmonkey/ChaosIntelligence/releases/download/v0.159.0/Chaos-Intelligence-Verify.mp4) · [《第五次更新》](https://raw.githubusercontent.com/Cattmonkey/ChaosIntelligence/v0.158.0/showcase/film.mp4) · [复现实验](docs/FEEDBACK.md#查看五轮验证结果)
 
 <a id="research-film"></a>
 

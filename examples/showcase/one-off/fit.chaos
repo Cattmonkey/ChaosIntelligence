@@ -1,0 +1,62 @@
+import "std/neural" as N;
+import "std/feedback" as F;
+import "std/bootstrap" as Core;
+import "policy.chaos" as Policy;
+
+async fn train(samples) {
+  fn learn(ctx) {
+    let row = samples[ctx.turn - 1];
+    let step = N.train(ctx.state, [row[0]], row[1], 0.5);
+    process_step(step.model, step.loss, ctx.turn == length(samples))
+  }
+  let fit = await F.run(learn, [N.dense([[0]], [0])], length(samples));
+  let layer = fit.state[0];
+  {weight: round(layer.weights[0][0]), bias: round(layer.bias[0])}
+}
+
+fn original() {
+  let current = program_info(current_program());
+  let path = split(current.entry, "/");
+  let file = join("/", take(length(path) - 1, path) + ["policy.chaos"]);
+  program_from({
+    kind: "program", entry: "check.chaos",
+    files: {
+      "check.chaos": "import \"policy.chaos\" as P; P.predict(input)",
+      "policy.chaos": current.files[file]
+    },
+    languageVersions: {"check.chaos": 2, "policy.chaos": 2}
+  })
+}
+
+async fn refine(samples, tests) {
+  let model = await train(samples);
+  let base = original();
+  let module = "policy.chaos";
+  fn replace(text) {
+    program_edit(base, module, [{op: "replace_source", source: text}])
+  }
+  fn source(turn) {
+    let extra = if turn == 1 { "" } else { " + " + str(model.bias) };
+    let expr = "x * " + str(model.weight) + extra;
+    let text = "fn predict(x) { " + expr + " } export {predict};";
+    Core.rewrite(program_ir(replace(text), module).root)
+  }
+  fn propose(signal) { source(signal.turn) }
+  let verdict = await F.refine(base, module, propose, tests, 2);
+  if !verdict.passed || length(verdict.history) != 2 {
+    throw {message: "请检查两轮实验条件", history: verdict.history}
+  } else { null };
+
+  // 首轮的完整输出来自独立复测。先核对定义与首轮一致。
+  let first = source(1);
+  let replay = await program_probe(replace(first), tests);
+  if replay.definitionHash != verdict.history[0].definitionHash {
+    throw "复测版本与首轮不一致"
+  } else { null };
+  {candidate: verdict.candidate, first: first,
+   second: program_info(verdict.candidate).files[module],
+   checks: verdict.report.checks, replay: replay.checks,
+   history: verdict.history, model: model}
+}
+
+export {refine};

@@ -1,0 +1,19 @@
+import "fit.chaos" as Fit;
+import "report.chaos" as View;
+
+agent sensor { provider: "local", mode: "review", tools: [] }
+
+let samples = sensor([[0, 1], [1, 4], [-1, -2]]).result;
+let tests = [
+  {input: 14, expect: 43},
+  {input: -3, expect: -8},
+  {input: 2, expect: 7}
+];
+
+async fn report(x) {
+  let trial = await Fit.refine(samples, tests);
+  let answer = await trial.candidate(x);
+  View.render(trial, tests, samples, x, answer)
+}
+
+await report(20)
